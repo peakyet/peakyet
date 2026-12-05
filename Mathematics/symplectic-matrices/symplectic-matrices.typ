@@ -458,11 +458,8 @@ detectability assumptions, its stable deflating subspace represents the
 stabilizing solution. Production solvers may use an *extended* pencil rather
 than this reduced pair @scipydare.
 
-This connects directly to the site's
-#link("../../Control/sda-algorithm/sda-algorithm.pdf")[SDA note]
-and #link("../qz-algorithm/qz-algorithm.pdf")[QZ note]: doubling composes optimal-control
-blocks while retaining the pair structure; QZ isolates a stable deflating subspace
-without forming $L^(-1)M$.
+See the site's #link("../qz-algorithm/qz-algorithm.pdf")[QZ note] for how QZ
+isolates a stable deflating subspace without forming $L^(-1)M$.
 
 #pagebreak()
 = What to check in practice
