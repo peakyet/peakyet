@@ -458,8 +458,7 @@ detectability assumptions, its stable deflating subspace represents the
 stabilizing solution. Production solvers may use an *extended* pencil rather
 than this reduced pair @scipydare.
 
-See the site's #link("../qz-algorithm/qz-algorithm.pdf")[QZ note] for how QZ
-isolates a stable deflating subspace without forming $L^(-1)M$.
+QZ isolates a stable deflating subspace without forming $L^(-1)M$.
 
 #pagebreak()
 = What to check in practice
