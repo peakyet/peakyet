@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Which Riccati solution stabilizes the system? · QZ and SDA</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css">
-<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.js"></script>
-<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body)"></script>
+<link rel="stylesheet" href="katex-0.16.22/katex.min.css">
+<script defer src="katex-0.16.22/katex.min.js"></script>
+<script defer src="katex-0.16.22/auto-render.min.js"></script>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f7f6ef;color:#192e36;font:17px/1.65 system-ui,sans-serif}
 main,nav{width:min(100% - 36px,780px);margin:auto}nav,.row{display:flex;align-items:center;flex-wrap:wrap;gap:10px}nav{padding:20px 0;border-bottom:1px solid #c9cec5;font-size:14px}nav a:first-child{margin-right:auto}
@@ -249,6 +249,7 @@ for flow in (False, True):
 <h3>Next stop</h3><p>Read <a href="https://underactuated.mit.edu/lqr.html#dt_riccati">Tedrake’s Discrete-time Riccati Equations</a>. Start the cart with terminal price 10 instead of zero. Recompute the first few backward prices and explain why the monotone-increasing argument no longer applies.</p></section>
 </main>
 <script>
+document.addEventListener('DOMContentLoaded', () => renderMathInElement(document.body));
 const el = id => document.getElementById(id);
 const teal = '#087569', orange = '#ad5316';
 function draw(id, description, marks) {
