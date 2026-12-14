@@ -13,6 +13,10 @@ main,nav{width:min(100% - 36px,780px);margin:auto}nav,.row{display:flex;align-it
 a{color:#05695e;text-underline-offset:3px}h1,h2{font:normal clamp(36px,6vw,58px)/1.06 Georgia,serif;letter-spacing:-.035em;margin:12px 0 20px}h2{font-size:clamp(30px,5vw,41px)}h3{font-size:21px;line-height:1.35;margin:30px 0 8px}p{margin:12px 0}section{padding:42px 0 18px;border-bottom:1px solid #c9cec5;scroll-margin:10px}section:last-child{padding-bottom:90px}
 .label,small{font:bold 12px/1.5 system-ui;letter-spacing:.13em;text-transform:uppercase;color:#08685e}.lead{font:21px/1.5 Georgia,serif}.lab{background:white;border:1px solid #cbd5cd;border-radius:15px;padding:clamp(14px,3vw,26px);margin:24px 0;box-shadow:0 5px 0 #e7e9df}.lab p,.note,details,table{font-size:15px}button,select{font:600 14px system-ui;padding:10px 14px;border-radius:7px;background:white;border:1px solid #90aaa6;color:#164343;cursor:pointer}button[aria-pressed=true],.next{background:#08685e;color:white;border-color:#08685e}button:disabled{opacity:.48;cursor:default}button:hover:enabled,select:hover{box-shadow:0 0 0 2px #77c4b2}svg{width:100%;display:block;margin:14px 0}output,.numbers,pre{font:15px/1.6 ui-monospace,monospace;font-variant-numeric:tabular-nums}output{display:block;padding:12px;background:#eef6f2;border-radius:7px;overflow-wrap:anywhere}details{border-left:3px solid #a1c2b9;padding:5px 14px;margin:10px 0}summary{font-weight:650;color:#106358;cursor:pointer}.result{border-left:4px solid #c68130;padding:7px 18px;background:#fff6e4;margin:22px 0}.katex{font-size:1.05em}.katex-display,pre,.scroll{overflow:auto;padding:6px 0}pre{background:#192e36;color:#f4f6ed;padding:18px;border-radius:10px}table{border-collapse:collapse;width:100%;text-align:left}td,th{padding:8px 6px;border-bottom:1px solid #d9e1dc}th{color:#06675d}tr:last-child td{border:0}.lab td{font:14px monospace}.lab tr:last-child{background:#edf7f2}input{accent-color:#08685e;flex:1;min-width:80px}li{margin:9px 0}ol,ul{padding-left:23px}.note{color:#485f66}
 @media(max-width:560px){body{font-size:16px}nav{gap:8px;font-size:13px}.katex-display{font-size:.88em}.lab td,.lab th{font-size:12px;padding:6px 3px}button,select{padding:10px}.lead{font-size:19px}section{padding-top:30px}}
+.route{background:#e6f1eb;border-radius:10px;padding:16px 20px;margin:24px 0;font-size:16px}.route a{font-weight:650}
+.walk{counter-reset:step;list-style:none;padding:0}.walk>li{counter-increment:step;padding:8px 0 12px 42px;position:relative;border-bottom:1px solid #d6dfd9}.walk>li:before{content:counter(step);position:absolute;left:0;top:8px;background:#146b60;color:white;text-align:center;width:30px;line-height:30px;border-radius:50%;font-size:15px}.walk>li:last-child{border:0}
+section[id],h3[id]{scroll-margin-top:24px}.walk .katex-display{margin:8px 0}details[open]{background:#fff;padding-bottom:12px}summary{padding:5px 0}
+@media(max-width:560px){.walk>li{padding-left:0}.walk>li:before{position:static;display:inline-block;margin-right:8px}.walk .katex-display{font-size:.9em}}
 </style>
 </head>
 <body>
@@ -33,42 +37,163 @@ a{color:#05695e;text-underline-offset:3px}h1,h2{font:normal clamp(36px,6vw,58px)
 </div>
 <details><summary>Hint · compare the second bill</summary>At gain 1 the first bill is 2 and all later bills vanish. At 0.6 the next error is 0.4. Both parts of the bill then shrink by a factor of 0.16.</details>
 <details><summary>Worked check · count every future bill</summary>Each step multiplies error by \(1-k\). For \(|1-k|&lt;1\), subtracting the shifted geometric sum from itself gives \(J=(1+k^2)/(1-(1-k)^2)\). At 0.6 this is 1.61905, cheaper than 2. At 1.6 the signs alternate but the errors decay; at 2 they alternate forever.</details>
-<h3>Your route</h3>
-<p>Bring matrix multiplication, linear solves, eigenvalues and basic calculus. <b>Foundations:</b> turn the future bill into a single number, then a matrix. <b>Core:</b> recover it by sorting modes or joining time intervals, in both clocks. <b>Transfer:</b> audit a coupled system. The collapsible proof of existence and the Python reproduction are optional.</p>
+<div class="route"><b>First pass · one cart, one number</b>
+<p>Keep a pencil handy. We’ll find the cost of starting one metre away, then recover that same number two different ways. Try each “Your turn” before opening the answer.</p>
+<a href="#cost">1. Price a move</a> → <a href="#one-qz">2. Find a slope</a> → <a href="#one-sda">3. Join two moves</a> → <a href="#one-flow">4. Change clocks</a></div>
+<p class="note">Second pass: <a href="#matrix">extend the arithmetic to matrices</a>, then try the <a href="#modes">QZ</a> and <a href="#doubling">SDA</a> experiments. You’ll use matrix multiplication, eigenvalues and the product rule. Proofs and Python are there for a deeper check.</p>
 </section>
 <section id="cost">
-<div class="label">01 / Foundations</div><h2>Can tomorrow’s bill tell us what to do now?</h2>
-<p>With one move left and no terminal charge, choose \(u=0\). The bill is \(x^2\). With two moves left, today’s bill plus tomorrow’s best is</p>
-\[x^2+u^2+(x+u)^2=\tfrac32x^2+2(u+x/2)^2.\]
-<p>So the first correction is half the error. Predict the fraction with three moves left. Replace tomorrow’s coefficient 1 by \(p\) and collect the terms in \(u\):</p>
-\[\begin{aligned}x^2+u^2+p(x+u)^2
-&=(1+p)u^2+2pxu+(1+p)x^2\\
-&=(1+p)\left(u+\frac{px}{1+p}\right)^2\\
-&\quad+\left(1+\frac p{1+p}\right)x^2.\end{aligned}\]
-<p>For \(p\ge0\) the square is cheapest at zero. The three-move gain is therefore \(1.5/2.5=0.6\). If adding a move no longer changes the price, \(p=1+p/(1+p)\), so \(p^2-p-1=0\). <b>Both roots erase the equation error.</b> Would you accept both?</p>
+<div class="label">First pass · 1 of 4</div><h2>What is one more move worth?</h2>
+<p>The slider used one gain forever. Now allow a different move each second. Start with a short game: the clock stops after two bills. There is no extra charge for where you finish.</p>
+<ol class="walk">
+<li><b>Work backward from the last bill.</b> At the last second, the error is already fixed. Moving would cost extra and there’s no later bill to reduce. Choose zero. If you arrive with error 0.4, you pay 0.4² = 0.16.</li>
+<li><b>Go back one second.</b> Start at 1. Choose just the first move \(u\). The error you hand to the last second is \(1+u\). So the best total for that choice is
+\[\underbrace{1+u^2}_{\text{now}}+\underbrace{(1+u)^2}_{\text{last bill}}.\]
+Try \(u=0,-1,-0.5\). The totals are 2, 2 and 1.5. Could another move do better?</li>
+<li><b>Make the minimum visible.</b> Expand, then use \((u+0.5)^2=u^2+u+0.25\). Subtract the 0.25 we just introduced, inside the parentheses.
+\[\begin{aligned}1+u^2+(1+u)^2&=2+2u+2u^2\\&=2+2(u^2+u)\\&=2+2[(u+0.5)^2-0.25]\\&=1.5+2(u+0.5)^2.\end{aligned}\]
+A square cannot be negative. At \(u=-0.5\) it vanishes. Now we know why 1.5 wins.</li>
+<li><b>Separate price from action.</b> If you double the initial error and every move, every error doubles and every bill quadruples. Scaling back works too, so the best cost scales the same way. Write it as \(p x^2\). Here \(p=1.5\) is the <em>price</em> with two moves left. The <em>gain</em> is only \(k=0.5\): it tells us to correct half the error.</li>
+</ol>
+<h3>How do we add a third move without starting over?</h3>
+<p>Tomorrow’s two-move price is 1.5. Starting at 1 today, minimize \(1+u^2+1.5(1+u)^2\). Keep the 1.5 as a letter \(p\) so we can repeat the calculation for any horizon.</p>
+<ol class="walk">
+<li><b>Group equal powers of the move.</b>
+\[\begin{aligned}1+u^2+p(1+u)^2\\=1+u^2+p+2pu+pu^2\\=(1+p)u^2+2pu+1+p.\end{aligned}\]</li>
+<li><b>Match the middle term.</b> We want \((1+p)(u+k)^2\). Its middle term is \(2(1+p)ku\). For that to equal \(2pu\), we need
+\[(1+p)k=p,\qquad k=\frac p{1+p}.\]
+The square adds a constant \((1+p)k^2\), so subtract it again.</li>
+<li><b>Set the square to zero.</b> Since \(p\ge0\), the cheapest move is \(u=-k\) at error 1. What remains is the new price:
+\[\begin{aligned}p_{\rm new}&=1+p-(1+p)k^2\\&=1+p-\frac{p^2}{1+p}\\&=1+\frac{p(1+p)-p^2}{1+p}\\&=1+\frac p{1+p}.\end{aligned}\]
+At any error \(x\), scale the move to \(-kx\) and the cost to \(p_{\rm new}x^2\).</li>
+</ol>
+<p><b>Your turn.</b> Put 1.5 into the two rules. What fraction should you correct with three moves left? How much will all three cost?</p>
+<details><summary>Hint · which price belongs in the denominator?</summary>The gain uses tomorrow’s price. You don’t know today’s yet.</details>
+<details><summary>Check by adding actual bills</summary>Gain = 1.5/2.5 = 0.6. Price = 1 + 0.6 = 1.6. Move −0.6, then −0.2, then 0. The bills are 1.36, 0.20 and 0.04. The slider’s 1.61905 is higher because it counts infinitely many bills and keeps the gain fixed.</details>
+<h3>What if the clock never stops?</h3>
+<p>Call the add-one-move rule \(\mathcal T(p)=1+p/(1+p)\). With no moves left, the price is zero. Keep feeding the answer back in:</p>
+<div class="lab" id="prices">
+<small>Try it · one more move</small>
+<p>Start at error 1 each time. Predict the next row, then add a move. Watch the previous price become the input to the new calculation.</p>
+<div class="row"><button id="backMove">Back</button><button class="next" id="addMove">Add a move</button><button id="resetMoves">Reset</button></div>
+<p id="moveCount"></p>
+<output id="arithmetic"></output>
+<table><thead><tr><th>Moves</th><th>First gain k</th><th>Price p</th></tr></thead><tbody id="priceRows"></tbody></table>
+<p class="note">Compare 2, 3 and 4 moves. At 8 moves, how much does the last digit still change? Values shown to six decimals.</p>
+</div>
+<p>More bills cannot lower the minimum. Cancelling everything immediately costs 2, so the prices cannot exceed 2. An increasing bounded sequence has a limit. Since the rule is continuous here, adding one move must leave the limit unchanged. That is the scalar <b>discrete-time algebraic Riccati equation (DARE)</b>:</p>
+\[\begin{aligned}p&=1+\frac p{1+p}\\p(1+p)&=(1+p)+p\\p+p^2&=1+2p\\p^2-p-1&=0.\end{aligned}\]
+<p>The quadratic formula gives \(p=(1\pm\sqrt5)/2\). <b>Both roots erase the equation error.</b> Which one actually brings the cart home?</p>
 <details><summary>Hint · test the motion, not just the equation</summary>Substitute each root into \(x_{+}=x-px/(1+p)\).</details>
 <details><summary>Answer · the two futures</summary>The roots are \((1\pm\sqrt5)/2\). Price 1.618034 gives gain 0.618034 and multiplier 0.381966. Price −0.618034 gives multiplier 2.618034. Its negative future credit rewards running away and cannot represent the sum of nonnegative bills.</details>
-<h3>What changes with two errors?</h3>
-<p>Suppose position and drift advance as \((s,v)\mapsto(s+v,v+u)\). From zero terminal cost the first price is \(s^2+v^2\). One step earlier, the minimum of \(s^2+v^2+u^2+(s+v)^2+(v+u)^2\) is</p>
+</section>
+<section id="one-qz">
+<div class="label">First pass · 2 of 4</div><h2>Can we find the price without solving a quadratic in p?</h2>
+<p>We already know the answer should be about 1.618. Cover it up. We’ll find it from the motion alone, using the same idea that QZ uses for many states.</p>
+<ol class="walk">
+<li><b>Give the future a coordinate.</b> Write \(x_+\) for the next error. Define \(y=px\) and \(y_+=px_+\). Why this product? Because it is exactly what the best move cancels:
+\[\begin{aligned}x_+&=x-\frac p{1+p}x=\frac x{1+p},\\u&=-\frac{px}{1+p}=-px_+=-y_+.\end{aligned}\]
+So \(x_+=x-y_+\). Notice the plus sign in the subscript: the move uses the <em>next</em> coordinate.</li>
+<li><b>Remove p from the second equation too.</b> Multiply the DARE by \(x\):
+\[\underbrace{px}_{y}=x+\underbrace{p\frac{x}{1+p}}_{y_+}.\]
+We now have two rules with no unknown price in them: \(x_+=x-y_+\) and \(y=x+y_+\).</li>
+<li><b>Look for a line that stays a line.</b> On \(y=px\), if the error scales by \(r\), then y must scale by the same amount. Start at \(x=1\), so the two points are \((1,y)\) and \((r,ry)\). Substitute them into the two rules:
+\[r=1-ry,\qquad y=1+ry.\]
+The first gives \(ry=1-r\). Put this in the second to get \(y=2-r\).</li>
+<li><b>Choose the motion that shrinks.</b> Substitute \(y=2-r\) back into \(ry=1-r\):
+\[r(2-r)=1-r\ \Rightarrow\ r^2-3r+1=0.\]
+The two multipliers are \((3\pm\sqrt5)/2\). A multiplier of 2.618 sends 1 to 2.618 to 6.854. Choose 0.381966, which sends 1 to 0.382 to 0.146.</li>
+<li><b>Read off the slope.</b> Since we started at 1, \(p=y/1=2-r\approx1.618034\). The gain is \(1-r\approx0.618034\). This recovers the same price and the same motion.</li>
+</ol>
+<p><b>Your turn.</b> A numerical routine gives you the point (0.52573, 0.85065) instead of (1, 1.61803). Did it choose a different line?</p>
+<details><summary>Hint · rescale both coordinates together</summary>Divide the pair by its first coordinate. What stays unchanged?</details>
+<details><summary>Answer · why QZ divides two blocks</summary>0.85065 / 0.52573 ≈ 1.61804. It’s the same slope to rounding. QZ returns a basis with convenient lengths. Dividing out that choice of scale recovers the price. For several states a matrix solve replaces division.</details>
+<p class="route">In one dimension we still solved a quadratic, this time in r. The payoff comes later: a library can isolate the shrinking directions of a linear system even when the unknown price has many entries. <a href="#one-sda">Next: avoid finding directions altogether.</a></p>
+</section>
+<section id="one-sda">
+<div class="label">First pass · 3 of 4</div><h2>Can one calculation cover twice as much time?</h2>
+<p>Take the same two rules. This time, leave the far end unspecified so we can attach more moves later. For a finite horizon the price can change at each step: if tomorrow’s price is \(p\), today’s is \(1+p/(1+p)\). Multiplying by x still gives \(y=x+y_+\).</p>
+<table><thead><tr><th>Interval</th><th>Error forward</th><th>Price coordinate back</th></tr></thead><tbody><tr><td>0 → 1</td><td>\(x_1=x_0-y_1\)</td><td>\(y_0=x_0+y_1\)</td></tr><tr><td>1 → 2</td><td>\(x_2=x_1-y_2\)</td><td>\(y_1=x_1+y_2\)</td></tr></tbody></table>
+<ol class="walk">
+<li><b>Find the middle error.</b> Replace \(y_1\) in the top row with the expression at bottom right.
+\[\begin{aligned}x_1&=x_0-(x_1+y_2)\\2x_1&=x_0-y_2\\x_1&=0.5x_0-0.5y_2.\end{aligned}\]</li>
+<li><b>Find the middle price coordinate.</b> Add \(y_2\) to that last line:
+\[y_1=x_1+y_2=0.5x_0+0.5y_2.\]</li>
+<li><b>Erase the middle point.</b> Substitute those two answers into the two remaining cells:
+\[\begin{aligned}x_2&=x_1-y_2=0.5x_0-1.5y_2,\\y_0&=x_0+y_1=1.5x_0+0.5y_2.\end{aligned}\]
+If we stop here, \(y_2=0\). Start at \(x_0=1\) and read off \(y_0=1.5\). That’s our two-move price again.</li>
+<li><b>Reuse the pair instead of stopping.</b> Attach another two moves with no final charge. Their starting price gives \(y_2=1.5x_2\). Now the first pair says
+\[\begin{aligned}x_2&=0.5-1.5(1.5x_2)\\3.25x_2&=0.5\\x_2&=2/13,\qquad y_2=3/13.\end{aligned}\]
+So \(y_0=1.5+0.5(3/13)=21/13\). That’s 1.615385, the four-move answer, without computing the three-move price.</li>
+</ol>
+<p><b>Your turn.</b> Why keep the term \(-1.5y_2\) if the terminal charge is zero?</p>
+<details><summary>Hint · where is the terminal time now?</summary>After joining, time 2 is in the middle. Only time 4 is free.</details>
+<details><summary>Answer · what SDA saves</summary>Dropping that term would give \(x_2=0.5\) instead of \(2/13\). The second half changes the best first half. The structure-preserving doubling algorithm (SDA) saves the dependence on both endpoints so a whole span can be joined to another copy.</details>
+</section>
+<section id="one-flow">
+<div class="label">First pass · 4 of 4</div><h2>What if the cart moves continuously?</h2>
+<p>Change the model. Now \(x+u\) is the <em>rate of change</em> \(\dot x\), and \(x^2+u^2\) is the bill per second. A dot means a time derivative. We want a new price for this different problem.</p>
+<ol class="walk">
+<li><b>Balance the running bill.</b> Imagine the minimum remaining cost \(V=px^2\) as a prepaid balance. Along the best motion, what we spend now must exactly reduce what remains. So we seek a price for which the smallest possible \(x^2+u^2+\dot V\) is zero. We verify this by adding up the bills in the second pass.</li>
+<li><b>Differentiate the balance.</b> Since p is constant and \(x^2=x\cdot x\), the product rule gives
+\[\dot V=p(\dot x x+x\dot x)=2px(x+u).\]
+Add the bill and collect the terms with u:
+\[(1+2p)x^2+u^2+2pxu.\]</li>
+<li><b>Complete the square again.</b> Expand \((u+px)^2\). It contains an extra \(p^2x^2\), so subtract that:
+\[(u+px)^2+(1+2p-p^2)x^2.\]
+Choose \(u=-px\). To leave zero for every x we need \(1+2p-p^2=0\). This is the scalar <b>continuous-time algebraic Riccati equation (CARE)</b>.</li>
+<li><b>Test both signs.</b> Rearrange to \((p-1)^2=2\). The closed-loop rate is \(\dot x=(1-p)x\). With \(p=1+\sqrt2\), the error decays like \(e^{-\sqrt2 t}\). The other sign makes it grow. Keep \(p\approx2.414214\).</li>
+</ol>
+<div class="result"><b>Keep these two answers beside you.</b>
+<table><thead><tr><th>At error 1</th><th>Steps</th><th>Flow</th></tr></thead><tbody><tr><td>Price p</td><td>1.618034</td><td>2.414214</td></tr><tr><td>Gain k</td><td>0.618034</td><td>2.414214</td></tr><tr><td>Stability test</td><td>\(|1-k|&lt;1\)</td><td>\(1-k&lt;0\)</td></tr></tbody></table></div>
+<p><b>Your turn.</b> Would the flow gain also stabilize the step model?</p>
+<details><summary>Hint · start at 1</summary>Subtract 2.414214. Compare the magnitude of the next error with 1.</details>
+<details><summary>Answer · the clocks have different tests</summary>The next error is −1.414214. It flips sign and grows in magnitude. A negative rate gives decay in flow, but a negative multiplier can still grow in steps.</details>
+<p class="route">Want to see the numbers move before doing matrix algebra? Try <a href="#modes">the two lines</a> or <a href="#doubling">the doubling table</a>. Otherwise continue below.</p>
+</section>
+<section id="matrix">
+<div class="label">Second pass · 1 / Cost matrices</div><h2>What changes with two errors?</h2>
+<p>Suppose position and drift advance as \((s,v)\mapsto(s+v,v+u)\). Charge \(s^2+v^2+u^2\) per move. With one move left, choose zero again. With two moves, pay today’s bill plus tomorrow’s position and drift squares:</p>
+\[s^2+v^2+u^2+(s+v)^2+(v+u)^2.\]
+<p>Only two pieces contain u. As in the cart calculation,</p>
+\[u^2+(v+u)^2=2(u+v/2)^2+v^2/2.\]
+<p>Set \(u=-v/2\). Expand \((s+v)^2=s^2+2sv+v^2\). The two copies of \(s^2\), the cross term and the two and a half copies of \(v^2\) give</p>
 \[2s^2+2sv+\tfrac52v^2=
 \begin{bmatrix}s&v\end{bmatrix}\begin{bmatrix}2&1\\1&5/2\end{bmatrix}\binom{s}{v}.\]
-<p>The cross term distinguishes drifting toward the target from drifting away. Two independent scalar solvers would lose it.</p>
+<p>The off-diagonal entries each contribute one copy of \(sv\). At (1, 1) the cost is 6.5. At (1, −1) it’s only 2.5 because the cart is already heading home. Two independent scalar prices would miss that difference.</p>
+<table><thead><tr><th>Meaning</th><th>Cart</th><th>Several states</th></tr></thead><tbody><tr><td>State</td><td>Number x</td><td>Column x</td></tr><tr><td>Remaining cost</td><td>\(px^2\)</td><td>\(x^TPx\)</td></tr><tr><td>Best input</td><td>\(-kx\)</td><td>\(-Kx\)</td></tr><tr><td>Price coordinate</td><td>\(px\)</td><td>\(Px\)</td></tr></tbody></table>
+<p>Here the superscript T flips a column to a row. P is a symmetric table of prices, so \(P^T=P\). The letter I will mean the identity matrix: multiplying by it changes nothing.</p>
+<h3>What do A, B, Q and R do?</h3>
+<p>For the position and drift example, read the coefficients directly from the two updates:</p>
+\[\binom{s+v}{v+u}=\underbrace{\begin{bmatrix}1&1\\0&1\end{bmatrix}}_A\binom{s}{v}+\underbrace{\binom01}_B u.\]
+<p>A tells us how the state moves on its own. B tells us where the input acts. Q prices state errors and R prices effort. Here \(Q=I_2\) and \(R=[1]\), giving exactly \(s^2+v^2+u^2\). Linear motion and a quadratic bill give this problem its name: the linear quadratic regulator (LQR).</p>
 <h3>Standard problem · infinite-horizon LQR</h3>
 <p>Fix real matrices \(A,Q\in\mathbb R^{n\times n}, B\in\mathbb R^{n\times m},R\in\mathbb R^{m\times m}\) and the initial state. Take symmetric \(Q\succ0,R\succ0\): each charges every nonzero vector strictly positively. Choose unrestricted inputs \(u\in\mathbb R^m\) (locally square-integrable in continuous time) minimizing the sum or integral of \(\ell=x^TQx+u^TRu\) over the entire future, subject to the corresponding dynamics below. There is no discount or cross charge.</p>
 <p>Assume <b>stabilizability</b>: some gain \(K\) makes every eigenvalue of \(A-BK\) lie strictly inside the unit disk for steps, or strictly in the left half-plane for flows. Indeed a mode evolves as \(\lambda^j\) or \(e^{\lambda t}\); even polynomial factors from Jordan blocks decay there. Test this separately for each clock. The same numbers for \(A,B\) describe different plants.</p>
 <h3>Steps · derive the DARE</h3>
-<p>Let \(P\) price the next state \(x_+=Ax+Bu\). In \(\ell+x_+^TPx_+\) the terms involving input are \(u^TSu+2u^TB^TPAx\), where \(S=R+B^TPB\). For \(P\succeq0\), \(S\succ0\). Choose \(SK=B^TPA\) to match the cross term. Completing the square leaves</p>
+<ol class="walk">
+<li><b>Expand tomorrow’s cost.</b> Replace \(x_+\) by \(Ax+Bu\). The transpose reverses multiplication order. Multiply each term on the left by each on the right:
+\[\begin{aligned}x_+^TPx_+&=(x^TA^T+u^TB^T)P(Ax+Bu)\\&=x^TA^TPAx+u^TB^TPBu\\&\quad+x^TA^TPBu+u^TB^TPAx.\end{aligned}\]
+The last two numbers are transposes of each other. A number equals its transpose, so together they give \(2u^TB^TPAx\).</li>
+<li><b>Add today’s bill.</b> Collect the terms quadratic in u. Their weight is \(S=R+B^TPB\), the matrix version of \(1+p\). For a nonnegative price \(P\succeq0\), adding the strictly positive input weight R makes S positive definite.</li>
+<li><b>Match the cross term.</b> Write out the square we want:
+\[\begin{aligned}(u+Kx)^TS(u+Kx)&=u^TSu+2u^TSKx\\&\quad+x^TK^TSKx.\end{aligned}\]
+To reproduce the cross term above, solve \(SK=B^TPA\). With all cart data equal to 1 this reads \((1+p)k=p\), exactly as before.</li>
+<li><b>Subtract the extra term.</b> We introduced \(x^TK^TSKx\), so deduct it from the terms that depend only on x. Call the price that remains \(\mathcal T(P)\).</li>
+</ol>
 \[\begin{aligned}\ell+x_+^TPx_+&=(u+Kx)^TS(u+Kx)\\&\quad+x^T\mathcal T(P)x,\\
 \mathcal T(P)&=Q+A^TPA-K^TSK.\end{aligned}\]
 <div class="result"><b>Derived · discrete-time algebraic Riccati equation</b>
 \[\begin{aligned}0=\mathcal R_d(P)&=\mathcal T(P)-P,\\ K_d&=(R+B^TPB)^{-1}B^TPA.\end{aligned}\]
 The minimizer is \(u=-K_dx\). The closed-loop matrix is \(L_d=A-BK_d\).</div>
 <h3>Flow · where did the extra denominator go?</h3>
-<p>Now \(\dot x=Ax+Bu\). An unchanged price should fall at the rate we pay along the best trajectory. For the scalar flow \(\dot x=x+u\), the sum of the bill rate and the price derivative is</p>
-\[x^2+u^2+2px(x+u)=(u+px)^2+(1+2p-p^2)x^2.\]
-<p>Setting the minimum to zero yields \(p=1\pm\sqrt2\). Only the plus sign makes \(1-p&lt;0\). In several dimensions the product rule gives \(\dot V=\dot x^TPx+x^TP\dot x\) for \(V=x^TPx\), \(P=P^T\). Thus</p>
+<p>In <a href="#one-flow">the flow example</a> we differentiated the remaining cost instead of evaluating it one step later. Apply the product rule to \(V=x^TPx\), then put \(\dot x=Ax+Bu\) in both places:</p>
+\[\begin{aligned}\dot V&=\dot x^TPx+x^TP\dot x\\&=(Ax+Bu)^TPx+x^TP(Ax+Bu)\\&=x^T(A^TP+PA)x+2u^TB^TPx.\end{aligned}\]
+<p>Again the two cross terms are equal. Add the bill rate:</p>
 \[\begin{aligned}\ell+\dot V&=x^T(Q+A^TP+PA)x\\&\quad+u^TRu+2u^TB^TPx.\end{aligned}\]
-<p>The derivative is linear in the input, so only \(R\) weights its square. Add and subtract \(x^TPBR^{-1}B^TPx\) to complete it. Write \(G=BR^{-1}B^T\).</p>
+<p>Notice what disappeared: the derivative has no term quadratic in u. The square therefore uses R alone. Match \(2u^TRKx\) to \(2u^TB^TPx\), then compute the extra term to subtract:</p>
+\[\begin{aligned}RK&=B^TP,\\K&=R^{-1}B^TP,\\K^TRK&=(PBR^{-1})(B^TP)\\&=P\underbrace{BR^{-1}B^T}_{G}P.\end{aligned}\]
+<p>Once we set \(u=-Kx\), the square vanishes. The remaining coefficient of the state cost must be zero.</p>
 <div class="result"><b>Derived · continuous-time algebraic Riccati equation</b>
 \[\begin{aligned}0=\mathcal R_c(P)&=Q+A^TP+PA-PGP,\\K_c&=R^{-1}B^TP,\quad L_c=A-GP.\end{aligned}\]
 Now \(\ell+\dot V=(u+K_cx)^TR(u+K_cx)\) at a solution.</div>
@@ -76,7 +201,15 @@ Now \(\ell+\dot V=(u+K_cx)^TR(u+K_cx)\) at a solution.</div>
 <p><b>Proved under the assumptions above.</b> In either clock a symmetric positive semidefinite solution stabilizes and gives the unique optimal price. Set \(u=-Kx\) in the square identities:</p>
 \[\begin{aligned}P-L_d^TPL_d&=Q+K_d^TRK_d,\\
 -(L_c^TP+PL_c)&=Q+K_c^TRK_c.\end{aligned}\]
-<p>Sandwich with an eigenvector \(v\) and its conjugate transpose \(v^*\). The left becomes \((1-|\lambda|^2)v^*Pv\) or \(-2\operatorname{Re}(\lambda)v^*Pv\). Strict positivity on the right forces stability. Sum or integrate the square identity: cost through time \(T\) equals \(V(x_0)-V(x_T)\) plus nonnegative squares. Feedback kills those squares and drives the final price to zero. Any finite-cost competitor has a sequence of times with \(x_T\to0\), since \(Q\succ0\); passing along it gives cost at least \(V(x_0)\). Equal quadratic forms for every initial state determine the same symmetric matrix.</p>
+<p><b>First, check decay.</b> Pick a nonzero direction \(v\) with \(Lv=\lambda v\). Multiply each identity on the left by the conjugate transpose \(v^*\) and on the right by v. In steps the second term becomes</p>
+\[(Lv)^*P(Lv)=\bar\lambda\lambda v^*Pv=|\lambda|^2v^*Pv.\]
+<p>In flow the two terms contribute \(\bar\lambda+\lambda=2\operatorname{Re}\lambda\). The right sides are strictly positive, so</p>
+\[\begin{aligned}(1-|\lambda|^2)v^*Pv&>0 &&\text{(steps)},\\-2\operatorname{Re}(\lambda)v^*Pv&>0 &&\text{(flow)}.\end{aligned}\]
+<p>Since \(v^*Pv\ge0\), each multiplier in front of it must be positive. That gives exactly the two stability tests.</p>
+<p><b>Next, add the bills.</b> Call the nonnegative square at step j \(w_j\) and the remaining price \(V_j\). Rearrange the discrete square identity twice:</p>
+\[\begin{aligned}\ell_0&=V_0-V_1+w_0,\\\ell_1&=V_1-V_2+w_1,\\\ell_0+\ell_1&=V_0-V_2+w_0+w_1.\end{aligned}\]
+<p>The middle price cancels. Repeat to time T, or integrate \(\ell=-\dot V+w\) in flow. Either way the total is starting price minus final price plus accumulated squares.</p>
+<p><b>Finally, compare policies.</b> Feedback makes all the squares zero and drives the final price to zero. It pays exactly the starting price. Any finite-cost competitor has a sequence of times with \(x_T\to0\), since staying away from zero would cost a positive amount forever under \(Q\succ0\). Along those times the final price vanishes too, and the squares can only add cost. This proves optimality. Equal quadratic costs for every initial state determine the same symmetric P.</p>
 <details><summary>Why does such a price exist? · optional proof</summary>
 <p>For steps, iterate \(P_{j+1}=\mathcal T(P_j)\) from zero. For flow, solve \(P'(s)=\mathcal R_c(P(s)), P(0)=0\) in remaining time. In the derivative of \(x^TP(T-t)x\), the extra term \(-x^TP'(T-t)x\) cancels the residual exactly. Integration with terminal price zero proves the finite-horizon minimum, attained by the time-varying gain. The discrete square proves the same by induction.</p>
 <p>Why can we solve locally and keep going while bounded? On a ball around the current matrix, the polynomial field has bounded norm and bounded derivative, say by \(C&gt;0\). On an interval of length \(d\) with \(Cd\) smaller than both the radius and 1, start with the constant initial matrix and repeatedly replace the curve by its initial value plus the integral of the field evaluated on the curve. All iterates remain in the ball. The mean value bound shrinks successive uniform differences by at least the factor \(Cd\), so the geometric tail converges uniformly to a solution of the integral equation. For bounded initial matrices use the same radius and a common bound on the enlarged ball, hence a common step length.</p>
@@ -85,7 +218,9 @@ Now \(\ell+\dot V=(u+K_cx)^TR(u+K_cx)\) at a solution.</div>
 </section>
 <section id="qz">
 <div class="label">02 / Sort the futures</div><h2>Can a straight line replace a quadratic equation?</h2>
-<p>Draw a second coordinate \(y=px\). In flow, \(\dot x=x-y\). To stay on that line, \(\dot y=p\dot x=(p-p^2)x\). The scalar CARE says \(p^2=1+2p\), so \(\dot y=-x-y\). We just eliminated the unknown price from the dynamics. Which line carries shrinking motion?</p>
+<p>In steps, <a href="#one-qz">we found the slope</a> by eliminating p. Try it in flow. Write \(y=px\) so that the best input is \(-y\). The first equation is \(\dot x=x-y\). For the second, use the CARE to replace the only square:</p>
+\[\begin{aligned}\dot y&=p\dot x=p(x-px)\\&=px-p^2x\\&=px-(1+2p)x\\&=-x-px=-x-y.\end{aligned}\]
+<p>Read off the coefficients: (1, −1) for the first row and (−1, −1) for the second. That’s the matrix M in the experiment. A direction with rate \(s\) has \(\dot x=sx,\dot y=sy\). Set x to 1 as before. The first row gives \(y=1-s\). The second gives \(s(1-s)=-1-(1-s)\), so \(s^2=2\). Which sign makes the arrow point inward?</p>
 <div class="lab" id="modes">
 <div class="row"><small>02 / Graph finder</small><select id="clock" aria-label="Graph clock"><option>Flow · CARE</option><option>Steps · DARE</option></select></div>
 <p>Choose which candidate to put first. The arrows show one unit of time from x = 0.25. The dashed line is the other candidate.</p>
@@ -100,11 +235,24 @@ Now \(\ell+\dot V=(u+K_cx)^TR(u+K_cx)\) at a solution.</div>
 <p>Replace the slope by \(y=Px\). In flow the CARE rearranges to \(P(A-GP)=-Q-A^TP\). Stack the two derivatives to get a linear system with Hamiltonian matrix \(M_c\):</p>
 \[M_c=\begin{bmatrix}A&-G\\-Q&-A^T\end{bmatrix},\qquad
 M_c\binom I P=\binom I P L_c.\]
-<p>For steps the minimizing condition \(Ru=-B^TP(Ax+Bu)\) uses <em>tomorrow’s</em> price vector \(y_+=Px_+\). Therefore \(x_+=Ax-Gy_+\). Since \(K^TSK=A^TPBK\), the DARE gives \(P=Q+A^TPL_d\), or \(y=Qx+A^Ty_+\). Keep both times rather than dividing by a possibly singular \(A\):</p>
+<p>To read this, multiply the stacked column by x. It gives \((x,Px)\). The top row returns \(Ax-GPx=L_cx\), and the bottom row returns \(-Qx-A^TPx=PL_cx\). The second coordinate stays P times the first. That relationship is the <b>graph</b>.</p>
+<h3>Why does discrete time need two matrices?</h3>
+<ol class="walk">
+<li><b>Recover the forward rule.</b> Multiply \(SK=B^TPA\) by \(-x\) and use \(u=-Kx\):
+\[\begin{aligned}(R+B^TPB)u&=-B^TPAx,\\Ru&=-B^TP(Ax+Bu)\\&=-B^Ty_+.\end{aligned}\]
+Solve for u and put it in \(x_+=Ax+Bu\). This gives \(x_+=Ax-Gy_+\).</li>
+<li><b>Recover the backward rule.</b> Transpose the gain equation to get \(K^TS=A^TPB\). Replace that factor in the DARE:
+\[\begin{aligned}P&=Q+A^TPA-K^TSK\\&=Q+A^TPA-A^TPBK\\&=Q+A^TP(A-BK).\end{aligned}\]
+Multiply by x. Since \((A-BK)x=x_+\), the result is \(y=Qx+A^Ty_+\).</li>
+<li><b>Separate today from tomorrow.</b> Put the current coordinates on the left and the next ones on the right:
+\[\begin{aligned}Ax&=x_++Gy_+,\\-Qx+y&=A^Ty_+.\end{aligned}\]
+The left coefficients form M. The right coefficients form N. Keeping both avoids having to invert A.</li>
+</ol>
 \[\begin{aligned}M_d&=\begin{bmatrix}A&0\\-Q&I\end{bmatrix},&
 N_d&=\begin{bmatrix}I&G\\0&A^T\end{bmatrix},\\
 M_d\binom I P&=N_d\binom I P L_d.\end{aligned}\]
-<p>A <b>pencil</b> is the pair written \(M-\lambda N\); take \(N_c=I_{2n}\). A mode satisfies \(Mz=\lambda Nz\). We want the whole stable space, including coupled directions that may have no independent eigenvectors.</p>
+<p>Stack the two coordinates into \(z=\binom x y\). We just wrote \(Mz=Nz_+\). If both coordinates scale together, \(z_+=\lambda z\), so \(Mz=\lambda Nz\). In flow we get the same form by taking \(N_c=I_{2n}\) and using \(\dot z=\lambda z\).</p>
+<p>Move everything to one side: \((M-\lambda N)z=0\). The expression in parentheses is a <b>matrix pencil</b>. For one cart we picked a single shrinking line. For n states we need n independent columns spanning all shrinking motions. QZ gives that space even when there are too few independent eigenvectors.</p>
 <h3>Ordered generalized Schur decomposition (QZ)</h3>
 <p><b>Invoked theorem.</b> For a regular square pencil (determinant not identically zero), the <a href="https://www.netlib.org/lapack/lug/node56.html">LAPACK Users’ Guide, generalized Schur decomposition</a> supplies unitary bases \(U,Z\) making \(U^*MZ=S,\ U^*NZ=T\) upper triangular over the complex numbers, with selectable diagonal order. Unitary means inverse equals conjugate transpose. The numerical reduction and reordering are library operations. In real arithmetic keep conjugate pairs together in their 2 × 2 blocks.</p>
 <p>For the scalar lab, take the first unit column \(z\) along the chosen line. Use \(Nz/\|Nz\|\) as the first left column. Complete each basis by a quarter turn. Since \(Mz\) is parallel to \(Nz\), both lower-left entries vanish. The lab computes just the first columns and leading entries this way.</p>
@@ -112,7 +260,18 @@ M_d\binom I P&=N_d\binom I P L_d.\end{aligned}\]
 <p>Order the stable ratios \(\alpha/\beta=S_{ii}/T_{ii}\) first. Require exactly \(n\) separated stable modes. Partition the first \(n\) <em>right</em> columns as \(Z_1=\binom X Y\). Solve</p>
 \[PX=Y,\qquad P=YX^{-1}.\]
 <p>For flow select \(\operatorname{Re}(\alpha\bar\beta)&lt;0\); for steps select \(|\alpha|&lt;|\beta|\). An infinite mode (nonzero numerator over zero) is outside. Reject 0/0 or a boundary split you cannot resolve.</p></div>
-<p><b>Why this works.</b> The leading triangular blocks give \(MZ_1=U_1S_{11}\) and \(NZ_1=U_1T_{11}\). Thus \(MZ_1=NZ_1D\) with \(D=T_{11}^{-1}S_{11}\) stable. If \(X\) is invertible, right-multiply by \(X^{-1}\). The resulting graph has dynamics \(XDX^{-1}\). Reading its top and bottom rows recovers exactly the two equations above, provided the gain solve is nonsingular. Verify symmetry and positivity numerically.</p>
+<h3>Why divide on the right?</h3>
+<p>Each column of X is a state, and the matching column of Y is its price coordinate. So \(Px_i=y_i\) for each column. Put them side by side to get \(PX=Y\). Only multiplying <em>on the right</em> cancels X. Here’s why the selected columns really give stable motion:</p>
+<ol class="walk">
+<li><b>Keep the first n columns.</b> The zeros below the diagonal ensure that only the first n columns of U appear:
+\[MZ_1=U_1S_{11},\quad NZ_1=U_1T_{11}.\]</li>
+<li><b>Eliminate the left basis.</b> Stable modes are finite, so the diagonal of \(T_{11}\) has no zero. Solve the second equation for \(U_1\) and insert it into the first:
+\[MZ_1=NZ_1\underbrace{T_{11}^{-1}S_{11}}_{D}.\]
+D is triangular. Its diagonal contains exactly the stable ratios we chose.</li>
+<li><b>Normalize the top block to I.</b> If X is invertible, \(Z_1X^{-1}=\binom I P\). Multiply the last equation on the right by \(X^{-1}\) and insert \(X^{-1}X=I\) before D:
+\[M\binom I P=N\binom I P (XDX^{-1}).\]
+Changing coordinates preserves eigenvalues. So \(XDX^{-1}\) is stable and the two block rows are exactly our graph equations. Check the gain solve, symmetry and positivity before accepting P.</li>
+</ol>
 <details><summary>Why exactly n stable columns under our assumptions?</summary>
 <p>Change variables to \(e=y-Px\) using the stabilizing price already proved to exist. In flow, substitution gives \(\dot x=L_c x-Ge,\ \dot e=-L_c^Te\) because the CARE cancels the state term. In steps, \((I+GP)x_+=Ax-Ge_+\) and \(e=A^T[P(x_+-L_dx)+e_+]\). Substitution gives \(e=L_d^Te_+\), using \(I-P(I+GP)^{-1}G=(I+PG)^{-1}\) (multiply through to check). The pencil is block triangular with diagonal factors \(L_d-\lambda I\) and \(I-\lambda L_d^T\) up to an invertible row scaling. Hence the other modes are reflected in flow, reciprocal in steps, including infinity for zero. In either case stable motion forces \(e=0\): iterate backward from the decaying future, multiplying by powers of \(L_d^T\) or by \(e^{L_c^Tt}\). Thus the stable space is exactly the price graph.</p></details>
 <p><b>Try a singular plant.</b> For steps with \(A=0,B=Q=R=1\), what does forming \(N_d^{-1}M_d\) cost you?</p>
@@ -121,10 +280,11 @@ M_d\binom I P&=N_d\binom I P L_d.\end{aligned}\]
 </section>
 <section id="sda">
 <div class="label">03 / Join the intervals</div><h2>Can we skip straight from two moves to four?</h2>
-<p>One application of \(\mathcal T\) buys one extra move. Applying it twice to zero gives 1.5. Applying it twice more gives 1.615385. Could we save the two-move calculation and reuse it on <em>any</em> future bill?</p>
-<p>Keep the end price vector free. For the cart, the step equations give \(x_1=x_0-y_1,\ y_1=x_1+y_2\). Substitution gives \(2x_1=x_0-y_2\). Put that into \(x_2=x_1-y_2\) and \(y_0=x_0+y_1\):</p>
+<p>Here is the <a href="#one-sda">two-move calculation</a> we want to reuse:</p>
 \[x_2=0.5x_0-1.5y_2,\qquad y_0=1.5x_0+0.5y_2.\]
-<p>The endpoints obey the same pattern as a single step. Predict which coefficient shrinks each time we join two copies. Run steps first, then switch to flow.</p>
+<p>Name the three coefficients before running the experiment:</p>
+<table><thead><tr><th>Block</th><th>What to read off</th><th>1 move</th><th>2 moves</th></tr></thead><tbody><tr><td>F</td><td>How much of the starting error reaches the end?</td><td>1</td><td>0.5</td></tr><tr><td>D</td><td>How much of the end price coordinate gets subtracted?</td><td>1</td><td>1.5</td></tr><tr><td>H</td><td>What is the starting price if the end is free?</td><td>1</td><td>1.5</td></tr></tbody></table>
+<p>D and H happen to agree for this cart. Keep them separate: in the two-state example, D starts as \(BB^T\) while H starts as I. Press “Double span” twice and look for 21/13 in the H column. The residual is the amount left over when you plug H into the original equation.</p>
 <div class="lab" id="doubling">
 <div class="row"><small>03 / Horizon lab</small><select id="kind" aria-label="Doubling clock"><option>Steps · DARE</option><option>Flow · CARE</option></select></div>
 <p>Each bar shows the current price H against the exact target (vertical tick). The dashed guide marks the starting price. All rows use the same plant and zero terminal bill.</p>
@@ -136,11 +296,20 @@ M_d\binom I P&=N_d\binom I P L_d.\end{aligned}\]
 <details><summary>Hint · which number transmits a distant boundary?</summary>Compare the coefficient of the initial state in the final state with the coefficient of the final price in the initial price.</details>
 <details><summary>Check · why doesn’t the price double?</summary>The coefficient F couples the ends. At two moves it is 0.5. Joining two copies adds only \(0.5^2(1.5)/(1+1.5^2)=0.115385\) to H because the second interval starts with a smaller error. The span doubles; the cost converges.</details>
 <h3>Derive the structure-preserving doubling algorithm (SDA)</h3>
-<p>Summarize a span by \(x_1=Fx_0-Dy_1,\ y_0=Hx_0+F^Ty_1\). For a DARE start at \((F,D,H)=(A,G,Q)\). Append an identical span with \(y_1=Hx_1+F^Ty_2\). Eliminate the shared boundary:</p>
+<p><b>1. Write two copies.</b> Start with \((F,D,H)=(A,G,Q)\), directly from the forward and backward rules. The subscripts now label the start, middle and end, even when each interval covers many moves.</p>
+\[\begin{aligned}x_1&=Fx_0-Dy_1,&y_0&=Hx_0+F^Ty_1,\\x_2&=Fx_1-Dy_2,&y_1&=Hx_1+F^Ty_2.\end{aligned}\]
+<p><b>2. Solve for the middle.</b> As in the cart, replace \(y_1\) in the first equation. Don’t swap matrix factors:</p>
+\[\begin{aligned}x_1&=Fx_0-D(Hx_1+F^Ty_2)\\&=Fx_0-DHx_1-DF^Ty_2.\end{aligned}\]
+<p>Move \(-DHx_1\) to the left. Call the inverse of its combined coefficient W. Solve for \(x_1\), then put it back into \(y_1=Hx_1+F^Ty_2\):</p>
 \[\begin{aligned}(I+DH)x_1&=Fx_0-DF^Ty_2,\\
 W&=(I+DH)^{-1},\\ x_1&=WFx_0-WDF^Ty_2,\\
 y_1&=HWFx_0+(I-HWD)F^Ty_2.\end{aligned}\]
-<p>Multiplying by \(I+HD\) shows \(I-HWD=(I+HD)^{-1}=W^T\). Insert these expressions in \(x_2=Fx_1-Dy_2\) and \(y_0=Hx_0+F^Ty_1\). Matching coefficients gives the entire update:</p>
+<p><b>3. Simplify the awkward factor.</b> Expand \((I+HD)H=H(I+DH)\). Since \((I+DH)W=I\),</p>
+\[\begin{aligned}(I+HD)(I-HWD)\\=I+HD-H(I+DH)WD\\=I+HD-HD=I.\end{aligned}\]
+<p>Thus \(I-HWD=(I+HD)^{-1}=W^T\), using symmetry of H and D. This is where the transpose comes from.</p>
+<p><b>4. Read the new coefficients.</b> Insert the middle values into the two outside equations. Group the terms multiplying \(x_0\) and \(y_2\) separately:</p>
+\[\begin{aligned}x_2&=Fx_1-Dy_2\\&=FWF x_0-(D+FWDF^T)y_2,\\y_0&=Hx_0+F^Ty_1\\&=(H+F^THWF)x_0+F^TW^TF^Ty_2.\end{aligned}\]
+<p>Compare this with the first pair. The coefficient of \(x_0\) in the forward rule is the new F. The last coefficient in the backward rule is its transpose. A prime below means “twice the span.”</p>
 <div class="result"><b>Derived · use the old blocks on every right-hand side</b>
 \[\begin{aligned}F'&=FWF,\\D'&=D+FWDF^T,\\H'&=H+F^THWF.\end{aligned}\]
 Solve systems with \(I+DH\) instead of forming its inverse. With zero terminal vector the current price is H.</div>
@@ -148,11 +317,22 @@ Solve systems with \(I+DH\) instead of forming its inverse. With zero terminal v
 <h3>How can flow use a step algorithm?</h3>
 <p>A flow mode \(s=-\sqrt2\) should become a multiplier inside the disk. Simply using \(1+hs\) fails for \(h=2\). Instead relate the change to the <em>sum</em> of endpoints, writing \(z=(x,y)\) as a stacked column:</p>
 \[z_+-z=hM_c(z_++z),\quad h&gt;0.\]
-<p>On a mode, \(r-1=hs(r+1)\), so \(r=(1+hs)/(1-hs)\). The squared numerator minus squared denominator is \(4h\operatorname{Re}s\). This <b>Cayley transform</b> maps stable modes inside exactly, with the same graph. It does not simulate the physical sampled plant. At \(h=1/2\) our stable mode maps to 0.171573.</p>
-<p>To get the mixed endpoints, write \(a=x_++x, b=y_++y\). The first row gives \(a-2x=h(Aa-Gb)\); the second gives \(2y_+-b=-h(Qa+A^Tb)\). Thus with \(E=I-hA\), solve</p>
+<p><b>1. Follow just one direction.</b> Put \(M_cz=sz\) and \(z_+=rz\) into the rule. Cancel the common nonzero vector:</p>
+\[\begin{aligned}r-1&=hs(r+1)\\r(1-hs)&=1+hs\\r&=\frac{1+hs}{1-hs}.\end{aligned}\]
+<p>At \(h=1/2\), the rate \(-\sqrt2\) becomes \(0.292893/1.707107\approx0.171573\). The slope stays the same because both coordinates scale together.</p>
+<p><b>2. Check all stable directions.</b> Write \(s=c+di\). The imaginary parts cancel when comparing squared lengths:</p>
+\[\begin{aligned}|1+hs|^2-|1-hs|^2\\=(1+hc)^2+(hd)^2\\\quad- (1-hc)^2-(hd)^2=4hc.\end{aligned}\]
+<p>When \(c&lt;0\), the numerator is shorter, so \(|r|&lt;1\). This <b>Cayley transform</b> preserves the stability test. It is a trick for solving the equation, not a physical sampling model.</p>
+<p><b>3. Prepare the inputs SDA needs.</b> Given \(x,y_+\), we want \(x_+,y\). Name the sums \(a=x_++x, b=y_++y\). Then \(x_+-x=a-2x\) and \(y_+-y=2y_+-b\). Write each row and collect the unknowns on the left:</p>
+\[\begin{aligned}a-2x&=h(Aa-Gb),\\2y_+-b&=-h(Qa+A^Tb),\\[4pt](I-hA)a+hGb&=2x,\\-hQa+(I-hA^T)b&=2y_+.\end{aligned}\]
+<p><b>4. Solve for the sums, then subtract the known endpoints.</b> Let \(E=I-hA\). The two rows form C below. Since \(x_+=a-x\) and \(y=b-y_+\), subtract the identity after solving:</p>
 \[\begin{aligned}C\binom a b&=2\binom{x}{y_+},&C&=\begin{bmatrix}E&hG\\-hQ&E^T\end{bmatrix},\\
 \begin{bmatrix}F&-D\\H&F^T\end{bmatrix}&=2C^{-1}-I_{2n}.\end{aligned}\]
-<p>For the scalar flow at \(h=1/2\), \(C\) has rows (0.5, 0.5) and (−0.5, 0.5). This gives \((F,D,H)=(1,2,2)\). Choose h with well-conditioned E and C; avoid a pole on the pencil. Extremely small or large h can push transformed modes close to the unit circle.</p>
+<p><b>5. Check the first row of the flow experiment.</b> For the cart at \(h=1/2\), multiply the following two matrices to confirm they give I:</p>
+\[C=\begin{bmatrix}0.5&0.5\\-0.5&0.5\end{bmatrix},\quad C^{-1}=\begin{bmatrix}1&-1\\1&1\end{bmatrix}.\]
+\[2C^{-1}-I=\begin{bmatrix}1&-2\\2&1\end{bmatrix}.\]
+<p>The upper-right entry is <em>minus</em> D. So start from (1, 2, 2). After one doubling, \(W=1/(1+2\cdot2)=0.2\) and \(H'=2+2(0.2)=2.4\). <a href="#doubling">Switch the lab to Flow</a> and check it against the target 2.414214.</p>
+<p class="note">Choose h with well-conditioned E and C; avoid \(1-hs=0\). Extremely small or large h can push transformed modes close to the unit circle.</p>
 <details><summary>Check the block signs and positivity</summary>For invertible E let \(J=hE^{-1}GE^{-T}\). Substitute \(b=E^{-T}(2y_++hQa)\) into the first row. Then \((I+hJQ)a=2E^{-1}x-2Jy_+\). With \(V=(I+hJQ)^{-1}\), read off \(F=2VE^{-1}-I, D=2VJ, H=2hE^{-T}QVE^{-1}\). The remaining coefficient is \(2E^{-T}(I-hQVJ)-I=F^T\). The same square-root argument as above gives \(D\succeq0,H\succ0\).</details>
 <h3>Why does doubling approach the right price?</h3>
 <p><b>Proved for the positive-cost setting above.</b> Both initial triples describe a discrete problem: take input matrix \(D^{1/2}\), input weight I and state weight H. For flow the stable graph survives because on it \((I-hL_c)x_+=(I+hL_c)x\); the transformed multiplier is stable. Thus either triple has a stabilizing policy and the same graph price P as its original problem. The finite-horizon argument now applies. Each join exactly doubles the zero-terminal horizon, so \(H_j\) is the price for \(2^j\) steps and converges to P.</p>
@@ -271,6 +451,28 @@ function trial() {
 el('gain').oninput = trial;
 el('resetCart').onclick = () => { el('gain').value=1; trial(); };
 trial();
+
+const prices=[0];
+for(let i=1;i<=8;i++) {
+  const p=prices[i-1];
+  prices.push(1+p/(1+p));
+}
+let moves=2;
+function showPrice(count) {
+  moves=count;
+  const p=prices[count-1], k=p/(1+p);
+  const fmt=x=>String(Number(x.toFixed(6)));
+  el('moveCount').textContent=`${count} ${count===1?'move':'moves'} left · Tomorrow’s price = ${fmt(p)}`;
+  el('arithmetic').innerHTML=`Gain = ${fmt(p)} / (1 + ${fmt(p)}) = ${fmt(k)}<br>Price = 1 + ${fmt(k)} = ${fmt(prices[count])}`;
+  el('priceRows').innerHTML=prices.slice(0,count+1).map((price,i)=>
+    `<tr><td>${i}</td><td>${i?fmt(price-1):'None'}</td><td>${fmt(price)}</td></tr>`).join('');
+  el('backMove').disabled=count===1;
+  el('addMove').disabled=count===prices.length-1;
+}
+el('addMove').onclick=()=>showPrice(moves+1);
+el('backMove').onclick=()=>showPrice(moves-1);
+el('resetMoves').onclick=()=>showPrice(2);
+showPrice(moves);
 
 let higher=true, stage=0;
 function modes() {
