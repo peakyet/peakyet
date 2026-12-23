@@ -20,3 +20,6 @@ Gemfile.lock
 __pycache__/
 
 .amp/in/
+
+# local Pi agent config (MCP servers)
+.pi/
