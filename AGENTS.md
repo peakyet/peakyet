@@ -16,3 +16,7 @@ add a card for it on the landing page so it stays discoverable.
 
 Before editing `index.html`, read [the landing-page specification](specifications/landing-page.md).
 Load it only when the task requires editing the landing page, including adding a note card.
+
+## Not to do
+
+- When installed something, you should ask the user first, you are not allowed to install anything without a allowance.
