@@ -1,0 +1,612 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Safe Flight Corridors: from a route to a flyable curve</title>
+<link rel="stylesheet" href="../../Control/riccati-lab/katex-0.16.22/katex.min.css">
+<link rel="stylesheet" href="../../shared/lesson.css">
+<script defer src="../../Control/riccati-lab/katex-0.16.22/katex.min.js"></script>
+<script defer src="../../Control/riccati-lab/katex-0.16.22/auto-render.min.js"></script>
+<script defer src="../../shared/lesson.js"></script>
+<style>
+.tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.badge{display:inline-block;font:600 12px system-ui;padding:2px 7px;border-radius:999px;background:#eef6f2;color:#08685e;border:1px solid #bfd8cf}
+.small-output{white-space:pre-wrap}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.insight{border-left:4px solid #08685e;background:#eef6f2;padding:10px 16px;margin:18px 0}
+.controls{grid-template-columns:minmax(0,1fr)}
+.controls .row{min-width:0}
+.lab{max-width:100%}
+</style>
+</head>
+<body>
+<nav>
+<a href="../../index.html">← Study notes</a>
+<a href="#problem">Problem</a>
+<a href="#corridor">Corridor</a>
+<a href="#flatness">Flatness</a>
+<a href="#qp">QP</a>
+<a href="#containment">Containment</a>
+<a href="#timing">Timing &amp; margin</a>
+<a href="#replan">Replanning</a>
+<a href="#guarantees">Guarantees</a>
+<a href="#check">Check</a>
+</nav>
+<main>
+<section id="problem">
+<div class="label">Robotics · convex optimization · quadrotor planning · Liu et al. (RA-L 2017)</div>
+<h1>Safe flight corridors: from a route to a flyable curve</h1>
+<p class="lead">A grid search gives a collision-free polyline, but its sharp corners cannot be flown at nonzero speed with bounded acceleration. Smoothing the corners afterward can cut through an obstacle. The corridor idea separates the two difficulties: first choose which side of every obstacle to fly on by building overlapping convex free-space rooms; then, inside that fixed corridor, optimizing a smooth timed curve is a convex quadratic program. Here is the containment question at the heart of it: a quadratic curve that stays inside \(x\le1\) at both endpoints and the midpoint — or not. Drag the bulge and watch exact safety, finite sampling, and a Bernstein certificate disagree.</p>
+
+<div class="lab" id="curveLab">
+<div class="row"><span class="badge">Experiment 1</span><strong>One face, one quadratic, three different tests</strong><button id="curveReset" style="margin-left:auto">Reset</button></div>
+<p>Curve \(x(t)=0.8+c\,t(1-t)\) on \(0\le t\le1\), room face \(x\le1\). Its exact maximum is \(0.8+c/4\) (at \(t=1/2\)). The unsplit Bernstein control points are \((0.8,\ 0.8+c/2,\ 0.8)\); the split-at-\(1/2\) control points are \((0.8,\ 0.8+c/4,\ 0.8+c/4)\) and its mirror image.</p>
+<div class="controls">
+  <div class="row"><label for="bulge">Bulge \(c\)</label><input id="bulge" type="range" min="0" max="1.4" step="0.02" value="1.2"><output id="bulgeVal"></output></div>
+</div>
+<div class="row"><button id="splitBtn" aria-pressed="false">Use Bernstein certificate (split at 1/2)</button></div>
+<svg id="curveSvg" viewBox="0 0 720 260" role="img" aria-label="Quadratic curve inside and outside a half-space face, with Bernstein control points and split"></svg>
+<output id="curveOut" class="small-output"></output>
+<p><b>Predict.</b> At \(c=1.2\), both endpoints are safely at \(0.8\), and the midpoint is \(1.1\). At \(c=0.6\), the exact maximum is \(0.95<1\), so the curve is safe — yet the unsplit Bernstein test rejects it because a control point sits at \(1.1\). Turn the certificate on and see the split repair it.</p>
+<details><summary>Reveal</summary>The unsafe curve \(c=1.2\) has control points \((0.8,1.4,0.8)\); even after splitting they are \((0.8,1.1,1.1)\) and \((1.1,1.1,0.8)\), so the certificate correctly rejects it. The safe curve \(c=0.6\) has unsplit control points \((0.8,1.1,0.8)\) — rejected conservatively — but after splitting at \(t=1/2\) the two control polygons are \((0.8,0.95,0.95)\) and \((0.95,0.95,0.8)\), both certifiably inside \(x\le1\). This separates an unsafe trajectory from a safe trajectory that merely defeats a conservative certificate.</details>
+</div>
+
+<p><b>Why isn't a collision-free path enough?</b> A path is a geometric object \(\gamma(s)\); a trajectory is a timed motion \(p(t)=\gamma(s(t))\). Grid search finds a polyline avoiding occupied cells, but a vehicle with bounded acceleration cannot traverse its sharp corners at nonzero speed, and smoothing the corners afterward can cut through an obstacle. For obstacles \(\mathcal O_j\), the condition \(p(t)\notin\cup_j\mathcal O_j\) is generally nonconvex: even outside one convex obstacle, going left and going right are two choices whose average passes straight through it. The corridor makes that discrete route choice <em>before</em> continuous optimization.</p>
+<div class="insight"><b>Conditional convexity.</b> Fix the corridor assignment and the segment durations. The resulting QP is convex; the whole navigation problem is not thereby globally convex.</div>
+<p class="small"><b>Source boundary.</b> This note teaches the central construction of Liu, Watterson, Mohta, Sun, Bhattacharya, Taylor and Kumar, <em>Planning Dynamically Feasible Trajectories for Quadrotors Using Safe Flight Corridors in 3-D Complex Environments</em>, IEEE RA-L 2(3):1688–1695, 2017, DOI 10.1109/LRA.2017.2663526. The paper&rsquo;s bibliographic record and abstract were verified; its full text was not accessible during preparation. The derivations and numerical examples below are self-contained teaching constructions, not a reproduction of the authors&rsquo; implementation. In particular the Bernstein certificate in Section 5 is an explanatory sufficient condition, not a claim about the polynomial basis or continuous-time certification used in the 2017 paper. No experimental result below is presented as an independent replication. All numerical examples on this page were checked independently with Node.js.</p>
+</section>
+
+<section id="corridor">
+<div class="label">Question 1 · replace “outside obstacles” with “inside these rooms”</div>
+<h2>How do you make free space convex?</h2>
+<p>Let \(\mathcal F\) be free <em>configuration space</em>: a point denotes the robot&rsquo;s reference position, with body size already accounted for. Choose a sequence of polyhedra
+\[
+\mathcal P_i=\{x\in\mathbb R^3:A_ix\le b_i\},\qquad \mathcal P_i\subseteq\mathcal F,
+\]
+with consecutive intersections nonempty. The <em>safe flight corridor</em> is their union \(\mathcal S=\cup_i\mathcal P_i\). Each room is convex, although the union need not be.</p>
+<p>Assign polynomial piece \(p_i\) to room \(\mathcal P_i\). At the switching time, continuity requires \(p_i(T_i)=p_{i+1}(0)\), so that shared point must lie in \(\mathcal P_i\cap\mathcal P_{i+1}\). Merely proving that rooms overlap does not enforce this equality; conversely, a feasible joint trajectory cannot jump between rooms.</p>
+<svg viewBox="0 0 720 280" role="img" aria-label="Two overlapping convex rooms with an obstacle excluded, and a route bending through the overlap">
+<rect x="12" y="12" width="696" height="256" rx="14" fill="#fff" stroke="#d5ddd7"/>
+<rect x="50" y="128" width="390" height="112" fill="#e3f1f0" stroke="#08685e" stroke-width="1.6"/>
+<rect x="315" y="46" width="350" height="126" fill="#dfeaf6" stroke="#3f5f9a" stroke-width="1.6"/>
+<rect x="205" y="76" width="82" height="62" rx="4" fill="#f4dce2" stroke="#a13a68"/>
+<text x="246" y="112" text-anchor="middle" font-size="12" fill="#a13a68">obstacle</text>
+<text x="86" y="158" font-size="13" fill="#08685e">room 1</text>
+<text x="556" y="72" font-size="13" fill="#3f5f9a">room 2</text>
+<circle cx="82" cy="214" r="6" fill="#16324f"/><text x="94" y="234" font-size="12">start</text>
+<circle cx="632" cy="172" r="6" fill="#c68130"/><text x="600" y="158" font-size="12" fill="#8a5f0c">goal</text>
+<path d="M82 214 L212 150 L306 150 L430 118 L632 172" fill="none" stroke="#16324f" stroke-width="3"/>
+<circle cx="306" cy="150" r="5" fill="#8a4fd0"/><text x="294" y="140" font-size="11" fill="#6d3ba8">switch in overlap</text>
+<text x="26" y="34" font-size="12" fill="#485f66">2-D slice of a corridor: two overlapping convex rooms, the route bends through the overlap, the obstacle is outside both</text>
+</svg>
+<h3>How can a room be constructed?</h3>
+<p>Start with a collision-free skeleton segment. For an ellipsoidal seed \(\mathcal E=\{c+Lu:\|u\|\le1\}\), a candidate separating half-space \(a^\top x\le b\) contains the seed exactly when
+\[
+a^\top c+\|L^\top a\|\le b.
+\]
+This follows by maximizing \(a^\top(c+Lu)\) over the unit ball: \(\max_{\|u\|\le1}a^\top Lu=\|L^\top a\|\), using Cauchy–Schwarz. Intersect separating half-spaces to form a room, ensuring each obstacle is excluded and the skeleton segment is retained. This explains the geometry of ellipsoid-guided decomposition; it is not pseudocode for Liu&rsquo;s routine.</p>
+
+<div class="lab" id="ellLab">
+<div class="row"><span class="badge">Experiment 2</span><strong>An ellipsoid inside a separating half-space</strong><button id="ellReset" style="margin-left:auto">Reset</button></div>
+<p>Seed ellipsoid \(c=(0,0)\), \(L=\big(\begin{smallmatrix}0.55&amp;0.18\\0&amp;0.38\end{smallmatrix}\big)\). A half-space \(a^\top x\le b\) contains the whole ellipsoid iff \(b\ge a^\top c+\|L^\top a\|\). Move the normal angle and the right-hand side \(b\) and watch the boundary touch the support point.</p>
+<div class="controls">
+  <div class="row"><label for="ellAng">Normal angle</label><input id="ellAng" type="range" min="0" max="360" step="1" value="35"><output id="ellAngVal"></output></div>
+  <div class="row"><label for="ellB">Right-hand side \(b\)</label><input id="ellB" type="range" min="0.2" max="1.2" step="0.01" value="0.75"><output id="ellBVal"></output></div>
+</div>
+<svg id="ellSvg" viewBox="0 0 720 280" role="img" aria-label="Ellipsoid seed and a candidate separating half-space; support point where the normal touches the ellipsoid"></svg>
+<output id="ellOut" class="small-output"></output>
+<p><b>Predict.</b> When is the half-space exactly tangent to the ellipsoid? When does it cut the ellipsoid? Set \(b\) just below the support value to see a room that does <em>not</em> contain its seed.</p>
+<details><summary>Worked check</summary>For \(c=(0.5,0.5)\), \(L=\big(\begin{smallmatrix}0.4&amp;0.1\\0&amp;0.3\end{smallmatrix}\big)\), \(a=(1,0.5)\), the support is \(a^\top c+\|L^\top a\|=0.75+\sqrt{(0.4)^2+(0.1+0.15)^2}=0.75+\sqrt{0.2225}=1.221699\), matching a brute-force maximum over the unit circle to six digits.</details>
+</div>
+<p><b>Excluding sampled points is not a proof.</b> Excluding a finite set of point-cloud samples does <em>not</em> prove that unsampled surfaces are absent. Occupied voxels, obstacle extents, unknown-space policy, and sensor uncertainty must be handled before declaring \(\mathcal P_i\subseteq\mathcal F\).</p>
+<div class="takeaway"><b>First answer.</b> Fix which side of every obstacle you fly on by choosing overlapping convex free-space rooms. The corridor is a union of convex sets; each piece of the trajectory is constrained to one convex set.</div>
+</section>
+
+<section id="flatness">
+<div class="label">Question 2 · what does “dynamically feasible” buy us?</div>
+<h2>Why does acceleration determine thrust and tilt?</h2>
+<p>In the ideal rigid-body model, quadrotor position and yaw are flat outputs. With upward world axis \(e_3\) and positive thrust along body axis \(b_3\),
+\[
+mp^{(2)}=f b_3-mg e_3,\qquad
+f=m\|p^{(2)}+g e_3\|,\qquad
+b_3=\frac{p^{(2)}+g e_3}{\|p^{(2)}+g e_3\|}.
+\]
+Thus acceleration determines thrust magnitude and tilt; yaw completes the attitude construction away from singularities. Jerk influences angular velocity, and snap influences angular acceleration and torque. This motivates minimizing snap rather than just shortening the path.</p>
+
+<div class="lab" id="flatLab">
+<div class="row"><span class="badge">Experiment 3</span><strong>Acceleration to thrust and tilt</strong><button id="flatReset" style="margin-left:auto">Reset</button></div>
+<p>Mass \(m=1\) kg, \(g=9.81\) m/s². Move the horizontal and vertical acceleration. Thrust \(f=m\|a+g e_3\|\) and tilt \(\theta=\operatorname{atan2}(\|a_{xy}\|,a_z+g)\) update. At \(a=(0,0,-g)\) the thrust direction is undefined.</p>
+<div class="controls">
+  <div class="row"><label for="flatAx">Horizontal acceleration \(a_x\)</label><input id="flatAx" type="range" min="-12" max="12" step="0.1" value="2"><output id="flatAxVal"></output></div>
+  <div class="row"><label for="flatAz">Vertical acceleration \(a_z\)</label><input id="flatAz" type="range" min="-12" max="12" step="0.01" value="0"><output id="flatAzVal"></output></div>
+</div>
+<svg id="flatSvg" viewBox="0 0 720 240" role="img" aria-label="Quadrotor thrust vector, gravity and acceleration; tilt angle"></svg>
+<output id="flatOut" class="small-output"></output>
+<p><b>Predict.</b> For \(a=(2,0,0)\), what is the thrust and tilt? For \(a=(0,0,2)\), what is the tilt? For \(a=(0,0,-9.81)\), what goes wrong? Set the sliders to check.</p>
+<details><summary>Worked check</summary>\(a=(2,0,0)\): \(f=\sqrt{2^2+9.81^2}=10.0118\) N, tilt \(=\operatorname{atan2}(2,9.81)=11.52^\circ\). \(a=(0,0,2)\): \(f=11.81\) N, tilt \(0^\circ\). \(a=(0,0,-9.81)\): \(a+g e_3=0\), so the normalized thrust direction is undefined — differential flatness does not remove this singularity.</details>
+</div>
+<p><b>Smoothness is not an actuator certificate.</b> A polynomial may have tiny snap while requiring too much constant acceleration. Bounds on speed and acceleration are useful planning proxies; motor limits, thrust lower bounds, body rates and tracking errors require additional checks. Jerk and snap matter because they map to angular velocity and angular acceleration/torque through the flatness map; the singularity at \(p^{(2)}+g e_3=0\) is a separate hazard.</p>
+</section>
+
+<section id="qp">
+<div class="label">Question 3 · why is minimum snap a quadratic program?</div>
+<h2>Where does the QP come from?</h2>
+<p>For fixed duration \(T_i>0\), write a vector-valued polynomial piece
+\[
+p_i(t)=\sum_{k=0}^n c_{i,k}t^k,\qquad 0\le t\le T_i,
+\]
+stack all coefficients and coordinates in \(c\), and use the cost
+\[
+J=\sum_i\int_0^{T_i}\|p_i^{(4)}(t)\|^2\,dt=c^\top Qc.
+\]
+For one coordinate on one segment, the matrix entries indexed from zero are
+\[
+\boxed{\ Q_{k\ell}=\begin{cases}
+\dfrac{k!}{(k-4)!}\,\dfrac{\ell!}{(\ell-4)!}\,\dfrac{T_i^{k+\ell-7}}{k+\ell-7}, & k\ge4\text{ and }\ell\ge4,\\[6pt]
+0, & \text{otherwise.}
+\end{cases}\ }
+\]
+<b>Derivation.</b> Differentiate \(t^k\) four times: \(k!/(k-4)!\,t^{k-4}\). Multiply the two resulting monomials and integrate \(t^{k+\ell-8}\) over \([0,T_i]\): the integral is \(T_i^{k+\ell-7}/(k+\ell-7)\). Example at \(T=1\): \(Q_{44}=(24)(24)=576\), \(Q_{45}=(24)(120)/2=1440\), \(Q_{55}=(120)(120)/3=4800\); numeric quadrature matches these to six digits, and \(\min c^\top Qc\ge0\) over random \(c\). Because \(c^\top Qc\) is an integral of a squared norm, \(Q\succeq0\). It need not be positive definite: cubic or lower motions have zero snap (the \(k<4\) block is zero). Uniqueness depends on the remaining constraints removing the null directions, not on the word &ldquo;QP.&rdquo;</p>
+<p><b>Constraints are linear.</b> Endpoint conditions and continuity through jerk are linear equalities:
+\[
+p_1^{(r)}(0)=s_r,\quad p_M^{(r)}(T_M)=g_r,\quad r=0,1,2,3,
+\]
+\[
+p_i^{(r)}(T_i)=p_{i+1}^{(r)}(0),\qquad r=0,1,2,3.
+\]
+A degree-seven piece has eight coefficients per coordinate and can satisfy eight endpoint position/velocity/acceleration/jerk conditions. Additional free variables and multiple pieces allow optimization subject to corridor inequalities. For a fixed time sample \(t_j\), the corridor constraint \(A_ip_i(t_j)\le b_i\) is linear in \(c\). Stacking gives the familiar finite problem
+\[
+\min_c\ c^\top Qc\qquad\text{subject to}\qquad Ec=d,\quad Gc\le h.
+\]
+Coupling all coordinates in \(A_i\) matters: a tilted face cannot in general be enforced by solving three independent position problems.</p>
+<div class="insight"><b>The hidden qualification is time.</b> &ldquo;Inside the room at the sample times&rdquo; does not imply &ldquo;inside the room between the samples.&rdquo; A numerical optimizer can solve the discretized QP perfectly while the continuous trajectory collides. The next section closes that gap.</div>
+</section>
+
+<section id="containment">
+<div class="label">Question 4 · keeping the whole curve in the room</div>
+<h2>How do you certify every instant between samples?</h2>
+<p>Here is a small counterexample. For the face \(x\le1\), consider
+\[
+x(t)=0.8+1.2\,t(1-t),\qquad 0\le t\le1.
+\]
+Both endpoints have \(x=0.8\), safely inside, but the midpoint has \(x=1.1\), outside. Adding more samples reduces the gaps without turning a finite sample test into a mathematical certificate.</p>
+<p><b>Exact check for a given polynomial.</b> Maximize every scalar face residual \(a^\top p_i(t)-b\) over the interval: evaluate the endpoints and all real roots of \(a^\top\dot p_i(t)=0\) in the interval. Root isolation and numerical tolerances matter near tangencies. This is exact for one polynomial piece, but it does not by itself preserve the convex QP form when coefficients are decision variables.</p>
+<h3>A sufficient linear certificate (teaching alternative)</h3>
+<p>Express a piece in the Bernstein basis using normalized time \(s=t/T_i\):
+\[
+p_i(s)=\sum_{k=0}^n B_k^n(s)\,q_{i,k},\qquad B_k^n(s)=\binom nk s^k(1-s)^{n-k}.
+\]
+For \(s\in[0,1]\), these basis functions are nonnegative and sum to one. Hence the curve lies in the convex hull of its control points. For each face,
+\[
+A_iq_{i,k}\le b_i\ \text{for all }k\quad\Longrightarrow\quad A_ip_i(s)\le b_i\ \text{for all }s\in[0,1].
+\]
+This is a finite set of linear inequalities and therefore preserves the QP. The control points are generally <em>not</em> points on the curve. Containing them is sufficient but not necessary: a curve may be safe even if one control point is outside the room. Subdivision can reduce this conservatism without changing the curve.</p>
+<p>For a quadratic \(x(t)=0.8+c\,t(1-t)\), the control points are \((0.8,\ 0.8+c/2,\ 0.8)\). The counterexample \(c=1.2\) gives \((0.8,1.4,0.8)\), so the certificate correctly rejects it. The safe curve \(c=0.6\) has maximum \(0.95\), but its control points are \((0.8,1.1,0.8)\): the unsplit sufficient test rejects it too. Split at \(t=1/2\); by de Casteljau the two control polygons are \((0.8,0.95,0.95)\) and \((0.95,0.95,0.8)\), and both certify safety. Experiment 1 lets you move \(c\) and toggle the split.</p>
+<p><b>Derivative bounds.</b> Velocity control points are
+\[
+n(q_{i,k+1}-q_{i,k})/T_i,
+\]
+and acceleration control points are
+\[
+n(n-1)(q_{i,k+2}-2q_{i,k+1}+q_{i,k})/T_i^2.
+\]
+Componentwise bounds on these control points certify corresponding derivative bounds throughout the segment, because the derivative is itself a Bernstein polynomial with those control points. A Euclidean norm bound is convex but is generally a second-order-cone constraint, not a linear QP constraint. For a linear sufficient speed bound of \(v_{\max}\), impose each component&rsquo;s magnitude at most \(v_{\max}/\sqrt3\) in 3-D; using \(v_{\max}\) per component permits speed up to \(\sqrt3\,v_{\max}\).</p>
+<p><b>What the derivative certificate costs.</b> For the minimum-snap polynomial below, the position control points are \((0,0,0,0,1,1,1,1)\). Its velocity control points are seven zeros and one \(7\), so the convex-hull bound says peak speed \(\le7L/T\) while the exact peak is \(35L/(16T)=2.1875L/T\): safe but loose. Acceleration control points give a bound of \(42L/T^2\) against the exact \(7.513L/T^2\). The certificate trades conservatism for linearity; subdivision sharpens it.</p>
+<div class="insight"><b>Root check versus Bernstein.</b> The root check is exact for a fixed polynomial; the Bernstein form is a finite linear certificate compatible with optimizing the coefficients. Use the root check to verify the optimizer&rsquo;s output, and Bernstein constraints or dense sampling with margins inside the QP. Neither is a substitute for a map that actually matches the world.</div>
+</section>
+
+<section id="timing">
+<div class="label">Question 4 continued · time and margin are different knobs</div>
+<h2>Why can the same geometric curve be impossible or easy?</h2>
+<p>Write \(p(t)=r(t/T)\) for a fixed geometric shape. Then
+\[
+p^{(r)}(t)=T^{-r}r^{(r)}(t/T),\qquad
+J_{\text{snap}}(T)=T^{-7}\int_0^1\|r^{(4)}(s)\|^2\,ds.
+\]
+The factor \(T^{-8}\) from squaring four derivatives combines with \(dt=T\,ds\). Doubling duration divides speed by 2, acceleration by 4, and snap cost by 128. This is why minimizing snap with free duration and no time penalty encourages arbitrarily slow flight. Fixed times give the QP; choosing times is an outer problem and generally destroys joint convexity. Uniform time stretching also changes boundary velocities, so it cannot simply preserve a prescribed nonzero initial velocity during replanning.</p>
+<h3>Worked example: rest-to-rest minimum-snap straight line</h3>
+<p>Travel a straight distance \(L\) from rest to rest, with acceleration and jerk zero at both ends. A single degree-seven minimum-snap piece is
+\[
+p(t)=L\,\sigma(t/T),\qquad \sigma(s)=35s^4-84s^5+70s^6-20s^7.
+\]
+The endpoint constraints uniquely fix its coefficients. Its derivative is \(\sigma'(s)=140s^3(1-s)^3\), whose maximum occurs at \(s=1/2\):
+\[
+v_{\text{peak}}=\frac{35}{16}\frac{L}{T}.
+\]
+The extrema of acceleration occur at \(s=(5\pm\sqrt5)/10\), giving
+\[
+a_{\text{peak}}=\frac{84\sqrt5}{25}\frac{L}{T^2},\qquad
+J_{\text{snap}}=100800\frac{L^2}{T^7}.
+\]
+Independent numeric checks: \(\sigma'(0.5)=2.1875=35/16\); max \(\sigma''=7.5131884=84\sqrt5/25\) at \(s=0.276393\); \(\int_0^1(\sigma^{(4)})^2ds=100800.000\) (quadrature to \(3.5\times10^{-10}\) relative); \(\sigma^{(4)}(0)=840=4!\,35\). For \(L=4\) m, speed limit 3 m/s and acceleration limit 4 m/s²,
+\[
+T\ge\max\!\left(\frac{35L}{16\times3},\ \sqrt{\frac{84\sqrt5\,L}{25\times4}}\right)=\max(2.917,2.741)\ \text{s}=2.917\ \text{s}.
+\]
+At \(T=2\) s, peak speed is \(4.375\) m/s and peak acceleration is about \(7.513\) m/s²; at \(T=3\) s, they are \(2.917\) m/s and \(3.339\) m/s². Same line, different feasibility. These limits certify only the stated translational model, not a particular aircraft.</p>
+
+<div class="lab" id="timeLab">
+<div class="row"><span class="badge">Experiment 4</span><strong>Time stretching and the feasibility threshold</strong><button id="timeReset" style="margin-left:auto">Reset</button></div>
+<p>The same straight line with duration \(T\). The plot shows speed / \(v_{\max}\) and acceleration / \(a_{\max}\) over normalized time; both must stay below 1.</p>
+<div class="controls">
+  <div class="row"><label for="timeT">Duration \(T\) (s)</label><input id="timeT" type="range" min="1" max="5" step="0.05" value="2"><output id="timeTVal"></output></div>
+  <div class="row"><label for="timeL">Distance \(L\) (m)</label><input id="timeL" type="range" min="1" max="6" step="0.1" value="4"><output id="timeLVal"></output></div>
+  <div class="row"><label for="timeV">Speed limit \(v_{\max}\)</label><input id="timeV" type="range" min="1" max="6" step="0.1" value="3"><output id="timeVVal"></output></div>
+  <div class="row"><label for="timeA">Acceleration limit \(a_{\max}\)</label><input id="timeA" type="range" min="1" max="8" step="0.1" value="4"><output id="timeAVal"></output></div>
+</div>
+<svg id="timeSvg" viewBox="0 0 720 270" role="img" aria-label="Normalized speed and acceleration versus normalized time with limit line at 1"></svg>
+<output id="timeOut" class="small-output"></output>
+<p><b>Predict.</b> For \(L=4,v_{\max}=3,a_{\max}=4\), is \(T=2\) s feasible? What is the smallest feasible \(T\)? Slide \(T\) to check.</p>
+<details><summary>Reveal</summary>At \(T=2\) s, peak speed is 4.375 m/s (ratio 1.458) and peak acceleration is 7.513 m/s² (ratio 1.878): both violate. The minimum feasible duration is 2.917 s (speed binds; acceleration would allow 2.741 s). At \(T=3\) s both ratios are below 1. The speed ratio scales as \(1/T\), the acceleration ratio as \(1/T^2\), and snap cost as \(1/T^7\).</details>
+</div>
+
+<h3>Geometric margin is a different knob</h3>
+<p>If a corridor was built for a point robot, then a spherical body plus tracking-error ball of combined radius \(\rho\) requires
+\[
+a_j^\top p(t)\le b_j-\rho\|a_j\|.
+\]
+This is the support function of a ball. It works for non-unit normals too: the face \(2x\le4\) with \(\rho=0.3\) becomes \(2x\le3.4\), hence \(x\le1.7\). Shrinking by just 0.3 in the right-hand side would be wrong (that would be \(x\le1.85\), leaving the ball crossing the face by 0.15). Do not shrink again if the same body and error margin were already included in configuration space.</p>
+
+<div class="lab" id="marginLab">
+<div class="row"><span class="badge">Experiment 5</span><strong>Margin shrink and the stopping-distance budget</strong><button id="marginReset" style="margin-left:auto">Reset</button></div>
+<p>Left: a face \(2x\le4\) shrunk by a ball of radius \(\rho\) becomes \(2x\le4-2\rho\). Right: a robot moving at speed \(v\) with latency \(\tau\), braking deceleration \(a_{\text{brake}}\), and extra margin \(d_{\text{margin}}\) needs visible distance \(d_{\text{visible}}\ge v\tau+v^2/(2a_{\text{brake}})+d_{\text{margin}}\).</p>
+<div class="controls">
+  <div class="row"><label for="marRho">Ball radius \(\rho\) (m)</label><input id="marRho" type="range" min="0" max="1" step="0.05" value="0.3"><output id="marRhoVal"></output></div>
+  <div class="row"><label for="stopV">Speed \(v\) (m/s)</label><input id="stopV" type="range" min="0" max="10" step="0.2" value="4"><output id="stopVVal"></output></div>
+  <div class="row"><label for="stopTau">Latency \(\tau\) (s)</label><input id="stopTau" type="range" min="0" max="1" step="0.05" value="0.3"><output id="stopTauVal"></output></div>
+  <div class="row"><label for="stopA">Braking \(a_{\text{brake}}\) (m/s²)</label><input id="stopA" type="range" min="1" max="10" step="0.2" value="4"><output id="stopAVal"></output></div>
+  <div class="row"><label for="stopM">Extra margin (m)</label><input id="stopM" type="range" min="0" max="2" step="0.1" value="0"><output id="stopMVal"></output></div>
+</div>
+<svg id="marginSvg" viewBox="0 0 720 250" role="img" aria-label="Shrunk half-space boundary and stopping-distance bars"></svg>
+<output id="marginOut" class="small-output"></output>
+<p><b>Predict.</b> For \(\rho=0.3\), what is the shrunk right-hand side and the \(x\) bound? At 4 m/s with 0.3 s latency and 4 m/s² braking, how far does the robot travel before stopping? Set the sliders to check.</p>
+<details><summary>Reveal</summary>\(2x\le4\) becomes \(2x\le4-0.6=3.4\), so \(x\le1.7\). At 4 m/s, 0.3 s, 4 m/s²: latency distance \(v\tau=1.2\) m plus braking distance \(v^2/(2a)=2.0\) m, total 3.2 m before any margin. This calculation assumes immediate constant deceleration after latency; jerk limits and estimation uncertainty require more room. It is a teaching diagnostic, not Liu&rsquo;s replanning rule.</details>
+</div>
+</section>
+
+<section id="replan">
+<div class="label">Question 5 · receding-horizon replanning</div>
+<h2>How do you replan without forgetting the part already in flight?</h2>
+<p>Liu et al.&rsquo;s abstract describes a finite local planning footprint and repeated trajectory updates as sensor information arrives. It reports replanning times between 50 and 300 ms for a large cluttered map; this is a reported result, not a worst-case real-time bound or a guarantee on this machine.</p>
+<p>At a planned handoff time, the new curve should match the state and derivatives of the reference that will actually be executed then — not blindly restart at the state measured before optimization began. A 0.3 s delay at 4 m/s moves a vehicle 1.2 m before any braking; the stopping estimate above already gives 3.2 m with 4 m/s² braking. An engineering implementation must decide what happens if the next QP is infeasible, misses its deadline, or discovers an obstacle on the old trajectory. Executing a verified safe stopping continuation is stronger than merely hoping the next solve succeeds. Nonempty room overlaps alone do not establish recursive feasibility, especially with nonzero velocity, short durations, and limited sensing.</p>
+<div class="insight"><b>What recursive feasibility would need.</b> A sequence of QPs that are each feasible for their own horizon does not guarantee that the next QP is feasible from the state you arrive at, unless you carry a terminal invariant set or a stopping fallback inside every corridor piece.</div>
+</section>
+
+<section id="guarantees">
+<div class="label">Question 5 continued · what is and is not promised</div>
+<h2>What does the corridor guarantee — and what does it not?</h2>
+<div class="tw"><table>
+<tr><th>Established condition</th><th>Consequence and limitation</th></tr>
+<tr><td>Every room lies in configuration-space free space</td><td>A continuously contained trajectory is collision-free in that map, not necessarily in an uncertain or newly changed world.</td></tr>
+<tr><td>Fixed room assignment and positive segment times</td><td>Squared-derivative cost plus linear constraints gives a convex QP, not a globally optimal route or time allocation.</td></tr>
+<tr><td>Continuous-time containment certificate</td><td>Closes the gaps between time samples; finite sampling by itself does not.</td></tr>
+<tr><td>Derivative limits and a valid flatness reconstruction</td><td>Supports dynamic feasibility under the stated model; smoothness alone does not certify thrust, torque, or tracking.</td></tr>
+</table></div>
+<p><b>Try explaining it without the notation.</b> Search chooses which way around the obstacles; rooms turn that choice into linear boundaries; polynomial optimization chooses a smooth timed motion; containment certification closes the between-sample gap; execution and replanning keep the certificate relevant to a moving robot. If one layer is missing, the others do not silently provide it.</p>
+<p><b>Two checks for understanding.</b></p>
+<ol>
+<li><b>Why can overlapping rooms admit a geometric route but no feasible trajectory with a prescribed large initial velocity?</b> The rooms constrain position only. With a short horizon and a large initial velocity, the trajectory must leave the second room before it can turn; room overlap is a geometric statement, not a state-and-time reachability statement. You would need a longer horizon, a stronger initial curvature/braking segment, or a bigger final room.</li>
+<li><b>Why does increasing duration reduce snap yet fail to repair a corridor that intersects an unmodelled wall?</b> Timing scales the speed, acceleration and snap of the same geometric curve; it cannot change where the curve goes. A geometric premise that is false (a room containing an obstacle not in the map) stays false at every duration. Neither is an optimizer bug.</li>
+</ol>
+<p class="small"><b>Reference.</b> S. Liu, M. Watterson, K. Mohta, K. Sun, S. Bhattacharya, C. J. Taylor, V. Kumar, &ldquo;Planning Dynamically Feasible Trajectories for Quadrotors Using Safe Flight Corridors in 3-D Complex Environments,&rdquo; IEEE Robotics and Automation Letters 2(3):1688–1695, July 2017, doi:10.1109/LRA.2017.2663526. Teaching derivations and numerical examples are self-contained and independently checked; the Bernstein certificate is an explanatory teaching construction, not a reproduction of the paper&rsquo;s method.</p>
+</section>
+
+<section id="check">
+<div class="label">Question 6 · can you check it yourself?</div>
+<h2>Predict, then verify</h2>
+<div class="qgrid">
+<div class="q"><b>A · Quadratic containment</b>\(x(t)=0.8+c\,t(1-t)\), face \(x\le1\). Largest safe \(c\)?</div>
+<div class="q"><b>B · Bernstein conservatism</b>For that curve, largest \(c\) accepted by the unsplit Bernstein test? By the split test?</div>
+<div class="q"><b>C · Minimum snap</b>For \(L=4\) m, \(T=2\) s, what are peak speed, peak acceleration, snap cost?</div>
+<div class="q"><b>D · Margin</b>Face \(2x\le4\), ball radius 0.3. Shrunk face and \(x\) bound?</div>
+<div class="q"><b>E · Flatness</b>\(a=(0,0,-9.81)\) m/s². What fails?</div>
+</div>
+<details><summary>Answers</summary>
+<p><b>A.</b> Exact max \(0.8+c/4\le1\) gives \(c\le0.8\).</p>
+<p><b>B.</b> Unsplit: max control point \(0.8+c/2\le1\) gives \(c\le0.4\). Split at \(1/2\): max control point \(0.8+c/4\le1\) gives \(c\le0.8\), matching the exact bound for this symmetric quadratic.</p>
+<p><b>C.</b> \(v_{\rm peak}=35\cdot4/(16\cdot2)=4.375\) m/s; \(a_{\rm peak}=84\sqrt5\cdot4/(25\cdot4)=7.513\) m/s²; \(J=100800\cdot16/2^7=12600\) m²/s⁷. (At \(T=2\), snap cost is 12600; doubling to \(T=4\) divides it by 128 to 98.4375.)</p>
+<p><b>D.</b> \(2x\le4-2(0.3)=3.4\), so \(x\le1.7\).</p>
+<p><b>E.</b> \(a+g e_3=0\), so the normalized thrust direction \(b_3\) is undefined: a flatness singularity. The formula also gives zero thrust; no attitude can produce exactly free-fall acceleration while keeping the rotors positive.</p>
+</details>
+<p><b>Drop an assumption.</b> Drop the &ldquo;room is inside free space&rdquo; assumption: a perfect QP inside a wrong room produces a certified collision. Drop the continuous-time certificate: a QP sampled only at \(t_j\) can pass through a face between samples (the quadratic counterexample). Drop the fixed-time assumption: the problem stays nonlinear in durations and the convexity claim disappears. Drop the flatness regularity \(p^{(2)}+g e_3\ne0\): the thrust direction is undefined.</p>
+</section>
+</main>
+<footer>
+<p><a href="../../index.html">← All study notes</a> · Safe Flight Corridors (after Liu et al., RA-L 2017) · visual-first lesson with shared assets and local KaTeX; no network is needed to render or interact.</p>
+</footer>
+<script>
+window.addEventListener("DOMContentLoaded", function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var fmt = function (x, n) {
+    if (n === undefined) n = 3;
+    if (!isFinite(x)) return x > 0 ? "∞" : "-∞";
+    if (Math.abs(x) < 1e-12) return "0";
+    var out = Number(x).toFixed(n);
+    if (out.indexOf(".") >= 0) out = out.replace(/\.?0+$/, "");
+    return out;
+  };
+  var rt5 = Math.sqrt(5);
+
+  /* Experiment 1: quadratic containment / Bernstein certificate */
+  (function () {
+    var cEl = $("bulge"), splitBtn = $("splitBtn");
+    if (!cEl) return;
+    var split = false;
+    function draw() {
+      var c = Number(cEl.value);
+      $("bulgeVal").textContent = fmt(c,2);
+      var exactMax = 0.8 + c/4;
+      var q0 = 0.8, q1 = 0.8 + c/2, q2 = 0.8;
+      var left = [q0, (q0+q1)/2, (q0+2*q1+q2)/4];
+      var right = [(q0+2*q1+q2)/4, (q1+q2)/2, q2];
+      var certMax = split ? Math.max.apply(null, left.concat(right)) : q1;
+      var certPass = certMax <= 1 + 1e-12;
+      var exactSafe = exactMax <= 1 + 1e-12;
+      $("curveOut").textContent =
+        "c = " + fmt(c,2) + "   x(t) = 0.8 + c t(1−t), face x ≤ 1\n" +
+        "exact max = 0.8 + c/4 = " + fmt(exactMax,4) + "   exact safety: " + (exactSafe ? "SAFE" : "COLLIDES") + "\n" +
+        "Bernstein control points (unsplit) = (" + fmt(q0,2) + ", " + fmt(q1,2) + ", " + fmt(q2,2) + ")   unsplit bound = " + fmt(q1,4) +
+        "   certificate: " + (q1 <= 1 + 1e-12 ? "PASS" : "REJECT") + "\n" +
+        (split ? "split at t=1/2: left (" + left.map(function (x) { return fmt(x,3); }).join(", ") + "), right (" + right.map(function (x) { return fmt(x,3); }).join(", ") + ")\n" : "") +
+        "current " + (split ? "split" : "unsplit") + " certificate bound = " + fmt(certMax,4) + "   verdict: " + (certPass ? "PASS" : "REJECT") +
+        (certPass && !exactSafe ? "  (impossible: bound is conservative upward)" : "") +
+        (!certPass && exactSafe ? "  (safe curve rejected by a conservative certificate)" : "");
+      // svg
+      var x0=60, x1=690, y0=35, y1=205;
+      var X = function (t) { return x0 + t*(x1-x0); };
+      var Y = function (v) { return y1 - ((v-0.7)/0.7)*(y1-y0); };
+      var s = '<rect x="12" y="12" width="696" height="236" rx="14" fill="#fff" stroke="#d5ddd7"/>';
+      s += '<rect x="' + x0 + '" y="' + y0 + '" width="' + (x1-x0) + '" height="' + (y1-y0) + '" fill="#fff" stroke="#d7ded9"/>';
+      for (var v=0.8; v<=1.4001; v+=0.1) {
+        s += '<line x1="' + x0 + '" x2="' + x1 + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="#eef2ef"/>';
+        s += '<text x="' + (x0-8) + '" y="' + (Y(v)+4) + '" text-anchor="end">' + v.toFixed(1) + '</text>';
+      }
+      for (var t=0; t<=1.001; t+=0.25) {
+        s += '<text x="' + X(t) + '" y="' + (y1+20) + '" text-anchor="middle">' + t + '</text>';
+      }
+      s += '<line x1="' + x0 + '" x2="' + x1 + '" y1="' + Y(1) + '" y2="' + Y(1) + '" stroke="#c0392b" stroke-width="2" stroke-dasharray="6 4"/>';
+      s += '<text x="' + (x1-6) + '" y="' + (Y(1)-6) + '" text-anchor="end" fill="#c0392b">face x = 1</text>';
+      // Bernstein hull polygons
+      var polys = split ? [left, right] : [[q0,q1,q2]];
+      var colors = ["#8a4fd0", "#1f6fb2"];
+      polys.forEach(function (poly, idx) {
+        var tStart = split ? idx*0.5 : 0, tEnd = split ? 0.5 + idx*0.5 : 1;
+        var pts = poly.map(function (q, k) {
+          var frac = poly.length === 1 ? 0 : k/(poly.length-1);
+          return [X(tStart + frac*(tEnd-tStart)), Y(q)];
+        });
+        s += '<polyline points="' + pts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ') + '" fill="none" stroke="' + colors[idx] + '" stroke-width="1.6" stroke-dasharray="4 3"/>';
+        poly.forEach(function (q, k) {
+          s += '<circle cx="' + pts[k][0] + '" cy="' + pts[k][1] + '" r="4.5" fill="' + colors[idx] + '"/>';
+        });
+      });
+      // curve sampled
+      var curve = [];
+      for (var q=0; q<=160; q++) { var tt=q/160; curve.push([X(tt), Y(0.8 + c*tt*(1-tt))]); }
+      s += '<path d="' + curve.map(function (p,i) { return (i?"L":"M")+p[0].toFixed(1)+" "+p[1].toFixed(1); }).join(" ") + '" fill="none" stroke="#08685e" stroke-width="3"/>';
+      s += '<text x="26" y="30" font-size="12" fill="#485f66">curve (green), Bernstein control polygon (dashed), face (red); y-axis is x(t)</text>';
+      $("curveSvg").innerHTML = s;
+    }
+    cEl.addEventListener("input", draw);
+    splitBtn.addEventListener("click", function () {
+      split = !split;
+      splitBtn.setAttribute("aria-pressed", split ? "true" : "false");
+      draw();
+    });
+    $("curveReset").addEventListener("click", function () { cEl.value = 1.2; split = false; splitBtn.setAttribute("aria-pressed","false"); draw(); });
+    draw();
+  })();
+
+  /* Experiment 2: ellipsoid support */
+  (function () {
+    var angEl = $("ellAng"), bEl = $("ellB");
+    if (!angEl) return;
+    var L = [[0.55,0.18],[0,0.38]];
+    function draw() {
+      var deg = Number(angEl.value), b = Number(bEl.value);
+      $("ellAngVal").textContent = fmt(deg,0) + "°";
+      $("ellBVal").textContent = fmt(b,2);
+      var a = [Math.cos(deg*Math.PI/180), Math.sin(deg*Math.PI/180)];
+      var Lta = [L[0][0]*a[0]+L[1][0]*a[1], L[0][1]*a[0]+L[1][1]*a[1]];
+      var support = Math.hypot(Lta[0], Lta[1]);
+      var contains = b >= support - 1e-12;
+      // support point
+      var u = [Lta[0]/support, Lta[1]/support];
+      var sp = [L[0][0]*u[0]+L[0][1]*u[1], L[1][0]*u[0]+L[1][1]*u[1]];
+      $("ellOut").textContent =
+        "normal a = (" + fmt(a[0],3) + ", " + fmt(a[1],3) + "), b = " + fmt(b,3) + "\n" +
+        "a·c + ||Lᵀa|| = 0 + " + fmt(support,4) + "   (brute-force support over the unit circle = same)\n" +
+        "half-space contains the whole seed ellipsoid: " + (contains ? "YES" : "NO — it cuts the seed") +
+        (contains ? "   margin b − support = " + fmt(b-support,4) : "   penetration = " + fmt(support-b,4)) +
+        "\nsupport point on the ellipsoid = (" + fmt(sp[0],3) + ", " + fmt(sp[1],3) + ")";
+      // svg
+      var cx=360, cy=140, sc=170;
+      var X = function (x) { return cx + x*sc; };
+      var Y = function (y) { return cy - y*sc; };
+      var s = '<rect x="12" y="12" width="696" height="256" rx="14" fill="#fff" stroke="#d5ddd7"/>';
+      // halfspace shading: draw polygon of points where a·x <= b within box
+      var poly = [[-2.2,-2.2],[2.2,-2.2],[2.2,2.2],[-2.2,2.2]].filter(function (p) { return a[0]*p[0]+a[1]*p[1] <= b; });
+      // draw line
+      var p0 = [a[0]*b, a[1]*b], d = [-a[1], a[0]];
+      function bound(pv, dv, lo, hi) {
+        if (Math.abs(dv) < 1e-12) return [-1e9, 1e9];
+        var t1 = (lo-pv)/dv, t2 = (hi-pv)/dv;
+        return [Math.min(t1,t2), Math.max(t1,t2)];
+      }
+      var bx0 = bound(p0[0], d[0], -2.05, 2.05), by0 = bound(p0[1], d[1], -0.62, 0.68);
+      var tmin = Math.max(bx0[0], by0[0]), tmax = Math.min(bx0[1], by0[1]);
+      s += '<line x1="' + X(p0[0]+tmin*d[0]) + '" y1="' + Y(p0[1]+tmin*d[1]) + '" x2="' + X(p0[0]+tmax*d[0]) + '" y2="' + Y(p0[1]+tmax*d[1]) + '" stroke="#c0392b" stroke-width="2.4"/>';
+      // ellipsoid path
+      var ep = [];
+      for (var q=0; q<=120; q++) {
+        var th = 2*Math.PI*q/120;
+        var ex = L[0][0]*Math.cos(th)+L[0][1]*Math.sin(th);
+        var ey = L[1][0]*Math.cos(th)+L[1][1]*Math.sin(th);
+        ep.push([X(ex), Y(ey)]);
+      }
+      s += '<path d="' + ep.map(function (p,i) { return (i?"L":"M")+p[0].toFixed(1)+" "+p[1].toFixed(1); }).join(" ") + ' Z" fill="#eef6f2" fill-opacity="0.55" stroke="#08685e" stroke-width="2"/>';
+      s += '<line x1="' + cx + '" y1="' + cy + '" x2="' + X(a[0]*0.9) + '" y2="' + Y(a[1]*0.9) + '" stroke="#c68130" stroke-width="2"/>';
+      s += '<circle cx="' + X(sp[0]) + '" cy="' + Y(sp[1]) + '" r="6" fill="#8a4fd0"/>';
+      s += '<text x="' + (X(sp[0])+9) + '" y="' + (Y(sp[1])-8) + '" font-size="11" fill="#6d3ba8">support point</text>';
+      s += '<text x="26" y="30" font-size="12" fill="#485f66">ellipsoid seed c + L u; red line aᵀx = b; orange arrow normal a</text>';
+      $("ellSvg").innerHTML = s;
+    }
+    angEl.addEventListener("input", draw); bEl.addEventListener("input", draw);
+    $("ellReset").addEventListener("click", function () { angEl.value = 35; bEl.value = 0.75; draw(); });
+    draw();
+  })();
+
+  /* Experiment 3: flatness */
+  (function () {
+    var axEl = $("flatAx"), azEl = $("flatAz");
+    if (!axEl) return;
+    var m = 1, g = 9.81;
+    function draw() {
+      var ax = Number(axEl.value), az = Number(azEl.value);
+      $("flatAxVal").textContent = fmt(ax,1) + " m/s²";
+      $("flatAzVal").textContent = fmt(az,1) + " m/s²";
+      var v = [ax, az + g], f = m*Math.hypot(v[0], v[1]);
+      var singular = f < 1e-9;
+      var tilt = singular ? NaN : Math.atan2(Math.abs(ax), az+g)*180/Math.PI;
+      var b3 = singular ? [NaN, NaN] : [v[0]/f, v[1]/f];
+      // residual m a = f b3 - m g e3
+      var res = singular ? NaN : Math.hypot(m*ax - f*b3[0], m*az - (f*b3[1]-m*g));
+      $("flatOut").textContent =
+        "a = (" + fmt(ax,2) + ", 0, " + fmt(az,2) + ") m/s², m = 1 kg, g = 9.81 m/s²\n" +
+        (singular ? "p^(2) + g e3 = 0: thrust direction undefined (flatness singularity), thrust magnitude = 0\n" :
+          "thrust f = m||a + g e3|| = " + fmt(f,4) + " N   tilt = " + fmt(tilt,3) + "°\n" +
+          "b3 = (" + fmt(b3[0],4) + ", 0, " + fmt(b3[1],4) + ")   check ||m a − (f b3 − m g e3)|| = " + res.toExponential(2));
+      // svg
+      var cx=360, cy=130;
+      var normMax = Math.max(f, m*g, Math.hypot(ax,az), 1e-9);
+      var sc = 88/normMax;
+      var X = function (x) { return cx + x*sc; };
+      var Y = function (z) { return cy - z*sc; };
+      var s = '<rect x="12" y="12" width="696" height="216" rx="14" fill="#fff" stroke="#d5ddd7"/>';
+      s += '<line x1="60" x2="660" y1="' + cy + '" y2="' + cy + '" stroke="#eef2ef"/><line x1="' + cx + '" x2="' + cx + '" y1="24" y2="204" stroke="#eef2ef"/>';
+      s += '<circle cx="' + cx + '" cy="' + cy + '" r="9" fill="#16324f"/>';
+      // gravity
+      s += '<line x1="' + cx + '" y1="' + cy + '" x2="' + cx + '" y2="' + (cy + m*g*sc) + '" stroke="#485f66" stroke-width="2"/>';
+      s += '<text x="' + (cx+6) + '" y="' + (cy + m*g*sc + 4) + '" font-size="11" fill="#485f66">gravity mg</text>';
+      if (!singular) {
+        s += '<line x1="' + cx + '" y1="' + cy + '" x2="' + (cx + f*b3[0]*sc) + '" y2="' + (cy - f*b3[1]*sc) + '" stroke="#c68130" stroke-width="3"/>';
+        s += '<text x="' + (cx + f*b3[0]*sc + 6) + '" y="' + (cy - f*b3[1]*sc - 6) + '" font-size="11" fill="#a05f12">thrust f</text>';
+      }
+      // acceleration arrow
+      s += '<line x1="' + cx + '" y1="' + cy + '" x2="' + (cx + ax*sc) + '" y2="' + (cy - az*sc) + '" stroke="#1f6fb2" stroke-width="2.4" stroke-dasharray="5 3"/>';
+      s += '<text x="' + (cx + ax*sc + 6) + '" y="' + (cy - az*sc + 12) + '" font-size="11" fill="#1f6fb2">acceleration a</text>';
+      s += '<text x="26" y="30" font-size="12" fill="#485f66">side view (x,z): thrust tilts so that f b3 − m g e3 = m a</text>';
+      $("flatSvg").innerHTML = s;
+    }
+    axEl.addEventListener("input", draw); azEl.addEventListener("input", draw);
+    $("flatReset").addEventListener("click", function () { axEl.value = 2; azEl.value = 0; draw(); });
+    draw();
+  })();
+
+  /* Experiment 4: timing and feasibility */
+  (function () {
+    var TEl = $("timeT"), LEl = $("timeL"), vEl = $("timeV"), aEl = $("timeA");
+    if (!TEl) return;
+    function draw() {
+      var T = Number(TEl.value), L = Number(LEl.value), vmax = Number(vEl.value), amax = Number(aEl.value);
+      $("timeTVal").textContent = fmt(T,2) + " s";
+      $("timeLVal").textContent = fmt(L,1) + " m";
+      $("timeVVal").textContent = fmt(vmax,1) + " m/s";
+      $("timeAVal").textContent = fmt(amax,1) + " m/s²";
+      var vpk = 35*L/(16*T), apk = 84*rt5*L/(25*T*T), J = 100800*L*L/Math.pow(T,7);
+      var Tv = 35*L/(16*vmax), Ta = Math.sqrt(84*rt5*L/(25*amax));
+      var Treq = Math.max(Tv, Ta);
+      var feasible = T >= Treq - 1e-12;
+      $("timeOut").textContent =
+        "L = " + fmt(L,1) + " m, T = " + fmt(T,2) + " s, vmax = " + fmt(vmax,1) + ", amax = " + fmt(amax,1) + "\n" +
+        "peak speed = 35L/(16T) = " + fmt(vpk,4) + " m/s   ratio = " + fmt(vpk/vmax,3) +
+        "   peak acceleration = 84√5 L/(25T²) = " + fmt(apk,4) + " m/s²   ratio = " + fmt(apk/amax,3) + "\n" +
+        "snap cost = 100800 L²/T⁷ = " + fmt(J,1) + "   required T ≥ max(" + fmt(Tv,3) + ", " + fmt(Ta,3) + ") = " + fmt(Treq,3) + " s" +
+        "   feasible at this T: " + (feasible ? "YES" : "NO");
+      var x0=64, x1=690, y0=36, y1=205;
+      var X = function (s) { return x0 + s*(x1-x0); };
+      var maxRatio = Math.max(1.25, vpk/vmax*1.08, apk/amax*1.08);
+      var Y = function (v) { return y1 - (v/maxRatio)*(y1-y0); };
+      var s = '<rect x="12" y="12" width="696" height="246" rx="14" fill="#fff" stroke="#d5ddd7"/>';
+      s += '<rect x="' + x0 + '" y="' + y0 + '" width="' + (x1-x0) + '" height="' + (y1-y0) + '" fill="#fff" stroke="#d7ded9"/>';
+      for (var q=0; q<=1.001; q+=0.25) {
+        s += '<line x1="' + X(q) + '" x2="' + X(q) + '" y1="' + y0 + '" y2="' + y1 + '" stroke="#eef2ef"/>';
+        s += '<text x="' + X(q) + '" y="' + (y1+20) + '" text-anchor="middle">' + fmt(q*T,2) + ' s</text>';
+      }
+      s += '<line x1="' + x0 + '" x2="' + x1 + '" y1="' + Y(1) + '" y2="' + Y(1) + '" stroke="#c0392b" stroke-width="1.8" stroke-dasharray="6 4"/>';
+      s += '<text x="' + (x1-6) + '" y="' + (Y(1)-6) + '" text-anchor="end" fill="#c0392b">limit 1</text>';
+      var pv=[], pa=[];
+      for (var i=0; i<=160; i++) {
+        var ss = i/160;
+        var d1 = 140*Math.pow(ss,3)*Math.pow(1-ss,3);
+        var d2 = 420*ss*ss - 1680*Math.pow(ss,3) + 2100*Math.pow(ss,4) - 840*Math.pow(ss,5);
+        var rv = (L/(T*vmax))*d1;
+        var ra = (L/(T*T*amax))*Math.abs(d2);
+        pv.push([X(ss), Y(rv)]); pa.push([X(ss), Y(ra)]);
+      }
+      s += '<path d="' + pv.map(function (p,i) { return (i?"L":"M")+p[0].toFixed(1)+" "+p[1].toFixed(1); }).join(" ") + '" fill="none" stroke="#08685e" stroke-width="2.4"/>';
+      s += '<path d="' + pa.map(function (p,i) { return (i?"L":"M")+p[0].toFixed(1)+" "+p[1].toFixed(1); }).join(" ") + '" fill="none" stroke="#c68130" stroke-width="2.4"/>';
+      s += '<text x="' + (x1-10) + '" y="' + (Y(vpk/vmax)-8) + '" text-anchor="end" fill="#08685e" font-size="11">speed / vmax</text>';
+      s += '<text x="' + (X(0.5)) + '" y="' + (Y(apk/amax)-8) + '" text-anchor="middle" fill="#a05f12" font-size="11">acceleration / amax</text>';
+      s += '<text x="26" y="30" font-size="12" fill="#485f66">minimum-snap polynomial: normalized speed and acceleration versus time</text>';
+      $("timeSvg").innerHTML = s;
+    }
+    [TEl,LEl,vEl,aEl].forEach(function (el) { el.addEventListener("input", draw); });
+    $("timeReset").addEventListener("click", function () { TEl.value = 2; LEl.value = 4; vEl.value = 3; aEl.value = 4; draw(); });
+    draw();
+  })();
+
+  /* Experiment 5: margin and stopping distance */
+  (function () {
+    var rhoEl = $("marRho"), vEl = $("stopV"), tauEl = $("stopTau"), aEl = $("stopA"), mEl = $("stopM");
+    if (!rhoEl) return;
+    function draw() {
+      var rho = Number(rhoEl.value), v = Number(vEl.value), tau = Number(tauEl.value), a = Number(aEl.value), margin = Number(mEl.value);
+      $("marRhoVal").textContent = fmt(rho,2) + " m";
+      $("stopVVal").textContent = fmt(v,1) + " m/s";
+      $("stopTauVal").textContent = fmt(tau,2) + " s";
+      $("stopAVal").textContent = fmt(a,1) + " m/s²";
+      $("stopMVal").textContent = fmt(margin,1) + " m";
+      var b2 = 4 - 2*rho;
+      var dLat = v*tau, dBr = v*v/(2*a), dSafe = dLat + dBr + margin;
+      $("marginOut").textContent =
+        "face 2x ≤ 4, ball radius ρ = " + fmt(rho,2) + ": 2x ≤ 4 − 2ρ = " + fmt(b2,3) + " → x ≤ " + fmt(b2/2,3) + "\n" +
+        "speed " + fmt(v,1) + " m/s, latency " + fmt(tau,2) + " s, braking " + fmt(a,1) + " m/s², margin " + fmt(margin,1) + " m\n" +
+        "latency distance vτ = " + fmt(dLat,3) + " m   braking distance v²/(2a) = " + fmt(dBr,3) + " m\n" +
+        "required visible distance = vτ + v²/(2a) + margin = " + fmt(dSafe,3) + " m";
+      // svg
+      var X = function (x) { return 70 + x*180; };
+      var s = '<rect x="12" y="12" width="696" height="226" rx="14" fill="#fff" stroke="#d5ddd7"/>';
+      s += '<text x="26" y="30" font-size="12" fill="#485f66">left: half-space boundary shifts inward by ρ; right: stopping-distance budget</text>';
+      s += '<line x1="' + X(0) + '" x2="' + X(3.2) + '" y1="120" y2="120" stroke="#b9c7c0"/>';
+      s += '<line x1="' + X(2) + '" x2="' + X(2) + '" y1="50" y2="170" stroke="#c0392b" stroke-width="2" stroke-dasharray="5 4"/>';
+      s += '<text x="' + (X(2)+4) + '" y="62" font-size="11" fill="#c0392b">2x = 4</text>';
+      s += '<line x1="' + X(2-rho) + '" x2="' + X(2-rho) + '" y1="50" y2="170" stroke="#08685e" stroke-width="2.4"/>';
+      s += '<text x="' + (X(2-rho)-4) + '" y="80" text-anchor="end" font-size="11" fill="#08685e">x = ' + fmt(2-rho,2) + '</text>';
+      s += '<rect x="' + X(2-rho) + '" y="94" width="' + (X(2)-X(2-rho)) + '" height="18" fill="#eef6f2" stroke="#08685e"/>';
+      // right: bars
+      var bx0=430, bx1=680, maxD = Math.max(4, dSafe*1.1);
+      var BX = function (d) { return bx0 + (d/maxD)*(bx1-bx0); };
+      var bars = [
+        { label: "vτ", val: dLat, color: "#1f6fb2" },
+        { label: "v²/(2a)", val: dBr, color: "#c68130" },
+        { label: "margin", val: margin, color: "#8a4fd0" }
+      ];
+      bars.forEach(function (bar, i) {
+        var y = 58 + i*30;
+        s += '<text x="' + (bx0-8) + '" y="' + (y+14) + '" text-anchor="end" font-size="11">' + bar.label + '</text>';
+        s += '<rect x="' + bx0 + '" y="' + y + '" width="' + (BX(bar.val)-bx0) + '" height="17" rx="3" fill="' + bar.color + '"/>';
+        s += '<text x="' + (BX(bar.val)+5) + '" y="' + (y+13) + '" font-size="11">' + fmt(bar.val,2) + ' m</text>';
+      });
+      s += '<line x1="' + bx0 + '" x2="' + bx1 + '" y1="160" y2="160" stroke="#b9c7c0"/>';
+      s += '<text x="' + bx0 + '" y="180" font-size="11" fill="#485f66">total required visible distance = ' + fmt(dSafe,2) + ' m</text>';
+      $("marginSvg").innerHTML = s;
+    }
+    [rhoEl,vEl,tauEl,aEl,mEl].forEach(function (el) { el.addEventListener("input", draw); });
+    $("marginReset").addEventListener("click", function () { rhoEl.value = 0.3; vEl.value = 4; tauEl.value = 0.3; aEl.value = 4; mEl.value = 0; draw(); });
+    draw();
+  })();
+});
+</script>
+</body>
+</html>

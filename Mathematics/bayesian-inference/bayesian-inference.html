@@ -1,0 +1,658 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bayesian Inference: Ten Coins and a Stamped Box</title>
+<link rel="stylesheet" href="../../Control/riccati-lab/katex-0.16.22/katex.min.css">
+<link rel="stylesheet" href="../../shared/lesson.css">
+<script defer src="../../Control/riccati-lab/katex-0.16.22/katex.min.js"></script>
+<script defer src="../../Control/riccati-lab/katex-0.16.22/auto-render.min.js"></script>
+<script defer src="../../shared/lesson.js"></script>
+<style>
+  .split{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+  .card{background:#fff;border:1px solid #d5ddd7;border-radius:10px;padding:12px 14px}
+  .card h4{margin:0 0 6px;font:700 13px/1.4 system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#08685e}
+  table.tight td,table.tight th{padding:5px 7px;font-size:13.5px}
+  .tag{display:inline-block;font-size:12px;border:1px solid #bfd0c6;border-radius:999px;padding:2px 9px;margin-right:4px;background:#f2f8f4}
+  @media(max-width:560px){.controls .row{flex-wrap:wrap}.controls label{min-width:100px}table.tight td,table.tight th{padding:4px 4px;font-size:12.5px}}
+  output{white-space:pre-wrap}
+  svg[role=img]{overflow:hidden}
+  select{max-width:100%;min-width:0}
+  .controls .row select{flex:1 1 180px;min-width:0}
+  .controls{grid-template-columns:minmax(0,1fr)}
+  .controls .row{min-width:0}
+  .tablewrap{overflow-x:auto;max-width:100%}
+  .tablewrap table{margin:0}
+  @media(max-width:560px){.katex-display{font-size:.8em}}
+</style>
+</head>
+<body>
+<nav aria-label="Page navigation">
+  <a href="../../index.html">← Study notes</a>
+  <a href="#s1">1 · Label</a><a href="#s2">2 · Box</a><a href="#s3">3 · Add counts</a>
+  <a href="#s4">4 · Risk</a><a href="#s5">5 · Next flip</a><a href="#s6">6 · Limits</a><a href="#sources">Sources</a>
+</nav>
+<main>
+<section id="s1">
+<div class="label">Bayesian inference · Visual-first lesson · Section 1</div>
+<h1>Ten coins, a stamped box, and the number every answer shares</h1>
+<p class="lead">A Bayesian answer is a density, and the whole of it is one product divided by one integral. This note keeps to a box of coins whose label names the density the box draws its coins from. A coin's bias \(\theta\) is the probability that it lands heads; the label says each coin's \(\theta\) is drawn independently from
+\[
+p(\theta)=\theta^{3-1}(1-\theta)^{5-1}/B(3,5),
+\]
+\[
+B(a,b)=\int_0^1 t^{a-1}(1-t)^{b-1}\,dt=\frac{\Gamma(a)\Gamma(b)}{\Gamma(a+b)}.
+\]
+The label therefore names a mean \(3/8=0.375\) and a standard deviation \(\sqrt{3\cdot5/(8^2\cdot9)}=0.1614\). Ten coins came out of the box and were flipped ten times each; the counts of heads were
+\[
+0,\ 1,\ 2,\ 3,\ 3,\ 4,\ 5,\ 5,\ 6,\ 8 \qquad (37\text{ heads in }100\text{ flips}).
+\]</p>
+<p>Two answers to “how biased is coin seven?” can be read off the records alone: that coin's own frequency, \(6/10=0.6\), and, if you are willing to pretend all ten coins are the same coin, the pooled frequency \(37/100=0.37\). A coin flipped ten times with \(h\) heads has likelihood \(p(h\mid\theta)=\binom{10}{h}\theta^h(1-\theta)^{10-h}\), and Bayes's rule divides the label times that likelihood by its own integral:
+\[
+p(\theta\mid h)=\frac{p(h\mid\theta)p(\theta)}{\int_0^1 p(h\mid t)p(t)\,dt}.
+\]
+The division is the only hard step in this note, and the label makes it easy: a power of \(\theta\) times a power of \(1-\theta\) is a Beta density carrying its own normalizer. The ten posteriors are:</p>
+
+<div class="tablewrap"><table class="tight">
+<thead><tr><th>heads \(h\)</th><th>coins</th><th>posterior</th><th>mean</th><th>standard deviation</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>1</td><td>Beta(3, 15)</td><td>0.1667</td><td>0.0855</td></tr>
+<tr><td>1</td><td>1</td><td>Beta(4, 14)</td><td>0.2222</td><td>0.0954</td></tr>
+<tr><td>2</td><td>1</td><td>Beta(5, 13)</td><td>0.2778</td><td>0.1028</td></tr>
+<tr><td>3</td><td>2</td><td>Beta(6, 12)</td><td>0.3333</td><td>0.1081</td></tr>
+<tr><td>4</td><td>1</td><td>Beta(7, 11)</td><td>0.3889</td><td>0.1118</td></tr>
+<tr><td>5</td><td>2</td><td>Beta(8, 10)</td><td>0.4444</td><td>0.1140</td></tr>
+<tr><td>6</td><td>1</td><td>Beta(9, 9)</td><td>0.5000</td><td>0.1147</td></tr>
+<tr><td>8</td><td>1</td><td>Beta(11, 7)</td><td>0.6111</td><td>0.1118</td></tr>
+</tbody>
+</table></div>
+
+<div class="lab" id="s1Lab">
+  <div class="row"><small>Experiment 1 · a stamped prior and one coin's posterior</small><button id="resetS1" style="margin-left:auto">Reset</button></div>
+  <p>Choose the label's strength and a coin's head count. The prior is the shaded curve, the posterior the solid curve; the two vertical rules are their means.</p>
+  <div class="controls">
+    <div class="row"><label for="lab1Label">Label on the box</label>
+      <select id="lab1Label" aria-label="Label on the box">
+        <option value="1" selected>Beta(3, 5) — strength 8</option>
+        <option value="4">Beta(12, 20) — same mean, strength 32</option>
+        <option value="0.25">Beta(0.75, 1.25) — strength 2</option>
+      </select></div>
+    <div class="row"><label for="lab1h">Heads \(h\) in 10 flips</label><input id="lab1h" type="range" min="0" max="10" step="1" value="0" aria-label="Heads in ten flips"><output id="lab1hVal"></output></div>
+  </div>
+  <svg viewBox="0 0 720 320" id="s1Plot" role="img" aria-label="Prior and posterior Beta densities for one coin"></svg>
+  <output id="s1Out"></output>
+  <p><b>Predict.</b> One number appears in all ten posterior means and in none of the ten records: name it and say what it counts. Then predict the gap between the 0-head and 8-head answers against their raw gap of \(0.8\); will any other pair of coins give the same ratio? With Beta(12,20), what are the extreme gap and the 0-head coin's mean?</p>
+  <details><summary>Hint · add the label's flips to the coin's</summary>The label is worth \(\alpha+\beta\) flips, the record 10 more: \(\alpha+\beta+m=18\). The posterior mean is \((\alpha+h)/(\alpha+\beta+m)\).</details>
+  <details><summary>Worked check</summary>Every posterior is \(\mathrm{Beta}(3+h,15-h)\), so the shared number is \(3+5+10=18\), the label's 8 flips plus the coin's 10. The mean is
+  \[
+  \frac{3+h}{18}=\frac{5}{9}\frac{h}{10}+\frac{4}{9}\frac{3}{8}:
+  \]
+  weight \(m/(m+\alpha+\beta)=10/18=5/9\) on the coin's own frequency, \(4/9\) on the label's mean \(3/8\). Any two coins differ by \((h-h')/18\), so the extreme gap is \(8/18=0.4444\) against \(0.8\), ratio exactly \(5/9\); the ratio is pair-independent because the label's contribution \(18\) cancels in a difference. For Beta(12,20), \(\alpha+\beta=32\), so the sum is \(42\): weight \(10/42=0.2381\), extreme gap \(8/42=0.1905\), 0-head coin \(12/42=0.2857\) with sd \(\sqrt{12\cdot30/(42^2\cdot43)}=0.0689\) (against \(1/6=0.1667\), sd \(0.0855\)). The label refuses the raw frequency's claim of bias \(0\) with zero uncertainty. The column is centred by the label's mean \(0.375\), not by the pooled frequency \(0.37\); the two are \(0.005\) apart only by coincidence of this data set, and the columns are pooled toward the label, not toward the average of the ten counts.</details>
+</div>
+<div class="takeaway"><b>Facts to reason with.</b> The label is worth \(\alpha+\beta=8\) flips; its mean \(0.375\) sits \(0.005\) from the pooled frequency \(0.37\) — a tenth of its own standard deviation. The ten records are independent given the box's parameters. A posterior is a density, not a number: only its integrals over intervals are probabilities. The label's sd is \(0.1614\) while the ten frequencies run from \(0\) to \(0.8\), so most of the box's coins fall outside the label's own one-sd band.</div>
+</section>
+
+<section id="s2">
+<div class="label">Section 2 · What one coin can say about its box, and what ten can</div>
+<h2>The label is gone: can one coin pin the box?</h2>
+<p>The label is gone, and the same ten counts are all you have. Put a hyperprior on the box's two unknown parameters: \(\alpha\) and \(\beta\) independently uniform on the log scale over \([0.1,40]\), so the density is proportional to \(1/(\alpha\beta)\) inside that box and zero outside:
+\[
+\pi(\alpha,\beta)=\frac{1}{\alpha\beta\,\log^2(400)}\quad\text{for }0.1\le\alpha,\beta\le40.
+\]
+A count of \(h\) heads in ten flips has, under the box's parameters, probability
+\[
+p(h\mid\alpha,\beta)=\int_0^1 p(h\mid t)p(t)\,dt,
+\]
+a Beta-binomial probability with no other ingredients: the coin's own likelihood and the label's own density, integrated against each other. The ten coins' hyperposterior is this probability multiplied over the ten counts and then multiplied by the hyperprior. The box's own prior, before any count is seen, gives \(\alpha/(\alpha+\beta)\) a 68 percent interval of \([0.068,0.932]\) (width \(0.863\)) and \(\log(\alpha+\beta)\) one of \([0.39,3.34]\) (width \(2.955\)).</p>
+
+<div class="lab" id="s2Lab">
+  <div class="row"><small>Experiment 2 · what one coin and ten coins say about the label's strength α+β</small><button id="resetS2" style="margin-left:auto">Reset</button></div>
+  <p>Marginal density of \(\log(\alpha+\beta)\) (each curve scaled to its own peak). Navy: all ten counts. Gray: the single coin that came up heads three times. The dashed rule marks the label's own strength \(\alpha+\beta=8\) (log \(\approx2.079\)).</p>
+  <div class="controls">
+    <div class="row"><label for="s2Data">Data used</label>
+      <select id="s2Data" aria-label="Data used for the hyperposterior">
+        <option value="ten" selected>all ten coins (counts 0,1,2,3,3,4,5,5,6,8)</option>
+        <option value="one">one coin only (3 heads in 10)</option>
+        <option value="prior">hyperprior alone (no data)</option>
+      </select></div>
+    <div class="row"><label for="s2x">Query \(\log(\alpha+\beta)\)</label><input id="s2x" type="range" min="-0.9" max="4.3" step="0.05" value="2.079" aria-label="Log of alpha plus beta"><output id="s2xVal"></output></div>
+  </div>
+  <svg viewBox="0 0 720 320" id="s2Plot" role="img" aria-label="Marginal density of log alpha plus beta for one coin, ten coins, and the prior"></svg>
+  <output id="s2Out"></output>
+  <p><b>Predict.</b> Does a single coin narrow the box's width at all — and if not, what does it narrow? Which of the two things do the ten coins pin down better, where the population sits or how wide it is, and by roughly what factor? Does Beta(3,5) survive the ten coins' verdict?</p>
+  <details><summary>Hint · one coin asks for the tightest population allowed</summary>The single 3-head coin puts the mode of \((\alpha,\beta)\) on the corner of the box \((17.70,40.00)\) — a population whose width has shrunk to the smallest the box allows. Its 68 percent set touches all four edges.</details>
+  <details><summary>Worked check</summary>All ten coins: mode \((\alpha,\beta)=(2.21,3.76)\), 68 percent set \(\alpha\in[0.75,10.39]\), \(\beta\in[1.26,17.99]\), \(\alpha+\beta\in[2.08,28.38]\), \(E[\alpha+\beta]=9.85\), \(E[\alpha/(\alpha+\beta)]=0.3709\). Width of \(\alpha/(\alpha+\beta)\): \(0.142\) against the prior's \(0.863\) (factor 6.1); width of \(\log(\alpha+\beta)\): \(1.671\) against \(2.955\) (factor 1.8). The ten coins pin the centre much better than the strength. One coin: mode \((17.70,40.00)\), widths \(0.414\) (centre) and \(2.889\) (strength); it narrows where the population sits but not how wide it is, and its 68 percent set reaches every edge. Mass with \(\alpha+\beta>20\): \(0.114\) for ten coins, \(0.278\) for one. Beta(3,5) sits inside the ten-coin 68 percent set (nearest grid cell \((2.982,4.995)\), log posterior \(-22.06\) against the level \(-23.17\)); the coins' own population mean is \(0.3709\) against the label's \(0.375\); the coins' column moves no coin by more than \(0.0145\) (0-head coin \(0.1522\) against \(1/6\)). Dropping the label makes every answer <em>wider</em>: total sds \(0.1064\) at \(h=0\) (against \(0.0855\)) and \(0.1395\) at \(h=8\) (against \(0.1118\)), because each coin's answer now inherits the uncertainty about the population.</details>
+</div>
+
+<div class="tablewrap"><table class="tight">
+<thead><tr><th>data</th><th>mode of \((\alpha,\beta)\)</th><th>68 percent set</th><th>\(\alpha/(\alpha+\beta)\) width</th><th>\(\log(\alpha+\beta)\) width</th></tr></thead>
+<tbody>
+<tr><td>hyperprior only</td><td>—</td><td>all of the box</td><td>0.863</td><td>2.955</td></tr>
+<tr><td>the 3-head coin</td><td>(17.70, 40.00), a box corner</td><td>\(\alpha,\beta\) to all four edges</td><td>0.414</td><td>2.889</td></tr>
+<tr><td>all ten coins</td><td>(2.21, 3.76)</td><td>\(\alpha+\beta\in[2.08,28.38]\)</td><td>0.142</td><td>1.671</td></tr>
+</tbody>
+</table></div>
+<p><b>What the ten coins do not settle.</b> The hyperprior is a choice, not a fact. The ten counts do not settle the box: the mode of \((\alpha,\beta)\) moves only to \((2.19,3.74)\) as the box becomes \([0.2,20]\) or \([0.05,80]\), while the posterior mean of \(\alpha+\beta\) moves from \(7.96\) to \(9.85\) to \(12.25\) and the same ten counts read as evidence for the three boxes differ by \(0.86\) nats. The ten coins' own agreement about the population's width never stops improving as the population gets tighter inside the box, and only the box's edge decides how far that goes — which is why the mean of \(\alpha+\beta\), not the mode, is the entry that moves.</p>
+<div class="takeaway"><b>Section 2 answer.</b> One coin narrows <em>where</em> the population sits but not <em>how wide</em> it is, and asks for the tightest population the box allows. Ten coins pin the centre about six times better than the strength. The label survives, and dropping it widens every coin's answer because each coin inherits population uncertainty.</div>
+</section>
+
+<section id="s3">
+<div class="label">Section 3 · Why the answer is “add the label's counts”</div>
+<h2>Two powers of the same base add their exponents</h2>
+<p>Look at the posterior of a coin with \(h\) heads: \(\mathrm{Beta}(3+h,15-h)\), and the pair \((3+h,15-h)\) is the label's own pair \((3,5)\) with the coin's \((h,10-h)\) added to it. Bayes's rule is a product and a division. The product is
+\[
+p(h\mid\theta)p(\theta)\propto\theta^h(1-\theta)^{10-h}\cdot\theta^{3-1}(1-\theta)^{5-1}
+=\theta^{3+h-1}(1-\theta)^{5+10-h-1},
+\]
+in which the exponents of \(\theta\) add and the exponents of \(1-\theta\) add, because both factors are powers of the same two bases. Multiplying two powers is the whole mechanism, and the numbers it adds are the label's \(3\) and \(5\). Two routes reach one posterior: name the Beta density whose parameters are the sums, with normalizer \(B(3+h,15-h)\); or feed the flips in one at a time, taking each posterior as the prior for the next flip. Both routes are one multiplication with its factors in a different order — which makes the batching question answerable without any computation.</p>
+
+<div class="lab" id="s3Lab">
+  <div class="row"><small>Experiment 3 · the product, the batch order, and the record probability</small><button id="resetS3" style="margin-left:auto">Reset</button></div>
+  <p>Pick a record and a batching. The posterior parameters never move. The last line separates the two constants: the posterior's normalizer \(B(3+h,15-h)\) makes a belief a density; the likelihood's own normalizer is needed for the probability of the record.</p>
+  <div class="controls">
+    <div class="row"><label for="s3h">Heads \(h\) in 10 flips</label><input id="s3h" type="range" min="0" max="10" step="1" value="0" aria-label="Heads in the record"><output id="s3hVal"></output></div>
+    <div class="row"><label for="s3batch">Batching of the 10 flips</label>
+      <select id="s3batch" aria-label="Batching of flips">
+        <option value="10" selected>one batch of 10</option>
+        <option value="2x5">two batches of 5</option>
+        <option value="1x10">one flip at a time (10 batches)</option>
+      </select></div>
+  </div>
+  <output id="s3Out"></output>
+  <p><b>Predict.</b> A coin that shows three heads can have its record written in \(\binom{10}{3}=120\) orders: how many distinct posteriors do those orders produce? Which normalizer decides the shape of a belief and which the probability of a record? Give the record probability for the coin that showed no heads.</p>
+  <details><summary>Hint · the posterior can only see h and 10−h</summary>All 120 orders contain the same counts, so the product \(\theta^h(1-\theta)^{10-h}\) is identical. A likelihood is a function of the parameter, not the probability of a record.</details>
+  <details><summary>Worked check</summary>One posterior for all 120 orders; a posterior sees only \(h\) and \(t=10-h\). The product's normalizer \(B(3+h,15-h)\) makes the belief a density; the record's probability is
+  \[
+  P(h)=\binom{10}{h}\frac{B(3+h,15-h)}{B(3,5)}.
+  \]
+  For the 0-head coin: \(P(0)=B(3,15)/B(3,5)=7/136=0.05147\). For 3 heads: \(P(3)=0.1697\), and each one of the 120 orders has probability \(P(3)/120=0.001414\). The posterior's constant is <em>not</em> the probability of the data: it is a different constant of the same product.</details>
+</div>
+<div class="takeaway"><b>Section 3 answer.</b> The product has exponents that add, so the posterior is the Beta with the summed parameters and no batching can matter: multiplication is commutative. All 120 orders of a 3-head record give one posterior. The posterior normalizer \(B(3+h,15-h)\) makes a belief a density; the record's probability needs the likelihood's own normalizer, \(P(h)=\binom{10}{h}B(3+h,15-h)/B(3,5)\).</div>
+</section>
+
+<section id="s4">
+<div class="label">Section 4 · What the label buys, and what it costs at the edges</div>
+<h2>The label's answer is affine in the frequency</h2>
+<p>For a coin with \(h\) heads the label's answer is an affine function of the coin's own frequency:
+\[
+\frac{3+h}{18}=\frac{5}{9}\frac{h}{10}+\frac{4}{9}\frac{3}{8}.
+\]
+Score an estimator \(\hat\theta\) of the bias by its expected squared error at the true bias,
+\[
+\mathrm{risk}(\theta)=E_{h\sim\mathrm{Binomial}(10,\theta)}\bigl(\hat\theta(h)-\theta\bigr)^2.
+\]
+The frequency \(h/10\) has risk \(\theta(1-\theta)/10\), maximized at \(\theta=1/2\) with value \(0.025=1/40\), and falling to zero at both ends: a coin that never shows heads is reported as having bias zero, and by this score that report is perfect if the coin really is that coin. The label's answer has
+\[
+\mathrm{risk}_{\text{label}}(\theta)=\frac{25}{81}\frac{\theta(1-\theta)}{10}+\frac{16}{81}\left(\theta-\frac38\right)^2,
+\]
+in which the first term is the frequency's own sampling variance shrunk by the square of the weight \(5/9\), and the second is the square of the pull toward the label's mean. The two curves are equal exactly at the roots of \(432\theta^2-352\theta+45=0\), at \(\theta=0.1588\) and \(0.6560\).</p>
+
+<div class="lab" id="s4Lab">
+  <div class="row"><small>Experiment 4 · the price list of a label</small><button id="resetS4" style="margin-left:auto">Reset</button></div>
+  <p>Risk of the coin's own frequency (gray) and of the label's answer (navy) against the true bias \(\theta\). The dashed vertical rule is the label's mean \(3/8\); the two open circles are the biases where the two curves are equal.</p>
+  <div class="row"><label for="thS4">True bias \(\theta\)</label><input id="thS4" type="range" min="0" max="1" step="0.005" value="0.2" aria-label="True bias theta"><output id="thS4Val"></output></div>
+  <svg viewBox="0 0 720 320" id="s4Plot" role="img" aria-label="Risk curves of the frequency and the label's answer versus true bias"></svg>
+  <output id="s4Out"></output>
+  <p><b>Predict.</b> Where does each curve peak, and which peak is larger? Which estimator wins on average under the label, by what factor? Which wins the worst case? Which of these is a theorem about the method and which a fact about this label?</p>
+  <details><summary>Hint · compare the two terms</summary>At \(\theta=3/8\) the second term vanishes and the first is tiny; at \(\theta=0\) the second term is \((16/81)(3/8)^2=1/36\). Average each risk over \(\theta\sim\mathrm{Beta}(3,5)\).</details>
+  <details><summary>Worked check</summary>Frequency risk peaks at \(\theta=1/2\), value \(1/40=0.025\), zero at both ends. Label risk: minimum at its own mean \(0.0072338\), rising to \(1/36=0.02778\) at \(\theta=0\) and \(25/324=0.07716\) at \(\theta=1\). The label's worst case is \(3.1\times\) the frequency's peak; the curves cross at \(0.1588\) and \(0.6560\). Average risk under the label: frequency \(1/48=0.020833\), label \(5/432=0.011574\), a factor of exactly \(1.8\) for the label. The label's <em>average</em> win is the theorem (its answer is the posterior-mean minimizer of posterior expected squared error); the <em>worst-case</em> loss is a fact about where this label's mass sits, and moving the label's mean moves the second risk term's centre. A label is a bet on where the box's biases live, the risk curve is the price list of that bet, and the price is only worth paying on the part of the interval the box actually uses.</details>
+</div>
+<div class="takeaway"><b>Section 4 answer.</b> The label's middle is better than anything the frequency can do, and its worst case is about three times the frequency's peak. Its average win is a property of the method; its worst-case loss is a property of this label. Section 6 runs the same comparison where the label is not merely unchecked but wrong.</div>
+</section>
+
+<section id="s5">
+<div class="label">Section 5 · The price of the next flip, for a coin and for a stranger</div>
+<h2>Prices, and the coherence check they must pass</h2>
+<p>A price that is to be coherent must equal the probability of the event given the record. Appending a head to a record with \(h\) heads turns that record's probability into the probability of the longer record, and the ratio of the two is what a head should cost; the same ratio computed from Bayes's rule is the posterior mean of \(\theta\). For a fresh coin the same argument runs on the label alone:
+\[
+P(H\mid\text{record})=\int_0^1\theta\,p(\theta\mid\text{record})\,d\theta,
+\qquad
+P(H\mid\text{fresh})=\int_0^1\theta\,p(\theta)\,d\theta.
+\]
+The three prices wanted from the same box: the next flip of the coin that has shown \(8\) heads in its ten flips; the next flip of the coin that has shown none; and the first flip of a fresh coin nobody has flipped. Two follow from the table if a price is a posterior mean: \((3+h)/(18+n)\). The third is the label's own mean \(3/8=0.375\), untouched by the ten records, because a fresh coin's bias is drawn from the label and no record speaks about it. Under the ten coins' own verdict they become \(0.6218\), \(0.1522\) and \(0.3709\).</p>
+
+<div class="lab" id="s5aLab">
+  <div class="row"><small>Experiment 5a · the ten successive prices of the 0-head coin</small><button id="resetS5a" style="margin-left:auto">Reset</button></div>
+  <p>The 0-head coin has shown \(n\) tails. Under the label Beta(3,5) its posterior is Beta(3, 5+n), so the next flip is a tail with probability \((5+n)/(8+n)\). The cumulative product of the ten tail prices must equal the probability of the record, \(7/136\).</p>
+  <div class="row"><label for="nS5">Tails \(n\) already seen</label><input id="nS5" type="range" min="0" max="10" step="1" value="0" aria-label="Tails already seen"><output id="nS5Val"></output></div>
+  <svg viewBox="0 0 720 320" id="s5aPlot" role="img" aria-label="One-step tail prices and cumulative product versus tails seen"></svg>
+  <output id="s5aOut"></output>
+  <p><b>Predict.</b> As the coin keeps coming up tails, does the next-tail price rise or fall? Do the ten prices multiply to the record probability from Section 3?</p>
+  <details><summary>Worked check</summary>The prices are \((5+n)/(8+n)\) for \(n=0,\ldots,9\): \(5/8,6/9,\ldots,14/17\). Their product telescopes:
+  \[
+  \prod_{n=0}^{9}\frac{5+n}{8+n}=\frac{5\cdot6\cdot7}{15\cdot16\cdot17}=\frac{7}{136}=0.05147,
+  \]
+  which is exactly \(P(0\text{ heads in }10)\) from Section 3. The coherence check passes.</details>
+</div>
+
+<div class="lab" id="s5bLab">
+  <div class="row"><small>Experiment 5b · a fresh coin's first ten flips under different routes</small><button id="resetS5b" style="margin-left:auto">Reset</button></div>
+  <p>The mixture averages over the whole hyperposterior of Section 2; the plug-in uses the single modal population. A mixture of Beta-binomials is not a Beta-binomial: it is wider.</p>
+  <div class="row"><label for="s5route">Route</label>
+    <select id="s5route" aria-label="Predictive route">
+      <option value="label" selected>the label, Beta(3,5)</option>
+      <option value="tenmix">ten coins, mixture over labels</option>
+      <option value="tenplug">ten coins, plug-in at Beta(2.21,3.76)</option>
+      <option value="onemix">one coin (3 heads), mixture</option>
+      <option value="oneplug">one coin (3 heads), plug-in at Beta(17.70,40)</option>
+    </select></div>
+  <svg viewBox="0 0 720 320" id="s5bPlot" role="img" aria-label="Predictive distribution of heads in ten flips of a fresh coin"></svg>
+  <output id="s5bOut"></output>
+  <p><b>Predict.</b> Which route is the predictive? For a box that produced only one counted coin (3 heads in 10), which tail moves most against the plug-in, and why?</p>
+  <details><summary>Worked check</summary>Table of a fresh coin's first ten flips (mean, sd, \(P(h\le1)\), \(P(h\ge7)\), \(P(h=5)\)): label \(3.7500, 2.1651, 0.1618, 0.1170, 0.1361\); ten-coin mixture \(3.7088, 2.4525, 0.2097, 0.1437, 0.1194\); ten-coin plug-in \(3.6992, 2.3105, 0.1933, 0.1317, 0.1246\). One-coin box: mixture sd \(3.0057\), \(P(h\ge7)=0.1855\) against the plug-in's \(1.5660\) and \(0.0190\) — a factor of \(9.8\) in the tail, because the one-coin hyperposterior is nearly flat along the box and the corner population \((17.70,40.00)\) claims a tightness no single coin established. A fresh coin's bias under the ten-coin hyperposterior has variance \(0.035464\) from the population's own spread plus \(0.005438\) from the population's unknown mean; a recorded coin's answer carries no such second term, because its flips are in hand. The mixture is the predictive; the plug-in at the single modal population is the approximation that drops the label's own uncertainty — it understates extreme outcomes exactly when the model is least known.</details>
+</div>
+<div class="tablewrap"><table class="tight">
+<thead><tr><th>route</th><th>mean</th><th>std. dev.</th><th>P(h ≤ 1)</th><th>P(h ≥ 7)</th><th>P(h = 5)</th></tr></thead>
+<tbody>
+<tr><td>the label, Beta(3, 5)</td><td>3.7500</td><td>2.1651</td><td>0.1618</td><td>0.1170</td><td>0.1361</td></tr>
+<tr><td>ten coins, mixture</td><td>3.7088</td><td>2.4525</td><td>0.2097</td><td>0.1437</td><td>0.1194</td></tr>
+<tr><td>ten coins, plug-in</td><td>3.6992</td><td>2.3105</td><td>0.1933</td><td>0.1317</td><td>0.1246</td></tr>
+</tbody>
+</table></div>
+<p class="figcap">A fresh coin's first ten flips under three routes from the same ten counts. The plug-in uses the modal population Beta(2.21, 3.76); the mixture averages over the whole hyperposterior of Section 2 and is what an unknown label forces a mixture of Beta-binomials to be. One coin from the box of Section 2: mixture mean 3.5440, sd 3.0057, P(h ≤ 1) = 0.3208, P(h ≥ 7) = 0.1855 against the plug-in's mean 3.0672, sd 1.5660, P(h ≤ 1) = 0.1604, P(h ≥ 7) = 0.0190.</p>
+<div class="takeaway"><b>Section 5 answer.</b> Prices are posterior means: \(0.6111\) for the 8-head coin, \(1/6\) for the 0-head coin, \(3/8\) for a fresh coin. The ten successive prices of the 0-head coin multiply to its record probability \(7/136\), a coherence check they must pass. The mixture over labels is the predictive; a plug-in at the modal population is an approximation that understates tails, dramatically with one coin.</div>
+</section>
+
+<section id="s6">
+<div class="label">Section 6 · What this arithmetic does not see</div>
+<h2>A box with two kinds of coin</h2>
+<p>A second box was stuffed by hand to hold two kinds of coin: five biased at \(0.15\) and five at \(0.85\), each flipped ten times, and its counts came out
+\[
+0,\ 1,\ 1,\ 2,\ 2,\ 8,\ 8,\ 9,\ 9,\ 10.
+\]
+The second box has no density to draw its coins from — it has two atoms — so a one-shape population is now a description of the wrong kind of object, and the question is what such a description does when it is fitted anyway. The same one-shape population fits \(\mathrm{Beta}(0.593,0.593)\): one hump, mean \(0.5\), standard deviation \(0.338\), and a 68 percent set with \(\alpha\) and \(\beta\) between \(0.26\) and \(1.28\). The hump's mass is pushed toward the two ends of \((0,1)\), the only way a single Beta can imitate two clumps. A fresh coin from that box really has bias \(0.15\) or \(0.85\) with equal probability, putting \(0.0085\) of its first ten flips on exactly five heads and \(0.0984\) on no heads at all.</p>
+
+<div class="lab" id="s6Lab">
+  <div class="row"><small>Experiment 6 · the fitted one-shape population against the two-clump truth</small><button id="resetS6" style="margin-left:auto">Reset</button></div>
+  <p>First ten flips of a fresh coin from the hand-stuffed box. Navy: the truth, an even mixture of \(0.15\) and \(0.85\). Gray: the fitted population Beta(0.593,0.593).</p>
+  <div class="row"><label for="hS6">Heads \(h\) in ten flips</label><input id="hS6" type="range" min="0" max="10" step="1" value="5" aria-label="Heads in ten flips"><output id="hS6Val"></output></div>
+  <svg viewBox="0 0 720 320" id="s6Plot" role="img" aria-label="Truth and fitted predictive distributions for the two-kind box"></svg>
+  <output id="s6Out"></output>
+  <p><b>Predict.</b> Where does the fit put mass the truth puts almost nowhere? What is the ratio at five heads? Which two rows of the evidence table describe exactly the same distribution of the ten counts, even though they are written differently?</p>
+  <details><summary>Worked check</summary>Fit: \(0.1760\) on \(0\) heads and \(0.1760\) on \(10\) against the truth's \(0.0984\) (1.8× too extreme at both ends), and \(0.0636\) on exactly \(5\) heads against \(0.0085\) — a factor of \(7.5\) in the middle, where the truth has almost nothing. P(≤1): fit \(0.2637\) against truth \(0.2722\), deceptively close; the error shows up only in the middle. The two ends are answered very differently: the coin with no heads gets \(0.0553\) from the fit and \(0.1667\) from a label; the coin with ten heads gets \(0.9447\) from the fit and \(0.7222\) from a label. One hump can imitate two clumps only by bending its mass to the ends, and it keeps a plateau in the middle.</details>
+</div>
+
+<h3>Evidence: which model bet best on the data?</h3>
+<p>The probability of a whole set of counts under a model is that model's own average of the marginal probability over whatever it leaves unknown, and two models are compared by the ratio of those averages on the same data. The numbers below are nats, so one nat is a factor of \(e\).</p>
+<div class="tablewrap"><table class="tight">
+<thead><tr><th>model of the ten counts</th><th>ten coins</th><th>two kinds</th></tr></thead>
+<tbody>
+<tr><td>every coin free, uniform prior</td><td>−23.9790</td><td>−23.9790</td></tr>
+<tr><td>every coin free, Beta(3,5) prior</td><td><b>−22.0635</b></td><td>−32.0592</td></tr>
+<tr><td>one shared bias for the box</td><td>−26.7706</td><td>−46.9620</td></tr>
+<tr><td>population Beta(α,β), unknown</td><td>−25.1024</td><td>−26.6619</td></tr>
+<tr><td>population of two unknown points</td><td>−24.6753</td><td><b>−22.8268</b></td></tr>
+</tbody>
+</table></div>
+<p><b>Reading the evidence table.</b> On the label's box the labelled population and six independent Beta(3,5) coins tie at \(-22.0635\) — they are the <em>same</em> distribution of the counts: a labelled population and a prior on each coin are one statement. The two-point population wins the hand-stuffed box (\(-22.8268\), ahead of the free-uniform model by 1.15 nats) and loses the other by 2.6. The hyperprior loses on the first box because a model's evidence is the average of the counts' probability over its own prior, so it pays for every shape it allows: narrowing the box to \([0.9,1.1]\) recovers \(-23.9767\) against the uniform shape's \(-23.9790\), and widening it costs monotonically (\(-23.9456\) at \([0.5,2]\), \(-24.6300\) at \([0.2,20]\), \(-25.1024\) at \([0.1,40]\), \(-25.4883\) at \([0.05,80]\)). A free-coin model's score is mostly its prior: \(-23.9790\) uniform, \(-22.0635\) with Beta(3,5), \(-22.6060\) with Beta(6,10).</p>
+<p><b>What none of it could see.</b> The evidence ranks the models you wrote down; the two-point model wins only because it was in the list, and the U-shaped misfit looks confident and even adaptive — its \(P(h\le1)=0.2637\) is close to the truth's \(0.2722\) — with the error showing up only in the middle, where the figure puts it. A Bayes factor measures which prior bet on the data best, not which model is true.</p>
+<div class="takeaway"><b>Section 6 answer.</b> The one-shape fit puts mass in the middle where the truth has almost none (7.5× at five heads) and is 1.8× too extreme at both ends. Evidence is the average of each model's predictions over its own prior: the hyperprior loses to a fixed label because it pays for the shapes it allows, and the two-point model wins the second box because it is in the list. None of this can tell you that a model you did not write down is better.</div>
+</section>
+
+<section id="sources">
+<div class="label">Section 7 · Sources and further reading</div>
+<h2>What the numbers rest on</h2>
+<p>No external source has been consulted for this note, and it makes no claim about prior work, attribution, or the history of any method. Every number above is either an arithmetic consequence of the label \(B(3,5)\) and the ten counts, or a quadrature of a density those two define; each identity is checked by a second route with independent arithmetic. The statements here that carry names elsewhere — that a posterior mean minimizes posterior expected squared error, that a labelled population and a prior on each coin are the same statement, that one-step prices are posterior means and therefore a martingale — are proved in this note only in the finite, checkable form the two boxes allow. The expected answers to the six questions are proved in the sections above and checked by the interactive labs.</p>
+<div class="check"><b>Check yourself: fresh examples.</b>
+<p>1. With label Beta(6,10) (mean 3/8, strength 16), what is the posterior for a coin with 4 heads, and its mean? Answer: Beta(10,16), total 26, mean 10/26 = 0.3846.</p>
+<p>2. What is the probability of 10 tails in a row from a fresh coin under the label Beta(3,5)? Answer: \(B(3,15)/B(3,5)=7/136=0.05147\), the same as the 0-head record.</p>
+<p>3. At what true bias does the label's risk equal \(1/40\), the frequency's peak? Answer: solve \((25/81)\theta(1-\theta)/10+(16/81)(\theta-3/8)^2=0.025\); numerically near \(\theta=0.278\) and \(\theta=0.590\).</p>
+<p>4. Drop an assumption: if the ten coins really came from two clumps at 0.15 and 0.85, what does the one-shape Beta posterior say about a fresh coin landing on exactly 5 heads? Answer: 0.0636, 7.5 times the truth's 0.0085 — a confident wrong answer in the middle.</p>
+</div>
+</section>
+</main>
+<footer>
+  <p>Rewritten as a visual-first lesson from the Typst note “Bayesian Inference: Ten Coins and a Stamped Box” (Mathematics/bayesian-inference). All numbers were independently reproduced with Python checks: posterior means \((3+h)/18\), spread ratio \(5/9\), hyperposterior modes and widths, risk identities, record probability \(7/136\), evidence table, and predictive pmfs embedded in the labs. No external sources are claimed.</p>
+</footer>
+
+<script>
+(function () {
+  "use strict";
+  var NS = "http://www.w3.org/2000/svg";
+  function $(id) { return document.getElementById(id); }
+  function fmt(x, n) {
+    if (n === undefined) n = 3;
+    if (!isFinite(x)) return x > 0 ? "∞" : "-∞";
+    if (Math.abs(x) < 1e-12) return "0";
+    if (n === 0) return String(Math.round(x));
+    var s = Number(x).toFixed(n).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "");
+    return s;
+  }
+  function setAttrs(el, attrs) { for (var k in attrs) el.setAttribute(k, attrs[k]); }
+  function line(svg, x1, y1, x2, y2, style) {
+    var l = document.createElementNS(NS, "line");
+    setAttrs(l, { x1: x1, y1: y1, x2: x2, y2: y2 });
+    l.setAttribute("stroke", style.color || "#243"); l.setAttribute("stroke-width", style.w || 1.5);
+    if (style.dash) l.setAttribute("stroke-dasharray", style.dash);
+    if (style.opacity) l.setAttribute("opacity", style.opacity);
+    svg.appendChild(l); return l;
+  }
+  function path(svg, pts, style) {
+    if (!pts.length) return;
+    var d = pts.map(function (p, i) { return (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1); }).join(" ");
+    var el = document.createElementNS(NS, "path");
+    el.setAttribute("d", d); el.setAttribute("fill", style.fill || "none");
+    el.setAttribute("stroke", style.color || "#243"); el.setAttribute("stroke-width", style.w || 2);
+    if (style.dash) el.setAttribute("stroke-dasharray", style.dash);
+    svg.appendChild(el); return el;
+  }
+  function circle(svg, cx, cy, r, style) {
+    var c = document.createElementNS(NS, "circle");
+    setAttrs(c, { cx: cx, cy: cy, r: r, fill: style.fill || "none" });
+    if (style.stroke) { c.setAttribute("stroke", style.stroke); c.setAttribute("stroke-width", style.sw || 1.5); }
+    svg.appendChild(c); return c;
+  }
+  function rect(svg, x, y, w, h, style) {
+    var r = document.createElementNS(NS, "rect");
+    setAttrs(r, { x: x, y: y, width: w, height: h, fill: style.fill || "#08685e" });
+    if (style.opacity) r.setAttribute("opacity", style.opacity);
+    if (style.stroke) { r.setAttribute("stroke", style.stroke); r.setAttribute("stroke-width", style.sw || 1); }
+    svg.appendChild(r); return r;
+  }
+  function text(svg, x, y, s, style) {
+    var t = document.createElementNS(NS, "text");
+    t.setAttribute("x", x); t.setAttribute("y", y);
+    t.setAttribute("fill", style && style.color ? style.color : "#29454e");
+    t.setAttribute("font-family", "system-ui,sans-serif");
+    t.setAttribute("font-size", style && style.size ? style.size : 12);
+    if (style && style.anchor) t.setAttribute("text-anchor", style.anchor);
+    t.textContent = s; svg.appendChild(t); return t;
+  }
+  function clear(svg) { while (svg.firstChild) svg.removeChild(svg.firstChild); }
+  function axes(svg, W, H, pad, xlab, ylab) {
+    line(svg, pad.l, H - pad.b, W - pad.r, H - pad.b, { color: "#8ba09a", w: 1 });
+    line(svg, pad.l, pad.t, pad.l, H - pad.b, { color: "#8ba09a", w: 1 });
+    if (xlab) text(svg, W - pad.r, H - 2, xlab, { anchor: "end" });
+    if (ylab) text(svg, pad.l + 2, pad.t - 10, ylab, {});
+  }
+  /* log gamma via Lanczos */
+  function logGamma(x) {
+    var g = 7, c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+    if (x < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * x)) - logGamma(1 - x);
+    x -= 1;
+    var a = c[0];
+    for (var i = 1; i < g + 2; i++) a += c[i] / (x + i);
+    var t = x + g + 0.5;
+    return 0.5 * Math.log(2 * Math.PI) + (x + 0.5) * Math.log(t) - t + Math.log(a);
+  }
+  function logBeta(a, b) { return logGamma(a) + logGamma(b) - logGamma(a + b); }
+  function betaPdf(x, a, b) {
+    if (x <= 0 || x >= 1) return 0;
+    return Math.exp((a - 1) * Math.log(x) + (b - 1) * Math.log(1 - x) - logBeta(a, b));
+  }
+  function logChoose(n, k) { return logGamma(n + 1) - logGamma(k + 1) - logGamma(n - k + 1); }
+  function choose(n, k) { return Math.round(Math.exp(logChoose(n, k))); }
+
+  /* ---------- Experiment 1: label strength and posterior ---------- */
+  var s1Svg = $("s1Plot");
+  function drawS1() {
+    var strength = parseFloat($("lab1Label").value), h = parseInt($("lab1h").value, 10);
+    var a = 3 * strength, b = 5 * strength, m = 10;
+    $("lab1hVal").textContent = "h = " + h;
+    var W = 720, H = 320, pad = { l: 50, r: 18, t: 22, b: 36 };
+    function X(t) { return pad.l + t * (W - pad.l - pad.r); }
+    var ymax = 0;
+    var priorPts = [], postPts = [];
+    for (var i = 0; i <= 200; i++) { var t = 0.002 + 0.996 * i / 200; priorPts.push([t, betaPdf(t, a, b)]); postPts.push([t, betaPdf(t, a + h, b + m - h)]); ymax = Math.max(ymax, priorPts[i][1], postPts[i][1]); }
+    function Y(v) { return H - pad.b - v / (ymax * 1.12) * (H - pad.t - pad.b); }
+    clear(s1Svg);
+    axes(s1Svg, W, H, pad, "bias θ", "density");
+    for (var g = 0; g <= 1; g += 0.25) { line(s1Svg, X(g), Y(0), X(g), Y(ymax * 1.1), { color: "#e6ece7", w: 1 }); text(s1Svg, X(g), H - 16, fmt(g, 2), { anchor: "middle", size: 11 }); }
+    var priorFill = priorPts.map(function (p) { return [X(p[0]), Y(p[1])]; });
+    path(s1Svg, priorFill, { color: "#9aa8a4", w: 1.6, dash: "5 4" });
+    path(s1Svg, postPts.map(function (p) { return [X(p[0]), Y(p[1])]; }), { color: "#08685e", w: 2.4 });
+    line(s1Svg, X(a / (a + b)), Y(0), X(a / (a + b)), Y(ymax * 1.05), { color: "#9aa8a4", w: 1.2, dash: "3 3" });
+    line(s1Svg, X((a + h) / (a + b + m)), Y(0), X((a + h) / (a + b + m)), Y(ymax * 1.05), { color: "#d97706", w: 1.5, dash: "5 3" });
+    text(s1Svg, X(0.02), Y(ymax * 0.98), "prior Beta(" + fmt(a, 2) + ", " + fmt(b, 2) + ")", { color: "#6b7c77", size: 11 });
+    text(s1Svg, X(0.55), Y(ymax * 0.75), "posterior Beta(" + (a + h) + ", " + (b + m - h) + ")", { color: "#08685e", size: 11 });
+    var T = a + b + m;
+    var mean = (a + h) / T, sd = Math.sqrt((a + h) * (b + m - h) / (T * T * (T + 1)));
+    var mean0 = a / T, gap = 8 / T, weight = m / T;
+    $("s1Out").textContent = "label Beta(" + fmt(a, 2) + ", " + fmt(b, 2) + "), coin h = " + h + " in 10\n" +
+      "posterior Beta(" + fmt(a + h, 2) + ", " + fmt(b + m - h, 2) + "), total α+β+m = " + fmt(T, 2) + "\n" +
+      "posterior mean = (α+h)/(α+β+m) = " + fmt(mean, 4) + "   sd = " + fmt(sd, 4) + "\n" +
+      "weight on the coin's frequency = 10/T = " + fmt(weight, 4) + "   gap 0-head vs 8-head = 8/T = " + fmt(gap, 4) + " (raw 0.8, ratio " + fmt(gap / 0.8, 4) + ")\n" +
+      "0-head coin mean = α/T = " + fmt(mean0, 4) + "   (raw frequency 0)";
+  }
+  $("lab1Label").addEventListener("change", drawS1);
+  $("lab1h").addEventListener("input", drawS1);
+  $("resetS1").addEventListener("click", function () { $("lab1Label").value = 1; $("lab1h").value = 0; drawS1(); });
+  drawS1();
+
+  /* ---------- Experiment 2: hyperposterior marginal curves ---------- */
+  var s2Svg = $("s2Plot");
+  var ONE = [[-0.8,0.1824],[-0.6,0.2399],[-0.4,0.3026],[-0.2,0.3659],[0.0,0.4326],[0.2,0.4991],[0.4,0.5660],[0.6,0.6292],[0.8,0.6871],[1.0,0.7416],[1.2,0.7895],[1.4,0.8329],[1.6,0.8694],[1.8,0.9019],[2.0,0.9263],[2.2,0.9464],[2.4,0.9620],[2.6,0.9752],[2.8,0.9830],[3.0,0.9901],[3.2,0.9928],[3.4,0.9967],[3.6,1.0],[3.8,0.9069],[4.0,0.5581],[4.2,0.2260]];
+  var TEN = [[-0.8,0.0006],[-0.6,0.0020],[-0.4,0.0060],[-0.2,0.0157],[0.0,0.0377],[0.2,0.0814],[0.4,0.1587],[0.6,0.2782],[0.8,0.4375],[1.0,0.6225],[1.2,0.7989],[1.4,0.9353],[1.6,1.0],[1.8,0.9928],[2.0,0.9165],[2.2,0.8014],[2.4,0.6717],[2.6,0.5473],[2.8,0.4367],[3.0,0.3465],[3.2,0.2745],[3.4,0.2199],[3.6,0.1791],[3.8,0.1472],[4.0,0.1177],[4.2,0.0365]];
+  function interp(arr, x) {
+    if (x <= arr[0][0]) return arr[0][1];
+    if (x >= arr[arr.length - 1][0]) return arr[arr.length - 1][1];
+    for (var i = 1; i < arr.length; i++) if (arr[i][0] >= x) { var u = (x - arr[i - 1][0]) / (arr[i][0] - arr[i - 1][0]); return arr[i - 1][1] + u * (arr[i][1] - arr[i - 1][1]); }
+    return 0;
+  }
+  function drawS2() {
+    var which = $("s2Data").value, xq = parseFloat($("s2x").value);
+    $("s2xVal").textContent = "log(α+β) = " + fmt(xq, 2);
+    var W = 720, H = 320, pad = { l: 50, r: 18, t: 22, b: 36 };
+    function X(x) { return pad.l + (x + 0.9) / 5.2 * (W - pad.l - pad.r); }
+    function Y(v) { return H - pad.b - v / 1.1 * (H - pad.t - pad.b); }
+    clear(s2Svg);
+    axes(s2Svg, W, H, pad, "log(α + β)", "density (scaled to peak)");
+    for (var g = -0.8; g <= 4.2; g += 1) { text(s2Svg, X(g), H - 16, fmt(g, 0), { anchor: "middle", size: 11 }); line(s2Svg, X(g), Y(0), X(g), Y(1.05), { color: "#e6ece7", w: 1 }); }
+    for (var v = 0; v <= 1; v += 0.5) { text(s2Svg, pad.l - 8, Y(v) + 4, fmt(v, 1), { anchor: "end", size: 11 }); }
+    line(s2Svg, X(Math.log(8)), Y(0), X(Math.log(8)), Y(1.05), { color: "#08685e", w: 1.3, dash: "6 4" });
+    text(s2Svg, X(Math.log(8)) + 4, Y(1.0), "label α+β = 8", { color: "#08685e", size: 11 });
+    path(s2Svg, ONE.map(function (p) { return [X(p[0]), Y(p[1])]; }), { color: "#9aa8a4", w: 2 });
+    path(s2Svg, TEN.map(function (p) { return [X(p[0]), Y(p[1])]; }), { color: "#1f6fb2", w: 2.4 });
+    text(s2Svg, X(0.1), Y(0.85), "one coin (3 heads)", { color: "#6b7c77", size: 11 });
+    text(s2Svg, X(0.1), Y(0.72), "ten coins", { color: "#1f6fb2", size: 11 });
+    line(s2Svg, X(xq), Y(0), X(xq), Y(1.05), { color: "#d97706", w: 1.2, dash: "4 4" });
+    circle(s2Svg, X(xq), Y(interp(ONE, xq)), 4, { fill: "#6b7c77" });
+    circle(s2Svg, X(xq), Y(interp(TEN, xq)), 4, { fill: "#1f6fb2" });
+    var out;
+    if (which === "ten") {
+      out = "all ten coins:\n" +
+        "mode (α,β) = (2.21, 3.76);  68% set α∈[0.75,10.39], β∈[1.26,17.99], α+β∈[2.08,28.38]\n" +
+        "E[α+β] = 9.85;  E[α/(α+β)] = 0.3709\n" +
+        "widths: α/(α+β) 0.142 (prior 0.863, factor 6.1);  log(α+β) 1.671 (prior 2.955, factor 1.8)\n" +
+        "P(α+β > 20) = 0.114;  label Beta(3,5) inside 68% set (log post −22.06 vs level −23.17)\n" +
+        "learned vs label: mean at h=0 0.1522 vs 0.1667, sd 0.1064 vs 0.0855; at h=8 0.6218 vs 0.6111, sd 0.1395 vs 0.1118";
+    } else if (which === "one") {
+      out = "one coin only (3 heads in 10):\n" +
+        "mode (α,β) = (17.70, 40.00) — a box corner; 68% set α∈[0.34,40], β∈[0.59,40]\n" +
+        "widths: α/(α+β) 0.414 (prior 0.863);  log(α+β) 2.889 (prior 2.955) — centre narrows, width does not\n" +
+        "P(α+β > 20) = 0.278;  P(3 heads in 10): 0.2461 at corner, 0.1697 under label, 0.0909 uniform\n" +
+        "the one-coin box has no interior mode to plug in";
+    } else {
+      out = "hyperprior alone:\n" +
+        "α/(α+β): 68% [0.068, 0.932], width 0.863\n" +
+        "log(α+β): 68% [0.39, 3.34], width 2.955\n" +
+        "box choice matters: mode of (α,β) stays near (2.2, 3.8), but E[α+β] = 7.96 / 9.85 / 12.25\n" +
+        "for boxes [0.2,20] / [0.1,40] / [0.05,80]; evidence −24.6300 / −25.1024 / −25.4883 (0.86 nats)";
+    }
+    $("s2Out").textContent = out + "\nquery log(α+β) = " + fmt(xq, 2) + ":  relative density one coin " + fmt(interp(ONE, xq), 3) + ", ten coins " + fmt(interp(TEN, xq), 3);
+  }
+  $("s2Data").addEventListener("change", drawS2);
+  $("s2x").addEventListener("input", drawS2);
+  $("resetS2").addEventListener("click", function () { $("s2Data").value = "ten"; $("s2x").value = 2.079; drawS2(); });
+  drawS2();
+
+  /* ---------- Experiment 3: product, batching, record probability ---------- */
+  function drawS3() {
+    var h = parseInt($("s3h").value, 10), batch = $("s3batch").value;
+    $("s3hVal").textContent = "h = " + h;
+    var postA = 3 + h, postB = 15 - h;
+    var pRecord = Math.exp(logChoose(10, h) + logBeta(3 + h, 15 - h) - logBeta(3, 5));
+    var pOrder = pRecord / choose(10, h);
+    var steps;
+    if (batch === "10") steps = "one likelihood θ^" + h + "(1−θ)^" + (10 - h) + " × Beta(3,5)";
+    else if (batch === "2x5") {
+      var h1 = Math.floor(h / 2), h2 = h - h1;
+      steps = "first five: " + h1 + " heads → Beta(" + (3 + h1) + "," + (5 + 5 - h1) + "); second five: " + h2 + " heads → Beta(" + (3 + h1 + h2) + "," + (5 + 10 - h1 - h2) + ")";
+    } else {
+      steps = "ten single flips: each adds (1,0) for a head or (0,1) for a tail; after " + h + " heads and " + (10 - h) + " tails → Beta(3+" + h + ", 5+" + (10 - h) + ")";
+    }
+    $("s3Out").textContent = "record: " + h + " heads in 10\n" +
+      "batching: " + steps + "\n" +
+      "posterior Beta(3+h, 15−h) = Beta(" + postA + ", " + postB + "), same for every batching and every order\n" +
+      "posterior mean = " + fmt(postA / (postA + postB), 4) + ", total α+β = 18\n" +
+      "orders of this record: C(10," + h + ") = " + choose(10, h) + "; each order has probability " + fmt(pOrder, 6) + ", all distinct posteriors = 1\n" +
+      "record probability P(h) = C(10,h) B(3+h,15−h)/B(3,5) = " + fmt(pRecord, 6) +
+      (h === 0 ? " = 7/136" : "") + "\n" +
+      "posterior normalizer B(" + postA + "," + postB + ") = " + fmt(Math.exp(logBeta(postA, postB)), 6) + "  (makes a density, not the record's probability)";
+  }
+  $("s3h").addEventListener("input", drawS3);
+  $("s3batch").addEventListener("change", drawS3);
+  $("resetS3").addEventListener("click", function () { $("s3h").value = 0; $("s3batch").value = "10"; drawS3(); });
+  drawS3();
+
+  /* ---------- Experiment 4: risk curves ---------- */
+  var s4Svg = $("s4Plot");
+  function rawRisk(t) { return t * (1 - t) / 10; }
+  function labelRisk(t) { return (25 / 81) * t * (1 - t) / 10 + (16 / 81) * Math.pow(t - 3 / 8, 2); }
+  function drawS4() {
+    var th = parseFloat($("thS4").value);
+    $("thS4Val").textContent = "θ = " + fmt(th, 3);
+    var W = 720, H = 320, pad = { l: 56, r: 18, t: 22, b: 36 };
+    function X(t) { return pad.l + t * (W - pad.l - pad.r); }
+    function Y(v) { return H - pad.b - v / 0.08 * (H - pad.t - pad.b); }
+    clear(s4Svg);
+    axes(s4Svg, W, H, pad, "true bias θ", "risk");
+    for (var g = 0; g <= 1; g += 0.25) { line(s4Svg, X(g), Y(0), X(g), Y(0.08), { color: "#e6ece7", w: 1 }); text(s4Svg, X(g), H - 16, fmt(g, 2), { anchor: "middle", size: 11 }); }
+    for (var v = 0; v <= 0.075; v += 0.025) { line(s4Svg, pad.l, Y(v), W - pad.r, Y(v), { color: "#e6ece7", w: 1 }); text(s4Svg, pad.l - 8, Y(v) + 4, fmt(v, 3), { anchor: "end", size: 11 }); }
+    line(s4Svg, X(0.375), Y(0), X(0.375), Y(0.08), { color: "#08685e", w: 1.2, dash: "6 4" });
+    text(s4Svg, X(0.375) + 4, Y(0.076), "label mean 3/8", { color: "#08685e", size: 11 });
+    var rawPts = [], labPts = [];
+    for (var i = 0; i <= 250; i++) { var t = i / 250; rawPts.push([X(t), Y(rawRisk(t))]); labPts.push([X(t), Y(labelRisk(t))]); }
+    path(s4Svg, rawPts, { color: "#9aa8a4", w: 2.2 });
+    path(s4Svg, labPts, { color: "#1f6fb2", w: 2.4 });
+    [0.158783, 0.656032].forEach(function (t) { circle(s4Svg, X(t), Y(rawRisk(t)), 4.5, { fill: "#fff", stroke: "#08685e", sw: 1.6 }); });
+    line(s4Svg, X(th), Y(0), X(th), Y(0.08), { color: "#d97706", w: 1.2, dash: "4 4" });
+    circle(s4Svg, X(th), Y(rawRisk(th)), 4.5, { fill: "#9aa8a4" });
+    circle(s4Svg, X(th), Y(labelRisk(th)), 4.5, { fill: "#1f6fb2" });
+    var rr = rawRisk(th), lr = labelRisk(th);
+    $("s4Out").textContent = "θ = " + fmt(th, 3) + ":  frequency risk = " + fmt(rr, 6) + ",  label risk = " + fmt(lr, 6) +
+      (rr > 1e-12 ? ",  label/frequency = " + fmt(lr / rr, 3) : ",  label/frequency = ∞") + "\n" +
+      "peaks: frequency 1/40 = 0.025 at θ = 0.5;  label min 0.0072338 at θ = 0.375, worst 25/324 = 0.07716 at θ = 1\n" +
+      "curves cross at θ = 0.1588 and 0.6560 (roots of 432θ² − 352θ + 45 = 0)\n" +
+      "average over θ~Beta(3,5): frequency 1/48 = 0.020833, label 5/432 = 0.011574 (factor 1.8 for the label)\n" +
+      "label risk at θ=0 is 1/36 = 0.02778; at θ=3/8 is 0.0072338; at θ=1 is 25/324 = 0.07716";
+  }
+  $("thS4").addEventListener("input", drawS4);
+  $("resetS4").addEventListener("click", function () { $("thS4").value = 0.2; drawS4(); });
+  drawS4();
+
+  /* ---------- Experiment 5a: telescoping prices ---------- */
+  var s5aSvg = $("s5aPlot");
+  function drawS5a() {
+    var n = parseInt($("nS5").value, 10);
+    $("nS5Val").textContent = "n = " + n + " tails seen";
+    var W = 720, H = 320, pad = { l: 52, r: 18, t: 22, b: 36 };
+    function X(k) { return pad.l + k / 10 * (W - pad.l - pad.r); }
+    function Y(v) { return H - pad.b - v / 1.0 * (H - pad.t - pad.b); }
+    clear(s5aSvg);
+    axes(s5aSvg, W, H, pad, "tails seen n", "cumulative probability");
+    for (var g = 0; g <= 10; g += 2) { text(s5aSvg, X(g), H - 16, String(g), { anchor: "middle", size: 11 }); }
+    for (var v = 0; v <= 1; v += 0.2) { line(s5aSvg, pad.l, Y(v), W - pad.r, Y(v), { color: "#e6ece7", w: 1 }); text(s5aSvg, pad.l - 8, Y(v) + 4, fmt(v, 1), { anchor: "end", size: 11 }); }
+    var cum = 1, pts = [[X(0), Y(1)]];
+    var priceNow = (5 + n) / (8 + n);
+    for (var k = 0; k < 10; k++) { cum *= (5 + k) / (8 + k); pts.push([X(k + 1), Y(cum)]); }
+    path(s5aSvg, pts, { color: "#08685e", w: 2.4 });
+    pts.forEach(function (p, i) { circle(s5aSvg, p[0], p[1], 3.8, { fill: i <= n ? "#d97706" : "#08685e" }); });
+    var cumN = 1;
+    for (var j = 0; j < n; j++) cumN *= (5 + j) / (8 + j);
+    line(s5aSvg, X(n), Y(0), X(n), Y(1), { color: "#d97706", w: 1.1, dash: "4 4" });
+    line(s5aSvg, X(0), Y(7 / 136), X(10), Y(7 / 136), { color: "#8b6b4a", w: 1.2, dash: "6 4" });
+    text(s5aSvg, X(5), Y(7 / 136) - 6, "7/136 = 0.05147", { color: "#8b6b4a", size: 11 });
+    $("s5aOut").textContent = "n = " + n + " tails already seen (posterior Beta(3, " + (5 + n) + "))\n" +
+      "next flip is a tail with probability (5+n)/(8+n) = " + fmt(priceNow, 6) + "\n" +
+      "cumulative probability of the n tails so far = " + fmt(cumN, 6) + "\n" +
+      "product of all ten tail prices (n=0..9) = 7/136 = " + fmt(7 / 136, 6) + " = P(0 heads in 10) from Section 3";
+  }
+  $("nS5").addEventListener("input", drawS5a);
+  $("resetS5a").addEventListener("click", function () { $("nS5").value = 0; drawS5a(); });
+  drawS5a();
+
+  /* ---------- Experiment 5b: fresh-coin predictive routes ---------- */
+  var s5bSvg = $("s5bPlot");
+  var ROUTES = {
+    label: { name: "label Beta(3,5)", pmf: [0.0515, 0.1103, 0.1527, 0.1697, 0.1620, 0.1361, 0.1008, 0.0648, 0.0347, 0.0141, 0.0034], color: "#9aa8a4" },
+    tenmix: { name: "ten coins, mixture", pmf: [0.0910, 0.1187, 0.1429, 0.1515, 0.1422, 0.1194, 0.0907, 0.0633, 0.0410, 0.0249, 0.0145], color: "#1f6fb2" },
+    tenplug: { name: "ten coins, plug-in", pmf: [0.0708, 0.1225, 0.1505, 0.1569, 0.1465, 0.1246, 0.0964, 0.0669, 0.0401, 0.0191, 0.0057], color: "#d97706" },
+    onemix: { name: "one coin, mixture", pmf: [0.1908, 0.1300, 0.1238, 0.1149, 0.1016, 0.0852, 0.0682, 0.0529, 0.0410, 0.0346, 0.0571], color: "#08685e" },
+    oneplug: { name: "one coin, plug-in corner", pmf: [0.0348, 0.1257, 0.2202, 0.2461, 0.1938, 0.1121, 0.0482, 0.0152, 0.0033, 0.0005, 0.0000], color: "#b0451f" }
+  };
+  function exactLabelPmf() {
+    var out = [];
+    for (var h = 0; h <= 10; h++) out.push(Math.exp(logChoose(10, h) + logBeta(3 + h, 15 - h) - logBeta(3, 5)));
+    return out;
+  }
+  ROUTES.label.pmf = exactLabelPmf();
+  function pmfStats(pmf) {
+    var mean = 0, v = 0;
+    for (var h = 0; h < pmf.length; h++) mean += h * pmf[h];
+    for (var h2 = 0; h2 < pmf.length; h2++) v += Math.pow(h2 - mean, 2) * pmf[h2];
+    return { mean: mean, sd: Math.sqrt(v), p01: pmf[0] + pmf[1], p79: pmf[7] + pmf[8] + pmf[9] + pmf[10], p5: pmf[5] };
+  }
+  function drawS5b() {
+    var key = $("s5route").value, route = ROUTES[key];
+    var W = 720, H = 320, pad = { l: 52, r: 18, t: 22, b: 36 };
+    function X(h) { return pad.l + (h + 0.5) / 11 * (W - pad.l - pad.r); }
+    function Y(v) { return H - pad.b - v / 0.26 * (H - pad.t - pad.b); }
+    clear(s5bSvg);
+    axes(s5bSvg, W, H, pad, "heads h in first 10 flips of a fresh coin", "probability");
+    for (var g = 0; g <= 10; g++) { text(s5bSvg, X(g), H - 16, String(g), { anchor: "middle", size: 11 }); }
+    for (var v = 0; v <= 0.25; v += 0.05) { line(s5bSvg, pad.l, Y(v), W - pad.r, Y(v), { color: "#e6ece7", w: 1 }); text(s5bSvg, pad.l - 8, Y(v) + 4, fmt(v, 2), { anchor: "end", size: 11 }); }
+    var bw = (W - pad.l - pad.r) / 11 * 0.56;
+    route.pmf.forEach(function (p, h) {
+      rect(s5bSvg, X(h) - bw / 2, Y(p), bw, Y(0) - Y(p), { fill: route.color, opacity: 0.88 });
+      text(s5bSvg, X(h), Y(p) - 4, fmt(p, 2), { anchor: "middle", size: 10 });
+    });
+    var st = pmfStats(route.pmf);
+    $("s5bOut").textContent = route.name + ":\n" +
+      "mean = " + fmt(st.mean, 4) + ", sd = " + fmt(st.sd, 4) + ", P(h ≤ 1) = " + fmt(st.p01, 4) +
+      ", P(h ≥ 7) = " + fmt(st.p79, 4) + ", P(h = 5) = " + fmt(st.p5, 4) + "\n" +
+      (key === "tenmix" ? "mixture of Beta-binomials is not Beta-binomial: wider than plug-in (sd 2.4525 vs 2.3105) and than the label (2.1651)" :
+        key === "oneplug" ? "plug-in at corner Beta(17.70,40): believes the coin is much fairer than one coin can establish; P(h≥7)=0.0190 vs mixture 0.1855 (factor 9.8)" :
+          key === "onemix" ? "one-coin hyperposterior is nearly flat along the box; mixture is far wider than the plug-in, sd 3.0057 vs 1.5660" : "");
+  }
+  $("s5route").addEventListener("change", drawS5b);
+  $("resetS5b").addEventListener("click", function () { $("s5route").value = "label"; drawS5b(); });
+  drawS5b();
+
+  /* ---------- Experiment 6: two-factory fit vs truth ---------- */
+  var s6Svg = $("s6Plot");
+  var FIT6 = [0.1760, 0.0877, 0.0730, 0.0671, 0.0644, 0.0636, 0.0644, 0.0671, 0.0730, 0.0877, 0.1760];
+  var TRUTH6 = [0.0984, 0.1737, 0.1380, 0.0650, 0.0207, 0.0085, 0.0207, 0.0650, 0.1380, 0.1737, 0.0984];
+  function drawS6() {
+    var hsel = parseInt($("hS6").value, 10);
+    $("hS6Val").textContent = "h = " + hsel;
+    var W = 720, H = 320, pad = { l: 52, r: 18, t: 22, b: 36 };
+    function X(h) { return pad.l + (h + 0.5) / 11 * (W - pad.l - pad.r); }
+    function Y(v) { return H - pad.b - v / 0.20 * (H - pad.t - pad.b); }
+    clear(s6Svg);
+    axes(s6Svg, W, H, pad, "heads h in ten flips of a fresh coin", "probability");
+    for (var g = 0; g <= 10; g++) { text(s6Svg, X(g), H - 16, String(g), { anchor: "middle", size: 11 }); }
+    for (var v = 0; v <= 0.18; v += 0.05) { line(s6Svg, pad.l, Y(v), W - pad.r, Y(v), { color: "#e6ece7", w: 1 }); text(s6Svg, pad.l - 8, Y(v) + 4, fmt(v, 2), { anchor: "end", size: 11 }); }
+    var bw = (W - pad.l - pad.r) / 11 * 0.36;
+    for (var h = 0; h <= 10; h++) {
+      rect(s6Svg, X(h) - bw - 1, Y(TRUTH6[h]), bw, Y(0) - Y(TRUTH6[h]), { fill: "#1f6fb2" });
+      rect(s6Svg, X(h) + 1, Y(FIT6[h]), bw, Y(0) - Y(FIT6[h]), { fill: "#9aa8a4" });
+    }
+    line(s6Svg, X(hsel), Y(0), X(hsel), Y(0.20), { color: "#d97706", w: 1.3, dash: "4 4" });
+    text(s6Svg, X(2.2), Y(0.19), "navy: truth (0.15/0.85 atoms)", { color: "#1f6fb2", size: 11 });
+    text(s6Svg, X(5.3), Y(0.176), "gray: fitted Beta(0.593,0.593)", { color: "#6b7c77", size: 11 });
+    var ratio = FIT6[hsel] / TRUTH6[hsel];
+    $("s6Out").textContent = "h = " + hsel + ":  truth " + fmt(TRUTH6[hsel], 4) + ", fitted " + fmt(FIT6[hsel], 4) + ", ratio fit/truth = " + fmt(ratio, 3) +
+      (hsel === 5 ? "  (factor 7.5 in the middle)" : (hsel === 0 || hsel === 10 ? "  (1.8× too extreme at both ends)" : "")) + "\n" +
+      "P(≤1): fit 0.2637 vs truth 0.2722 — close; the misfit hides in the middle\n" +
+      "fresh coin ends: h=0 fitted posterior mean 0.0553 vs label 0.1667; h=10 fitted 0.9447 vs label 0.7222\n" +
+      "fit Beta(0.593,0.593): mean 0.5, sd 0.338, 68% set α,β ∈ [0.26, 1.28]";
+  }
+  $("hS6").addEventListener("input", drawS6);
+  $("resetS6").addEventListener("click", function () { $("hS6").value = 5; drawS6(); });
+  drawS6();
+})();
+</script>
+</body>
+</html>

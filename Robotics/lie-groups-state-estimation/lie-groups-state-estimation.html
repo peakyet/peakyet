@@ -1,0 +1,672 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lie Groups for State Estimation in Robotics — visual lesson</title>
+<link rel="stylesheet" href="../../Control/riccati-lab/katex-0.16.22/katex.min.css">
+<link rel="stylesheet" href="../../shared/lesson.css">
+<script defer src="../../Control/riccati-lab/katex-0.16.22/katex.min.js"></script>
+<script defer src="../../Control/riccati-lab/katex-0.16.22/auto-render.min.js"></script>
+<script defer src="../../shared/lesson.js"></script>
+<style>
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+  .tight table{font-size:14px}
+  .tablewrap{overflow-x:auto}
+  .tablewrap table{min-width:520px}
+  .ok{color:#08685e;font-weight:650}
+  .warn{color:#b24b34;font-weight:650}
+  .matrix{font:14px/1.6 ui-monospace,monospace;white-space:pre-wrap}
+  .two>*{min-width:0}
+  .lab{min-width:0}
+  .katex-mathml{left:0!important;top:0!important}
+  @media(max-width:620px){.two{grid-template-columns:1fr}}
+  output{white-space:pre-wrap}
+  @media(max-width:560px){svg[role="img"] text{font-size:15px!important}}
+</style>
+</head>
+<body>
+<nav><a href="../../index.html">← Study notes</a><a href="#start">Heading</a><a href="#tangent">Tangent</a><a href="#exp">Exp/Log</a><a href="#plusminus">⊕ / ⊖</a><a href="#adjoint">Adjoint</a><a href="#jacobians">Jacobians</a><a href="#covariance">Covariance</a><a href="#eskf">ESKF</a><a href="#composite">Composite</a><a href="#summary">Summary</a><span class="spacer"></span><a href="../../Mathematics/micro-lie-theory/micro-lie-theory.html">Legacy walk-through →</a></nav>
+<main>
+
+<section id="start">
+<div class="label">Robotics · Lie groups for state estimation · Visual-first lesson</div>
+<h1>Why a heading is not a number</h1>
+<p class="lead">A wheeled robot drives in a plane and estimates its pose \(M=\begin{pmatrix}R&amp;t\\0&amp;1\end{pmatrix}\in\mathrm{SE}(2)\), with \(R\in\mathrm{SO}(2)\), \(t\in\mathbb R^2\), \(R^T R=I\) and \(\det R=1\). It measures range and bearing to a few beacons whose positions are known, and its estimator keeps a mean and a covariance for the pose. <b>Two heading estimates sit on the unit circle; drag them and watch where the ordinary average lands.</b></p>
+
+<div class="lab" id="chordLab">
+<div class="row"><small>Experiment 1 · the average of two headings leaves the circle</small><button id="wrapChord" style="margin-left:auto">Wrap-around preset: 170°, −170°</button></div>
+<p>Predict: the chord's midpoint is the average of the two heading vectors. Where does it fall relative to the unit circle? What happens near a wrap-around across \(\pm180^\circ\)?</p>
+<div class="controls">
+  <div class="row"><label for="th1">Heading θ₁ (degrees)</label><input id="th1" type="range" min="-180" max="180" step="1" value="25"><output id="th1Out"></output></div>
+  <div class="row"><label for="th2">Heading θ₂ (degrees)</label><input id="th2" type="range" min="-180" max="180" step="1" value="75"><output id="th2Out"></output></div>
+</div>
+<svg viewBox="0 0 720 300" id="chordPlot" role="img" aria-label="Two headings on the unit circle, their chord, and the chord midpoint"></svg>
+<output id="chordOut" aria-live="polite"></output>
+<p class="figcap">The dashed chord joins the two heading vectors. The midpoint is their arithmetic average as vectors; its length is \(\cos(\Delta\theta/2)\) when the headings differ by \(\Delta\theta\le180^\circ\), so it is inside the circle for every distinct pair.</p>
+<details><summary>Hint · why the constraint curves the set</summary>\(R^T R=I\) says \(R\) is orthogonal; \(\det R=1\) selects rotations from reflections. Products and inverses of rotations are rotations, and the identity is a rotation, so the set is closed under composition — but it is not closed under addition: \(R_1+R_2\) is almost never orthogonal. Headings are periodic, \(\theta\) and \(\theta+2\pi\) name the same rotation, so a heading has no unique numerical value.</details>
+<details><summary>Worked check · 25° and 75°</summary>\(p_1=(\cos25^\circ,\sin25^\circ)=(0.9063,0.4226)\), \(p_2=(\cos75^\circ,\sin75^\circ)=(0.2588,0.9659)\). Midpoint \((0.5826,0.6943)\), direction \(50^\circ\), length \(0.9063=\cos25^\circ&lt;1\). A weighted sum of \(R(\theta_1)\) and \(R(\theta_2)\) also fails \(R^TR=I\): adding rotation matrices does not give a rotation.</details>
+</div>
+
+<div class="qgrid">
+  <div class="q"><b>1 · What do we already know?</b>Ordinary filters store a vector, add corrections, average measurements. Rotations are orthogonal matrices with determinant one — and that constraint is curved.</div>
+  <div class="q"><b>2 · What can we solve first?</b>Differentiate \(R^TR=I\) along a path: the velocity at the identity is skew-symmetric — a vector space (the Lie algebra).</div>
+  <div class="q"><b>3 · Smallest case</b>Planar heading: one angle, one skew generator \(J\), the circle \(S^1\), and \(\exp(\theta J)=R(\theta)\).</div>
+  <div class="q"><b>4 · Why in general?</b>\(\oplus/\ominus\) give a local vector-space structure; the adjoint moves increments between frames; right Jacobians restore the chain rule; covariance lives in a tangent space.</div>
+  <div class="q"><b>5 · What have we proved?</b>A pose estimate is a group mean plus a tangent-space Gaussian; the ESKF keeps the ordinary Kalman algebra with manifold Jacobians and tangent-vector innovations.</div>
+  <div class="q"><b>6 · Check yourself</b>Compute \(\exp(\pi J)\), verify \(Y=X\oplus(Y\ominus X)\), move a covariance through a pose change, and test the SO(3) Jacobian at a full turn.</div>
+</div>
+
+<h3>What do we already know? · the running example and the facts to reason with</h3>
+<p>A wheeled robot drives in a plane and estimates its pose</p>
+\[ M=\begin{pmatrix}R&amp;t\\0&amp;1\end{pmatrix}\in\mathrm{SE}(2),\qquad R\in\mathrm{SO}(2),\qquad t\in\mathbb R^2,\qquad R^T R=I,\qquad \det R=1, \tag{1} \]
+<p>with orientation \(R\) and position \(t\). It measures range and bearing to a few beacons whose positions are known, and its estimator keeps a mean and a covariance for the pose. Orientation is the part that is not a vector: in the plane \(R=\begin{pmatrix}\cos\theta&amp;-\sin\theta\\\sin\theta&amp;\cos\theta\end{pmatrix}\) is fixed by one angle \(\theta\), and in three dimensions by a rotation matrix with the same constraint. Every section below returns to this robot.</p>
+<ul>
+<li>\(R^T R=I\) says exactly that \(R\) is orthogonal, and \(\det R=1\) selects the rotations from the reflections.</li>
+<li>Products and inverses of rotations are rotations, and the identity is a rotation, so the set is closed under the operations an estimator composes.</li>
+<li>Headings are periodic: \(\theta\) and \(\theta+2\pi\) name the same rotation, so a heading has no unique numerical value.</li>
+<li>The standard filter stores an estimate as a vector, adds a correction vector to it, and averages measurements with a weighted sum.</li>
+<li>The set of planar headings is the unit circle; the set of 3D rotations cannot be drawn, but the same reasoning applies to it.</li>
+</ul>
+<div class="takeaway"><b>First answer.</b> A heading is a point on a curved set, not a real number. Vector addition, subtraction and averaging leave the set, which is exactly what the constraint \(R^TR=I\) enforces.</div>
+</section>
+
+<section id="tangent">
+<div class="label">Question 2 · what a rotation can move along</div>
+<h2>The directions a rotation can move in</h2>
+<p>The constraint \(R^TR=I\) has to hold at every instant. Let \(R(t)\) be a smooth path of rotations with \(R(0)=I\) and \(\dot R=dR/dt\). Differentiating \(R^TR=I\) at \(t=0\) gives \(\dot R^T R+R^T\dot R=0\), so \(\dot R+\dot R^T=0\): the velocity at the identity is a <em>skew-symmetric</em> matrix. The set of such matrices is the Lie algebra of the group, written \(\mathfrak m\), and it is the tangent space \(T_{\mathcal E}\mathcal M\) at the identity.</p>
+<ol class="walk">
+<li><b>Why a vector space?</b> If \(A^T=-A\) and \(B^T=-B\), then \((A+B)^T=-A-B\), and \((cA)^T=-cA\). Skew-symmetric matrices are closed under sums and scalar multiples — unlike rotations. First order is linear even though the group is not.</li>
+<li><b>Planar case.</b> \(\mathfrak m\) is one-dimensional, spanned by \(J=\begin{pmatrix}0&amp;-1\\1&amp;0\end{pmatrix}\); \(R(\theta)=e^{\theta J}\).</li>
+<li><b>Three dimensions.</b> Skew-symmetric \(3\times3\) matrices have three independent entries, in one-to-one correspondence with vectors \(\omega\in\mathbb R^3\):
+\[ [\omega]_\times=\begin{pmatrix}0&amp;-\omega_z&amp;\omega_y\\\omega_z&amp;0&amp;-\omega_x\\-\omega_y&amp;\omega_x&amp;0\end{pmatrix},\qquad \omega=([\omega]_\times)^\vee. \tag{2} \]
+The map \(\omega\mapsto[\omega]_\times\) is the <em>hat</em> operator and \([\omega]_\times\mapsto\omega\) the <em>vee</em> operator.</li>
+<li><b>What an element describes.</b> The robot's angular velocity is the element of \(\mathfrak m\) that describes its instantaneous turning; in 3D the vector \(\omega\) is the angular velocity. The construction works at any rotation \(X\), not just the identity: \(T_X\mathcal M\) is the tangent space at \(X\).</li>
+<li><b>Useful identity.</b> \([\omega]_\times v=\omega\times v\). In the plane, \(Jv\) is \(v\) rotated by \(90^\circ\).</li>
+</ol>
+<details><summary>Check · differentiate \(R(t)^TR(t)=I\) without dropping terms</summary>Product rule: \(\dot R^T R+R^T\dot R=0\). Multiply left by \(R^T\) and right by \(R\): \(R^T\dot R^T+ \dot R R^T=0\), i.e. \(R^T\dot R\) is skew. At \(R=I\) this is just \(\dot R+\dot R^T=0\). The body angular velocity is \(R^T\dot R\) and the spatial one is \(\dot R R^T\); both are skew and related by the adjoint (next sections).</details>
+</section>
+
+<section id="exp">
+<div class="label">Question 3 · wrapping a tangent vector back onto the group</div>
+<h2>The exponential map lands on the group</h2>
+<p>For a constant angular velocity the path obeys \(\dot R=R[\omega]_\times\) with \(R(0)=I\), and its solution is \(R(t)=\exp(t[\omega]_\times)\), the exponential map. It takes an element of \(\mathfrak m\) to the group, \(\exp:\mathfrak m\to\mathcal M\), and \(\log\) is its inverse in a neighbourhood of the identity. In the plane</p>
+\[ \exp(\theta J)=\begin{pmatrix}\cos\theta&amp;-\sin\theta\\\sin\theta&amp;\cos\theta\end{pmatrix}, \qquad J=\begin{pmatrix}0&amp;-1\\1&amp;0\end{pmatrix}. \tag{3} \]
+<p>In three dimensions \(\exp([\omega]_\times)\) is defined by the power series</p>
+\[ \exp([\omega]_\times)=\sum_{k=0}^{\infty}\frac{1}{k!}[\omega]_\times^k=I+[\omega]_\times+\frac12[\omega]_\times^2+\frac16[\omega]_\times^3+\cdots, \tag{4} \]
+<p>whose closed form is Rodrigues' formula. Writing \(\theta=\|\omega\|\) and \(u=\omega/\theta\),</p>
+\[ \exp([\omega]_\times)=I+\frac{\sin\theta}{\theta}[\omega]_\times+\frac{1-\cos\theta}{\theta^2}[\omega]_\times^2=I+\sin\theta\,[u]_\times+(1-\cos\theta)[u]_\times^2. \tag{5} \]
+<p>The capitalized \(\mathrm{Exp}:\mathbb R^m\to\mathcal M\) composes the hat with \(\exp\) and sends a Cartesian vector \(\tau\) straight to the group; \(\mathrm{Log}\) is its inverse. On the robot's pose, a heading change at rate \(\omega\) for time \(dt\) is \(R\exp(\omega\,dt\,J)\).</p>
+<ol class="walk">
+<li><b>Why does \(\exp\) stay orthogonal?</b> \([\omega]_\times^T=-[\omega]_\times\), so \(\exp(A)^T=\exp(A^T)=\exp(-A)=\exp(A)^{-1}\). Multiplying gives \(\exp(A)^T\exp(A)=I\). The series preserves the constraint, unlike \(R+\delta R\).</li>
+<li><b>What does \(\exp\) return for a vector of length \(\pi\)?</b> A half turn: in the plane \(\exp(\pi J)=-I\); in 3D a rotation by \(180^\circ\) about the axis. Length \(2\pi\) returns the identity: \(\exp(2\pi J)=I\).</li>
+<li><b>What \(\log\) looks like.</b> For \(R\in\mathrm{SO}(3)\), \(\theta=\arccos((\operatorname{tr}R-1)/2)\) and \(\omega=\frac{\theta}{2\sin\theta}(R-R^T)^\vee\). At \(\theta=0\) it is \(0/0\), and at \(\theta=\pi\) the formula is also singular; a robust implementation branches on \(\theta\approx0\) and \(\theta\approx\pi\).</li>
+<li><b>Important caveat.</b> Both \(\log\) and the Jacobians divide by \(\sin\theta\) or powers of \(\theta\); at a full turn \(\theta=2\pi\) the right Jacobian is singular (its determinant is \(2(1-\cos\theta)/\theta^2\), which vanishes at \(2\pi\)). This is not a bug: the parametrization is not one-to-one there.</li>
+</ol>
+
+<div class="lab" id="expLab">
+<div class="row"><small>Experiment 2 · tangent line at the identity and the point exp sends τ to</small><button id="resetExp" style="margin-left:auto">Reset to τ = 1</button></div>
+<p>On the circle \(S^1\), a tangent vector \(\tau\) sits on the tangent line at the identity. The exponential map wraps it onto the circle at angle \(\tau\). Predict where \(\tau=\pi\) lands, and where \(\tau=-\pi/2\) lands.</p>
+<div class="controls">
+  <div class="row"><label for="tau">Tangent vector \(\tau\) (radians)</label><input id="tau" type="range" min="-6.283" max="6.283" step="any" value="1"><output id="tauOut"></output></div>
+  <div class="row"><button id="tHalf">τ = π/2</button><button id="tPi">τ = π</button><button id="tFull">τ = 2π</button></div>
+</div>
+<svg viewBox="0 0 720 300" id="expPlot" role="img" aria-label="Unit circle, tangent line at the identity, tangent vector, and its exponential image on the circle"></svg>
+<output id="expOut" aria-live="polite"></output>
+<details><summary>Hint · where does a length-π tangent vector go?</summary>In the plane, \(\exp(\pi J)=\begin{pmatrix}-1&amp;0\\0&amp;-1\end{pmatrix}=-I\): the antipode of the identity, a half turn. Since \(\exp(\theta J)\) is periodic with period \(2\pi\), \(\exp(2\pi J)=I\): two different tangent vectors give the same rotation, so the map is not injective globally.</details>
+<details><summary>Worked check · 90° and full turn</summary>\(\exp(\frac{\pi}{2}J)=\begin{pmatrix}0&amp;-1\\1&amp;0\end{pmatrix}=J\); \(\exp(\pi J)=-I\); \(\exp(2\pi J)=I\). For every \(\tau\), the output matrix has \(\det=1\) and \(R^TR=I\).</details>
+</div>
+<div class="takeaway">The exponential map is the bridge from a vector space to the curved group. It preserves the constraint by construction and is locally one-to-one, but globally periodic — which is why a filter needs careful angle handling.</div>
+</section>
+
+<section id="plusminus">
+<div class="label">Question 4 · addition and subtraction on the robot's pose</div>
+<h2>\(\oplus\) and \(\ominus\) replace \(+\) and \(-\)</h2>
+<p>Given \(\exp\) and \(\log\), define the right-plus and right-minus operations</p>
+\[ X\oplus\tau:=X\,\mathrm{Exp}(\tau),\qquad Y\ominus X:=\mathrm{Log}(X^{-1}Y). \tag{6} \]
+<p>The vector \(\tau\in\mathbb R^m\) is the increment and \(X\) is the base point. Reversing the order gives the left versions, \(\tau\oplus X=\mathrm{Exp}(\tau)X\) and \(X\ominus\tau=X\mathrm{Exp}(-\tau)\), which live in the tangent space at the identity. The convention here is right-plus and right-minus throughout.</p>
+<ol class="walk">
+<li><b>They act like \(+\) and \(-\) locally.</b> \(X\oplus0=X\), and \(X\oplus\tau\) is a group element for every \(\tau\) because \(\mathrm{Exp}(\tau)\) is. Also \((X\oplus\tau)\ominus X=\tau\) whenever \(\tau\) is in the injectivity range of \(\mathrm{Exp}\).</li>
+<li><b>Why can't we just subtract group elements?</b> \(Y-X\) is a matrix difference and is not a rotation; it does not satisfy the constraint. The residual \(Y\ominus X\) is a tangent vector, so it is an ordinary vector the filter can add, weight and store.</li>
+<li><b>Estimator correction and residual.</b> The correction step is \(\hat X\leftarrow\hat X\oplus\delta X\), and an innovation or residual is \(z=y\ominus\hat y\); both \(\delta X\) and \(z\) are ordinary vectors.</li>
+<li><b>Why a local vector-space structure works.</b> \(\mathrm{Exp}\) is a local diffeomorphism with differential the identity at \(0\). For small \(\tau\), \(X\oplus\tau\) moves the same way as \(X\) plus a vector, so every linear-algebra step of a Kalman filter has an analogue near the current estimate.</li>
+<li><b>Order matters.</b> The group is not commutative: \(X\oplus\tau\ne\tau\oplus X\) in general. \(Y\ominus X\) and \(X^{-1}Y\) carry the same information, one as a vector and one as a group element, and the next section converts between the body-frame and world-frame versions.</li>
+</ol>
+
+<div class="lab" id="pmLab">
+<div class="row"><small>Experiment 3 · right-plus, right-minus, and the adjoint on SE(2)</small><button id="resetPm" style="margin-left:auto">Reset</button></div>
+<p>A pose \(X=(x,y,\theta)\) is combined with a small tangent increment \(\tau=(v_x,v_y,\omega)\). The left half shows \(Y=X\oplus\tau\) and the residual \(Y\ominus X\); the right half tests \(X\oplus\tau=\mathrm{Ad}_X(\tau)\oplus X\).</p>
+<div class="controls">
+  <div class="row"><label for="px">Pose x</label><input id="px" type="range" min="-1" max="2" step="0.05" value="1"><output id="pxOut"></output></div>
+  <div class="row"><label for="py">Pose y</label><input id="py" type="range" min="-1" max="2" step="0.05" value="0.5"><output id="pyOut"></output></div>
+  <div class="row"><label for="ptheta">Pose θ (rad)</label><input id="ptheta" type="range" min="-3.14" max="3.14" step="0.01" value="0.4"><output id="pthetaOut"></output></div>
+  <div class="row"><label for="tvx">Increment vₓ</label><input id="tvx" type="range" min="-0.5" max="0.5" step="0.01" value="0.2"><output id="tvxOut"></output></div>
+  <div class="row"><label for="tvy">Increment v_y</label><input id="tvy" type="range" min="-0.5" max="0.5" step="0.01" value="-0.1"><output id="tvyOut"></output></div>
+  <div class="row"><label for="tw">Increment ω</label><input id="tw" type="range" min="-0.8" max="0.8" step="0.01" value="0.25"><output id="twOut"></output></div>
+</div>
+<svg viewBox="0 0 720 320" id="pmPlot" role="img" aria-label="Two panels: pose composition on the left and adjoint identity on the right"></svg>
+<output id="pmOut" aria-live="polite"></output>
+<p class="figcap">The adjoint formula used here is \(\mathrm{Ad}_X(v,\omega)=(Rv-\omega Jt,\ \omega)\), i.e. \(v'=(Rv_x+\omega t_y,\ Rv_y-\omega t_x)\); for a pure planar rotation (\(t=0\)) the adjoint is the identity, while a translation mixes in the rotation.</p>
+<details><summary>Worked check · why the adjoint exists</summary>\(X\oplus\tau=X\mathrm{Exp}(\tau)\) and \(\tau'\oplus X=\mathrm{Exp}(\tau')X\). Conjugating by \(X\), \(X\mathrm{Exp}(\tau)X^{-1}=\mathrm{Exp}(\mathrm{Ad}_X\tau)\), so \(X\mathrm{Exp}(\tau)=\mathrm{Exp}(\mathrm{Ad}_X\tau)X\). The map exists because the group is non-commutative; \(\mathrm{Ad}_{XY}=\mathrm{Ad}_X\mathrm{Ad}_Y\) and \(\mathrm{Ad}_X\) is linear in \(\tau\).</details>
+</div>
+</section>
+
+<section id="adjoint">
+<div class="label">Question 5 · the same increment in two frames</div>
+<h2>The adjoint moves an increment between frames</h2>
+<p>The same small motion can be written as a local increment at \(X\) or as an increment at the identity: \(X\oplus\tau=\tau'\oplus X\) for some \(\tau'\). The map between \(\tau\) and \(\tau'\) is linear and is called the adjoint, \(\mathrm{Ad}_X:\mathbb R^m\to\mathbb R^m\), defined by conjugation</p>
+\[ X\,\mathrm{Exp}(\tau)\,X^{-1}=\mathrm{Exp}(\mathrm{Ad}_X\tau). \tag{7} \]
+<p>It is the linearization at the identity of \(Y\mapsto X\,Y\,X^{-1}\), and its matrix is written \(\mathbf{Ad}_X\).</p>
+<div class="tablewrap"><table>
+<thead><tr><th>Group</th><th>An element</th><th>\(\mathrm{Ad}_X\) action</th><th>When is it the identity?</th></tr></thead>
+<tbody>
+<tr><td>\(\mathrm{SO}(2)\)</td><td>rotation \(R(\theta)\)</td><td>\(\mathrm{Ad}_R=1\) on the 1-D angular rate</td><td>always (the group is abelian)</td></tr>
+<tr><td>\(\mathrm{SO}(3)\)</td><td>rotation \(R\)</td><td>rotates the angular-velocity vector: \(\mathrm{Ad}_R\omega=R\omega\)</td><td>only \(R=I\)</td></tr>
+<tr><td>\(\mathrm{SE}(2)\)</td><td>\((R,t)\)</td><td>\(\mathbf{Ad}_X=\begin{pmatrix}R &amp; (t_y,-t_x)^T\\0&amp;1\end{pmatrix}\) on \((v_x,v_y,\omega)\)</td><td>only \(t=0\)</td></tr>
+<tr><td>\(\mathrm{SE}(3)\)</td><td>\((R,t)\)</td><td>\(\begin{pmatrix}R&amp;[t]_\times R\\0&amp;R\end{pmatrix}\) on \((\rho,\omega)\)</td><td>only \(R=I,t=0\)</td></tr>
+</tbody></table></div>
+<ul>
+<li>\(\mathrm{Ad}_{XY}=\mathrm{Ad}_X\mathrm{Ad}_Y\), and \(\mathrm{Ad}_{X^{-1}}=\mathrm{Ad}_X^{-1}\).</li>
+<li>A local perturbation of \(X\) and the global perturbation that produces the same \(Y\) are related by the adjoint, and so are their covariances: if \(\tau\) is a body-frame perturbation, \(\mathrm{Ad}_X\tau\) is the corresponding global one.</li>
+<li>Composing two motions expressed in different frames requires moving one increment into the frame of the other. An estimator needs it when it composes motions or moves a covariance between the body frame and the world frame.</li>
+</ul>
+<details><summary>Check · derive the SE(2) adjoint matrix</summary>Let \(X=(R,t)\) and \(\xi=(v,\omega)\) with \(\widehat\xi=\begin{pmatrix}\omega J&amp;v\\0&amp;0\end{pmatrix}\). Then \(X\widehat\xi X^{-1}=\begin{pmatrix}R\omega J R^T&amp;Rv-R\omega J R^Tt\\0&amp;0\end{pmatrix}\). Since \(R\) commutes with \(J\) in the plane, \(R\omega J R^T=\omega J\), so the translation part is \(Rv-\omega Jt=Rv+\omega(t_y,-t_x)\). Thus \(\mathbf{Ad}_X=\begin{pmatrix}R&amp;(t_y,-t_x)^T\\0&amp;1\end{pmatrix}\).</details>
+</section>
+
+<section id="jacobians">
+<div class="label">Question 6 · derivatives that obey a chain rule</div>
+<h2>Jacobians on a manifold</h2>
+<p>For a function \(f:\mathcal M\to\mathcal N\) between manifolds, the ordinary derivative has no meaning because \(f(X+h)-f(X)\) does not. Using \(\oplus\) and \(\ominus\), the right Jacobian is defined by a limit:</p>
+\[ \frac{Df(X)}{DX}=\lim_{\tau\to0}\frac{f(X\oplus\tau)\ominus f(X)}{\tau}\in\mathbb R^{n\times m}. \tag{8} \]
+<p>It maps a tangent vector at \(X\) to a tangent vector at \(f(X)\), so after choosing coordinates at each end it is an ordinary matrix. Equivalently, \(f(X\oplus\tau)\approx f(X)\oplus J\tau\) for small \(\tau\). The elementary blocks are the Jacobians of \(\exp\), of \(\log\), of inversion, of composition, and of the group action; the right Jacobian of \(\exp\) is written \(J_r(\tau)\). The chain rule composes them: \((f\circ g)'(X)=f'(g(X))\,g'(X)\).</p>
+<ol class="walk">
+<li><b>Why a matrix and why a chain rule?</b> The tangent spaces at \(X\) and \(f(X)\) are vector spaces, so the derivative is linear between them. Composition of maps becomes multiplication of matrices; a whole filter's Jacobian is assembled from a few elementary blocks generic to every group in the family of Eq. 1.</li>
+<li><b>Right Jacobian of the exponential.</b> It is defined by \(\mathrm{Exp}(\tau+\delta)\approx\mathrm{Exp}(\tau)\mathrm{Exp}(J_r(\tau)\delta)\). For \(\mathrm{SO}(3)\), with \(\theta=\|\omega\|\),
+\[ J_r(\omega)=I-\frac{1-\cos\theta}{\theta^2}[\omega]_\times+\frac{\theta-\sin\theta}{\theta^3}[\omega]_\times^2, \qquad \det J_r(\omega)=\frac{2(1-\cos\theta)}{\theta^2}. \tag{9} \]
+For \(\mathrm{SO}(2)\) the group is abelian and \(J_r=1\). The left Jacobian satisfies \(J_l(\tau)=J_r(-\tau)=J_r(\tau)^T\).</li>
+<li><b>The blocks are generic.</b> They hold for every group in the family of Eq. 1, not one at a time: the inverse, composition and group action blocks are shared; only the exponential/adjoint blocks know which group you are on.</li>
+<li><b>Where the formula breaks.</b> \(\log\) divides by \(\sin\theta\) (singular at \(\theta=0,\pi\) in the naive formula) and \(J_r\) divides by powers of \(\theta\); \(\det J_r=2(1-\cos\theta)/\theta^2\) vanishes at \(\theta=2\pi\), so \(J_r\) is singular at a full turn. Implementations switch to series near zero and branch near \(\pi\).</li>
+</ol>
+
+<div class="lab" id="so3Lab">
+<div class="row"><small>Experiment 4 · Rodrigues' formula and the right Jacobian on SO(3)</small><button id="resetSo3" style="margin-left:auto">Reset to θ = 1.2</button></div>
+<p>The rotation axis is fixed at \(u=(0.3,-0.5,0.8)/\|u\|\); move the angle \(\theta=\|\omega\|\) and watch the rotation matrix, the determinant of the right Jacobian, and a finite-difference check of \(J_r\).</p>
+<div class="controls">
+  <div class="row"><label for="so3th">Rotation angle θ (rad)</label><input id="so3th" type="range" min="0" max="6.2832" step="any" value="1.2"><output id="so3thOut"></output></div>
+  <div class="row"><button id="so3Pi">θ = π</button><button id="so3Full">θ = 2π</button></div>
+</div>
+<svg viewBox="0 0 720 280" id="so3Plot" role="img" aria-label="Plot of the determinant of the SO(3) right Jacobian versus rotation angle, with a marker at the current angle"></svg>
+<output id="so3Out" aria-live="polite"></output>
+<p class="figcap">\(\det J_r(\theta)=2(1-\cos\theta)/\theta^2\) falls from \(1\) at \(\theta=0\) to \(0\) at \(\theta=2\pi\). Near \(2\pi\), the local expansion \(\mathrm{Exp}(\omega+\delta)\approx\mathrm{Exp}(\omega)\mathrm{Exp}(J_r(\omega)\delta)\) loses directions.</p>
+<details><summary>Worked check at θ = π</summary>\(\det J_r(\pi)=2(2)/\pi^2=4/\pi^2\approx0.4053\). At \(\theta=\pi\), Rodrigues gives a \(180^\circ\) rotation about the axis; \(\log\) of that rotation is ambiguous up to axis sign and hits the \(0/0\) branch. At \(\theta=2\pi\), \(R=I\) again, \(\det J_r=0\), and the finite-difference error jumps.</details>
+</div>
+</section>
+
+<section id="covariance">
+<div class="label">Question 7 · where uncertainty lives</div>
+<h2>Where the covariance lives</h2>
+<p>A Gaussian needs a mean and a covariance, but the naive \(\Sigma=\mathbb E[(X-\overline X)(X-\overline X)^T]\) is meaningless because \(X-\overline X\) is not defined. With \(\oplus\) and \(\ominus\), the perturbation of \(X\) is a vector,</p>
+\[ X=\overline X\oplus\tau,\qquad \tau\sim\mathcal N(0,\Sigma),\qquad \Sigma\in\mathbb R^{m\times m}. \tag{10} \]
+<p>The covariance can be expressed in the tangent space at the mean (local) or at the identity (global); the two are related by the adjoint. \(m\) is the number of degrees of freedom of the state, so \(\Sigma\) has the size of a well-defined Gaussian even though the state does not. On the robot's pose the pose covariance is \(3\times3\) in the plane: two translation directions and one heading.</p>
+<ol class="walk">
+<li><b>Propagation.</b> For a function \(f\), linearize with the right Jacobian \(J\) of Eq. 8: \(\Sigma_Y\approx J\Sigma_X J^T\).</li>
+<li><b>Geometry.</b> The ellipse that \(\Sigma\) describes sits in the tangent plane at the mean and wraps onto the manifold under \(\oplus\); the mean stays a group element.</li>
+<li><b>Local versus global.</b> If \(\tau\) is local at \(\overline X\), the global perturbation is \(\mathrm{Ad}_{\overline X}\tau\), so \(\Sigma_{\text{global}}=\mathrm{Ad}_{\overline X}\Sigma_{\text{local}}\mathrm{Ad}_{\overline X}^T\). The choice matters for a robot whose heading changes a lot over a trajectory.</li>
+<li><b>Example on the running robot.</b> The beacon measurement \(h(X)=R^T(w-t)\in\mathbb R^2\) has right Jacobian \(H=\begin{pmatrix}-I_2&amp;(h_2,-h_1)\end{pmatrix}\) at the predicted measurement \(h=(h_1,h_2)\). This is the block used to propagate the pose covariance into measurement space.</li>
+</ol>
+
+<div class="lab" id="covLab">
+<div class="row"><small>Experiment 5 · propagate a pose covariance through a range-bearing beacon</small><button id="resetCov" style="margin-left:auto">Reset</button></div>
+<p>Robot pose \(X=(\theta,t=(1,2))\), beacon \(w=(4,1)\), measurement \(h(X)=R^T(w-t)\). Change the heading and the two variances; the ellipse is the \(2\times2\) measurement covariance \(\Sigma_y=H\Sigma_X H^T\) in the beacon measurement plane.</p>
+<div class="controls">
+  <div class="row"><label for="covTh">Heading θ (rad)</label><input id="covTh" type="range" min="-3.14" max="3.14" step="0.01" value="0.3"><output id="covThOut"></output></div>
+  <div class="row"><label for="covSt">Translation variance σ_t²</label><input id="covSt" type="range" min="0.01" max="0.2" step="0.01" value="0.04"><output id="covStOut"></output></div>
+  <div class="row"><label for="covSth">Heading variance σ_θ²</label><input id="covSth" type="range" min="0.005" max="0.1" step="0.005" value="0.02"><output id="covSthOut"></output></div>
+</div>
+<svg viewBox="0 0 720 310" id="covPlot" role="img" aria-label="Measurement covariance ellipse in the beacon measurement plane with its two principal axes"></svg>
+<output id="covOut" aria-live="polite"></output>
+<p class="figcap">At the default values, \(h=(2.57049,-1.84190)\), \(H=\begin{pmatrix}-1&amp;0&amp;-1.84190\\0&amp;-1&amp;-2.57049\end{pmatrix}\), and \(\Sigma_y\) has eigenvalues \(0.2400\) and \(0.0400\).</p>
+<details><summary>Derive the Jacobian signs</summary>Perturb \(X\oplus\tau=(R\exp(\omega J),\,t+Rv)\approx(R(I+\omega J),\,t+Rv)\). Then \(h(X\oplus\tau)=R(I+\omega J)^T(w-t-Rv)\approx (I-\omega J)h-Rv\approx h-v-\omega J h\). Since \(Jh=(-h_2,h_1)\), \(-\omega Jh=\omega(h_2,-h_1)\). Hence \(H=[-I_2,\ (h_2,-h_1)^T]\).</details>
+</div>
+</section>
+
+<section id="eskf">
+<div class="label">Question 8 · the estimator written on the manifold</div>
+<h2>The error-state Kalman filter on SE(2)</h2>
+<p>Take the standard error-state Kalman filter. Its prediction and correction steps use ordinary \(+\) and \(-\) and a Kalman gain. Replacing those by \(\oplus\) and \(\ominus\), and computing the Jacobians with the manifold blocks, gives an estimator whose state is a group element and whose error state is an ordinary tangent vector.</p>
+<ol class="walk">
+<li><b>State.</b> \(X\in\mathrm{SE}(2)\) with error state \(\delta X\in\mathbb R^3\) and covariance \(P\) (in the right tangent space at \(\hat X\)).</li>
+<li><b>Prediction.</b> Apply the control \(u\) as \(X\leftarrow X\oplus u\); propagate \(P\leftarrow F P F^T+Q\) with the manifold Jacobian \(F\) of the motion model.</li>
+<li><b>Correction.</b> Form the innovation \(z=y\ominus\hat y\), the gain \(K=P H^T(HPH^T+N)^{-1}\), and update \(X\leftarrow X\oplus(Kz)\), \(P\leftarrow(I-KH)P\). The gain's formula is unchanged from the ordinary filter; only \(H\) is now a manifold Jacobian.</li>
+<li><b>Why the innovation stays an ordinary vector.</b> \(z=y\ominus\hat y=\mathrm{Log}(\hat y^{-1}y)\) is a tangent vector, hence an element of \(\mathbb R^m\). The filter can weight it by \(K\), add it in the tangent space, and push the result back onto the manifold with \(\oplus\).</li>
+<li><b>Smoothing and self-calibration.</b> A landmark-based smoother writes every residual as a \(\ominus\) between a measurement and a prediction, and linearizes each with the blocks of Eq. 8. The same recipe serves a pose, a rotation, or a direction: the group changes, the operators do not.</li>
+</ol>
+
+<div class="lab" id="eskfLab">
+<div class="row"><small>Experiment 6 · one ESKF correction with a direct pose measurement</small><button id="resetEskf" style="margin-left:auto">Reset to worked example</button></div>
+<p>Prior pose \(\hat X=(\theta=0.3,\ t=(1,2))\). A direct pose sensor reports \(Y=\hat X\oplus\delta\), with measurement noise covariance \(N=\mathrm{diag}(0.05,0.05,0.01)\) and prior covariance \(P=\mathrm{diag}(0.04,0.04,0.02)\). Here \(H=I\). Move the measurement offset \(\delta=(d_x,d_y,d_\omega)\) and watch the innovation, gain and updated pose.</p>
+<div class="controls">
+  <div class="row"><label for="edx">Measurement offset dₓ</label><input id="edx" type="range" min="-0.3" max="0.3" step="0.0000001" value="0.0940966"><output id="edxOut"></output></div>
+  <div class="row"><label for="edy">Measurement offset d_y</label><input id="edy" type="range" min="-0.3" max="0.3" step="0.0000001" value="-0.0956621"><output id="edyOut"></output></div>
+  <div class="row"><label for="edw">Measurement offset d_ω</label><input id="edw" type="range" min="-0.5" max="0.5" step="0.0000001" value="0.06"><output id="edwOut"></output></div>
+</div>
+<svg viewBox="0 0 720 290" id="eskfPlot" role="img" aria-label="Local tangent view of the innovation, the applied Kalman step, and the remaining residual"></svg>
+<output id="eskfOut" aria-live="polite"></output>
+<p class="figcap">The innovation and the applied step live in the tangent space at the prior pose; the updated pose is the prior pose pushed by \(\oplus Kz\). With \(H=I\), \(K=\mathrm{diag}(P(P+N)^{-1})=(4/9,4/9,2/3)\).</p>
+<details><summary>Worked check · measurement \(Y=(\theta=0.36,t=(1.12,1.94))\)</summary>Innovation \(z=Y\ominus\hat X=(0.0940966,-0.0956621,0.0600000)\). Gain \(K=(4/9,4/9,2/3)\). Applied step \(Kz=(0.0418207,-0.0425165,0.04)\). Updated pose \(t=(1.0530684,1.9727991)\), \(\theta=0.34\). Residual \(Y\ominus X_{\text{new}}=(0.0516278,-0.0537621,0.02)\). Posterior covariance \((I-KH)P=\mathrm{diag}(0.0222222,0.0222222,0.0066667)\).</details>
+</div>
+</section>
+
+<section id="composite">
+<div class="label">Question 9 · when the state is more than one group</div>
+<h2>Composite manifolds: a pose plus a bias</h2>
+<p>The estimator now also estimates an unknown sensor bias, so its state is a pose together with a vector: \(\mathcal X=(X,c)\) with \(X\in\mathrm{SE}(2)\) and \(c\in\mathbb R^2\). A composite manifold is a tuple of independent manifolds, \(\mathcal M=(\mathcal M_1,\dots,\mathcal M_M)\), with the identity, inverse, composition, and \(\oplus/\ominus\) acting block by block:</p>
+\[ (X_1,c_1)\oplus(\tau_1,\tau_2)=(X_1\oplus\tau_1,\ c_1+\tau_2),\qquad \mathrm{Exp}(\tau_1,\tau_2)=(\mathrm{Exp}(\tau_1),\ \tau_2). \tag{11} \]
+<ul>
+<li><b>The blocks do not interact.</b> Composing \((X_1,c_1)\) with \((X_2,c_2)\) composes each coordinate on its own; the exponential of a composite is the tuple of the blocks' exponentials.</li>
+<li><b>Measurement Jacobian.</b> The measurement depends on both the pose and the bias, so its Jacobian gains a column block for the bias. If \(h(X,c)=h_{\text{pose}}(X)+c\), then for a 2-D measurement and a 3-D pose plus 2-D bias, \(H=[H_{\text{pose}}\ \ I_2]\in\mathbb R^{2\times5}\).</li>
+<li><b>Residual.</b> A measurement residual is still a single \(\ominus\) on the composite state; the bias components just ride along in the tangent vector.</li>
+<li><b>Self-calibration.</b> The self-calibrating smoother of the paper estimates the bias and the trajectory together: the estimator still works because the two blocks have nothing to do with each other beyond sharing a residual.</li>
+<li><b>Check the sizes.</b> A composite state of dimension \(m_1+\dots+m_M\) has a covariance of that size; the diagonal blocks are the individual covariances and off-diagonal blocks carry the cross-correlation learned from shared measurements.</li>
+</ul>
+
+<div class="lab" id="compLab">
+<div class="row"><small>Experiment 7 · a measurement that depends on pose and bias</small><button id="resetComp" style="margin-left:auto">Reset</button></div>
+<p>Predicted pose contribution to a 2-D beacon measurement is \(h_{\text{pose}}=(2.57049,-1.84190)\). The bias \(c\) adds to the prediction. Change the bias and the measured value; watch the raw and bias-corrected residuals and the \(2\times5\) Jacobian.</p>
+<div class="controls">
+  <div class="row"><label for="cbx">Bias cₓ</label><input id="cbx" type="range" min="-0.5" max="0.5" step="0.01" value="0.1"><output id="cbxOut"></output></div>
+  <div class="row"><label for="cby">Bias c_y</label><input id="cby" type="range" min="-0.5" max="0.5" step="0.01" value="-0.05"><output id="cbyOut"></output></div>
+  <div class="row"><label for="myx">Measurement yₓ</label><input id="myx" type="range" min="1.5" max="4" step="0.01" value="2.8"><output id="myxOut"></output></div>
+  <div class="row"><label for="myy">Measurement y_y</label><input id="myy" type="range" min="-3" max="0" step="0.01" value="-1.7"><output id="myyOut"></output></div>
+</div>
+<output id="compOut" aria-live="polite"></output>
+<details><summary>Worked check at the defaults</summary>\(h_{\text{pose}}+c=(2.67049,-1.89190)\). Measurement \(y=(2.8,-1.7)\) gives raw residual \(y-h_{\text{pose}}=(0.22951,0.14190)\) and bias-corrected residual \(y-(h_{\text{pose}}+c)=(0.12951,0.19190)\). The Jacobian rows are \([-1,0,-1.84190,1,0]\) and \([0,-1,-2.57049,0,1]\): the last two columns are the identity coupling to the bias block.</details>
+</div>
+</section>
+
+<section id="summary">
+<div class="label">Question 5 and 6 · state it, then check it</div>
+<h2>What have we proved, and how do you check it?</h2>
+<div class="result"><b>In plain words.</b> A robot pose is a point on a curved group, not a list of numbers. The tangent space at the identity is an ordinary vector space; the exponential map wraps a tangent vector onto the group; \(\oplus\) and \(\ominus\) give local addition and subtraction; the adjoint moves an increment between frames; right Jacobians restore the chain rule; a Gaussian lives as a mean on the group plus a covariance in the tangent space; and the error-state Kalman filter keeps its ordinary gain formula while replacing its arithmetic by these manifold operations. A pose plus a bias is just a tuple of independent blocks.</div>
+<p><b>Precise summary.</b> On a Lie group \(\mathcal M\) of dimension \(m\) with Lie algebra \(\mathfrak m\), \(\mathrm{Exp}:\mathbb R^m\to\mathcal M\) is a local diffeomorphism near \(0\) with differential \(I\). For \(X\in\mathcal M\), \(X\oplus\tau=X\mathrm{Exp}(\tau)\) and \(Y\ominus X=\mathrm{Log}(X^{-1}Y)\). The adjoint satisfies \(X\mathrm{Exp}(\tau)X^{-1}=\mathrm{Exp}(\mathrm{Ad}_X\tau)\) and \(\mathrm{Ad}_{XY}=\mathrm{Ad}_X\mathrm{Ad}_Y\). The right Jacobian \(Df(X)\) is the matrix of the linear map \(\tau\mapsto\lim_{t\to0}(f(X\oplus t\tau)\ominus f(X))/t\), and obeys the chain rule. A belief is \(\overline X\oplus\tau\) with \(\tau\sim\mathcal N(0,\Sigma)\); covariance propagates as \(\Sigma_Y\approx J\Sigma_XJ^T\). The ESKF uses \(z=y\ominus\hat y\), \(K=PH^T(HPH^T+N)^{-1}\), \(X\leftarrow X\oplus Kz\), \(P\leftarrow(I-KH)P\). Composite manifolds act block by block and their Jacobians gain columns for extra blocks.</p>
+
+<div class="tablewrap"><table>
+<thead><tr><th>Group</th><th>Dim.</th><th>Element</th><th>\(\mathrm{Exp}\)</th><th>\(\mathbf{Ad}_X\)</th></tr></thead>
+<tbody>
+<tr><td>\(\mathrm{SO}(2)\)</td><td>1</td><td>\(R(\theta)\)</td><td>\(\begin{pmatrix}\cos\theta&amp;-\sin\theta\\\sin\theta&amp;\cos\theta\end{pmatrix}\)</td><td>\(1\)</td></tr>
+<tr><td>\(\mathrm{SO}(3)\)</td><td>3</td><td>\(R\), \(R^TR=I,\det R=1\)</td><td>Rodrigues (Eq. 5)</td><td>\(R\)</td></tr>
+<tr><td>\(\mathrm{SE}(2)\)</td><td>3</td><td>\((R,t)\)</td><td>\((R(\theta),V(\theta)v)\)</td><td>\(\begin{pmatrix}R&amp;(t_y,-t_x)^T\\0&amp;1\end{pmatrix}\)</td></tr>
+<tr><td>\(\mathrm{SE}(3)\)</td><td>6</td><td>\((R,t)\)</td><td>\(\begin{pmatrix}R&amp;V(\omega)\rho\\0&amp;1\end{pmatrix}\)</td><td>\(\begin{pmatrix}R&amp;[t]_\times R\\0&amp;R\end{pmatrix}\)</td></tr>
+</tbody></table></div>
+<p class="small">For \(\mathrm{SE}(2)\), \(V(\theta)=\frac{1}{\theta}\begin{pmatrix}\sin\theta&amp;-(1-\cos\theta)\\1-\cos\theta&amp;\sin\theta\end{pmatrix}\) and \(V(0)=I\). The adjoint entries use the ordering \((v_x,v_y,\omega)\) for \(\mathrm{SE}(2)\) and \((\rho,\omega)\) for \(\mathrm{SE}(3)\).</p>
+
+<h3>The nine questions in one place</h3>
+<ol class="walk">
+<li><b>Why a heading is not a number.</b> Rotations satisfy \(R^TR=I,\det R=1\); sums and averages leave the set. Planar headings live on the circle and are periodic by \(2\pi\).</li>
+<li><b>Tangent directions.</b> Differentiating \(R^TR=I\) forces \(\dot R\) at the identity to be skew-symmetric; skew matrices are closed under addition and scaling, so the Lie algebra is a genuine vector space. An element is angular velocity.</li>
+<li><b>Exponential map.</b> \(\exp(A)^T=\exp(A^T)=\exp(A)^{-1}\) preserves the constraint; length \(\pi\) is a half turn (antipode); length \(2\pi\) returns the identity; the map is not globally injective.</li>
+<li><b>\(\oplus/\ominus\).</b> \(X\oplus\tau=X\mathrm{Exp}(\tau)\) and \(Y\ominus X=\mathrm{Log}(X^{-1}Y)\) give a local vector-space structure because \(\mathrm{Exp}\) is a local diffeomorphism with differential \(I\) at \(0\). Innovations and corrections are tangent vectors, hence ordinary.</li>
+<li><b>Adjoint.</b> Non-commutativity means a local increment at \(X\) differs from one at the identity; \(\mathrm{Ad}_X\) is the linear map between them, needed to compose motions in different frames and to move covariances body↔world.</li>
+<li><b>Jacobians.</b> They map vector spaces (tangent spaces), so they are ordinary matrices; the chain rule composes them; a few generic blocks build every derivative.</li>
+<li><b>Covariance.</b> The mean is a group element; the covariance lives in the tangent space at the mean (local) or identity (global); propagation is \(J\Sigma J^T\).</li>
+<li><b>ESKF.</b> Replace \(+\)/\(-\) with \(\oplus/\ominus\), use manifold \(H\); the gain keeps its formula and the innovation is an ordinary tangent vector.</li>
+<li><b>Composite state.</b> \(\oplus/\ominus\) act block by block; the Jacobian gains columns for the extra block; the estimator works because the blocks are independent.</li>
+</ol>
+<details><summary>Check yourself · four traps and their fixes</summary>
+<ol>
+<li><b>Averaging angles componentwise.</b> \(170^\circ\) and \(-170^\circ\) average to \(0^\circ\) by the naive formula, but the chord midpoint points at \(180^\circ\). Work with rotation matrices or circular means.</li>
+<li><b>\(\ominus\) as a matrix difference.</b> \(Y-X\) is not a tangent vector; use \(\mathrm{Log}(X^{-1}Y)\).</li>
+<li><b>Body and world increments equal.</b> True only for planar rotations with no translation; in general they differ by \(\mathrm{Ad}_X\).</li>
+<li><b>Using the ordinary chain rule without manifold Jacobians.</b> Linearize with \(J_r\) and the elementary blocks; near \(\theta=2\pi\), \(J_r\) is singular and the naive formula fails.</li>
+</ol></details>
+<p><b>Unresolved items made explicit.</b> The Lie bracket is deliberately omitted here, following the source's choice for this note. The closed form of \(\log\) is singular at \(\theta=\pi\) (and \(0/0\) at \(0\)); \(\det J_r=2(1-\cos\theta)/\theta^2\) shows the right Jacobian is singular at \(\theta=2\pi\). The 3D case \(\mathrm{SO}(3)\)/\(\mathrm{SE}(3)\) follows the same construction with three- and six-dimensional tangent spaces.</p>
+
+<p class="route"><b>Next stop.</b> The legacy companion <a href="../../Mathematics/micro-lie-theory/micro-lie-theory.html">A Micro Lie Theory for State Estimation</a> covers the same paper with more derivations and \(\mathrm{SE}(3)\) quick-reference tables.</p>
+</section>
+
+<section id="sources">
+<div class="label">Sources</div>
+<h2>Where this material comes from</h2>
+<p>This question map follows the selection of material in Joan Solà, Jeremie Deray, and Dinesh Atchuthan, <em>A micro Lie theory for state estimation in robotics</em>, <a href="https://arxiv.org/abs/1812.01537">arXiv:1812.01537</a> (v9, 8 December 2021), especially §II (groups, tangent space, exp/log, \(\oplus/\ominus\), adjoint), §III (Jacobians, chain rule, blocks), §IV (composite manifolds), §V (ESKF, smoothing, self-calibration), and Appendices A–E for formulas. The running example of a wheeled robot localizing in a plane from range-bearing beacons follows the note's choice; the numerical examples and interactive experiments here are worked out directly and checked against the formulas above. No other external source is relied on for any claim.</p>
+<p class="small">This HTML lesson answers the nine questions and adds interactive checks.</p>
+</section>
+</main>
+<footer>Robotics · Lie groups for state estimation · visual-first lesson. <a href="../../index.html">All notes</a></footer>
+<script>
+window.addEventListener("DOMContentLoaded", function () {
+  var $ = function (id) { return document.getElementById(id); };
+  function fmt(x, n) { return L.fmt(x, n === undefined ? 4 : n); }
+  function mul2(A, B) {
+    return [[A[0][0] * B[0][0] + A[0][1] * B[1][0], A[0][0] * B[0][1] + A[0][1] * B[1][1]],
+            [A[1][0] * B[0][0] + A[1][1] * B[1][0], A[1][0] * B[0][1] + A[1][1] * B[1][1]]];
+  }
+  function tr2(A) { return [[A[0][0], A[1][0]], [A[0][1], A[1][1]]]; }
+  function R2(t) { return [[Math.cos(t), -Math.sin(t)], [Math.sin(t), Math.cos(t)]]; }
+  function V2(t) {
+    if (Math.abs(t) < 1e-9) return [[1, 0], [0, 1]];
+    return [[Math.sin(t) / t, -(1 - Math.cos(t)) / t], [(1 - Math.cos(t)) / t, Math.sin(t) / t]];
+  }
+  function Vinv2(t) {
+    if (Math.abs(t) < 1e-9) return [[1, 0], [0, 1]];
+    if (Math.abs(Math.sin(t / 2)) < 1e-9) return [[0, t / 2], [-t / 2, 0]];
+    var c = (t / 2) * Math.cos(t / 2) / Math.sin(t / 2);
+    return [[c, t / 2], [-t / 2, c]];
+  }
+  function expSE2(xi) {
+    var V = V2(xi[2]);
+    return [R2(xi[2]), [V[0][0] * xi[0] + V[0][1] * xi[1], V[1][0] * xi[0] + V[1][1] * xi[1]]];
+  }
+  function logSE2(X) {
+    var R = X[0], t = X[1], w = Math.atan2(R[1][0], R[0][0]), Vi = Vinv2(w);
+    return [Vi[0][0] * t[0] + Vi[0][1] * t[1], Vi[1][0] * t[0] + Vi[1][1] * t[1], w];
+  }
+  function invSE2(X) {
+    var R = X[0], t = X[1], Rt = tr2(R);
+    return [Rt, [-(Rt[0][0] * t[0] + Rt[0][1] * t[1]), -(Rt[1][0] * t[0] + Rt[1][1] * t[1])]];
+  }
+  function mulSE2(A, B) {
+    var R = mul2(A[0], B[0]);
+    return [R, [A[0][0][0] * B[1][0] + A[0][0][1] * B[1][1] + A[1][0],
+                A[0][1][0] * B[1][0] + A[0][1][1] * B[1][1] + A[1][1]]];
+  }
+  function plus(X, tau) { return mulSE2(X, expSE2(tau)); }
+  function minus(Y, X) { return logSE2(mulSE2(invSE2(X), Y)); }
+  function poseAngle(X) { return Math.atan2(X[0][1][0], X[0][0][0]); }
+  function AdSE2(X) {
+    var R = X[0], t = X[1];
+    return [[R[0][0], R[0][1], t[1]], [R[1][0], R[1][1], -t[0]], [0, 0, 1]];
+  }
+
+  /* Experiment 1: chord midpoint */
+  function drawChord() {
+    var d1 = Number($("th1").value), d2 = Number($("th2").value);
+    var t1 = d1 * Math.PI / 180, t2 = d2 * Math.PI / 180;
+    var p1 = [Math.cos(t1), Math.sin(t1)], p2 = [Math.cos(t2), Math.sin(t2)];
+    var m = [(p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2];
+    var norm = Math.hypot(m[0], m[1]);
+    var dir = Math.atan2(m[1], m[0]) * 180 / Math.PI;
+    var naive = (d1 + d2) / 2;
+    $("th1Out").textContent = d1 + "°"; $("th2Out").textContent = d2 + "°";
+    $("chordOut").textContent =
+      "p1 = (" + fmt(p1[0], 4) + ", " + fmt(p1[1], 4) + ")   p2 = (" + fmt(p2[0], 4) + ", " + fmt(p2[1], 4) + ")" +
+      "\nchord midpoint = (" + fmt(m[0], 4) + ", " + fmt(m[1], 4) + ")" +
+      "\nlength |midpoint| = " + fmt(norm, 5) + "   " + (Math.abs(norm - 1) < 1e-6 ? "on the circle" : "INSIDE the circle (not a rotation matrix average)") +
+      "\nmidpoint direction = " + fmt(dir, 2) + "°   naive arithmetic mean of angles = " + fmt(naive, 2) + "°" +
+      (Math.abs(((dir - naive + 540) % 360) - 180) > 1 ? "\nWARNING: wrap-around makes the naive angle average point the wrong way." : "");
+    var cx = 360, cy = 155, r = 115;
+    var X = function (x) { return cx + r * x; }, Y = function (y) { return cy - r * y; };
+    var s = '<rect x="20" y="15" width="680" height="270" fill="#fff" stroke="#d7ded9"/>';
+    s += '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="none" stroke="#1f6fb2" stroke-width="1.6"/>';
+    s += '<line x1="' + (cx - r - 15) + '" x2="' + (cx + r + 15) + '" y1="' + cy + '" y2="' + cy + '" stroke="#cbd5cd"/>';
+    s += '<line x1="' + cx + '" x2="' + cx + '" y1="' + (cy - r - 15) + '" y2="' + (cy + r + 15) + '" stroke="#cbd5cd"/>';
+    s += '<line x1="' + X(p1[0]) + '" y1="' + Y(p1[1]) + '" x2="' + X(p2[0]) + '" y2="' + Y(p2[1]) + '" stroke="#485f66" stroke-width="1.5" stroke-dasharray="6 4"/>';
+    s += '<line x1="' + cx + '" y1="' + cy + '" x2="' + X(m[0]) + '" y2="' + Y(m[1]) + '" stroke="#c68130" stroke-width="2"/>';
+    s += '<line x1="' + cx + '" y1="' + cy + '" x2="' + X(p1[0]) + '" y2="' + Y(p1[1]) + '" stroke="#1f6fb2" stroke-width="2"/>';
+    s += '<line x1="' + cx + '" y1="' + cy + '" x2="' + X(p2[0]) + '" y2="' + Y(p2[1]) + '" stroke="#0f766e" stroke-width="2"/>';
+    s += '<circle cx="' + X(p1[0]) + '" cy="' + Y(p1[1]) + '" r="6" fill="#1f6fb2"/><text x="' + (X(p1[0]) + 12) + '" y="' + (Y(p1[1]) + 5) + '">θ₁</text>';
+    s += '<circle cx="' + X(p2[0]) + '" cy="' + Y(p2[1]) + '" r="6" fill="#0f766e"/><text x="' + (X(p2[0]) + 10) + '" y="' + (Y(p2[1]) - 9) + '">θ₂</text>';
+    s += '<circle cx="' + X(m[0]) + '" cy="' + Y(m[1]) + '" r="6" fill="#c68130"/><text x="' + (X(m[0]) - 10) + '" y="' + (Y(m[1]) + 24) + '" text-anchor="end" fill="#c68130">midpoint |m|=' + fmt(norm, 3) + '</text>';
+    s += '<text x="' + (cx - 10) + '" y="' + (cy + 18) + '" fill="#485f66">O</text>';
+    s += '<text x="' + (X(1) + 8) + '" y="' + (cy + 18) + '">1</text>';
+    $("chordPlot").innerHTML = s;
+  }
+  $("th1").addEventListener("input", drawChord); $("th2").addEventListener("input", drawChord);
+  $("wrapChord").addEventListener("click", function () { $("th1").value = 170; $("th2").value = -170; drawChord(); });
+
+  /* Experiment 2: exponential map on the circle */
+  function drawExp() {
+    var tau = Number($("tau").value);
+    $("tauOut").textContent = fmt(tau, 3) + " rad";
+    var R = R2(tau), det = R[0][0] * R[1][1] - R[0][1] * R[1][0];
+    var err = Math.max(Math.abs(R[0][0] * R[0][0] + R[1][0] * R[1][0] - 1), Math.abs(R[0][0] * R[0][1] + R[1][0] * R[1][1]));
+    var wrapped = Math.atan2(Math.sin(tau), Math.cos(tau));
+    $("expOut").textContent =
+      "tau = " + fmt(tau, 4) + " rad" +
+      "\nExp(tau J) = [[ " + fmt(R[0][0], 5) + ", " + fmt(R[0][1], 5) + " ], [ " + fmt(R[1][0], 5) + ", " + fmt(R[1][1], 5) + " ]]" +
+      "\ndet = " + fmt(det, 6) + "   orthogonality error ||R^T R - I|| = " + fmt(err, 6) +
+      "\nangle wrapped to (-π, π]: " + fmt(wrapped, 4) + " rad   cos = " + fmt(Math.cos(tau), 4) + ", sin = " + fmt(Math.sin(tau), 4) +
+      (Math.abs(Math.abs(tau) - Math.PI) < 0.02 ? "\nHALF TURN: Exp(π J) = -I (the antipode of the identity)" : "") +
+      (Math.abs(Math.abs(tau) - 2 * Math.PI) < 0.02 ? "\nFULL TURN: Exp(2π J) = I — two different tangent vectors, same rotation" : "");
+    var cx = 300, cy = 155, r = 115, scale = 34;
+    var X = function (x) { return cx + r * x; }, Y = function (y) { return cy - r * y; };
+    var s = '<rect x="20" y="15" width="680" height="270" fill="#fff" stroke="#d7ded9"/>';
+    s += '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="none" stroke="#1f6fb2" stroke-width="1.6"/>';
+    s += '<line x1="' + (cx + r) + '" x2="' + (cx + r) + '" y1="' + (cy - 140) + '" y2="' + (cy + 140) + '" stroke="#8aa29c" stroke-width="1.2"/>';
+    s += '<line x1="' + (cx - r - 15) + '" x2="' + (cx + r + 15) + '" y1="' + cy + '" y2="' + cy + '" stroke="#cbd5cd"/>';
+    s += '<line x1="' + cx + '" x2="' + cx + '" y1="' + (cy - r - 15) + '" y2="' + (cy + r + 15) + '" stroke="#cbd5cd"/>';
+    s += '<circle cx="' + (cx + r) + '" cy="' + cy + '" r="6" fill="#1f6fb2"/><text x="' + (cx + r + 9) + '" y="' + (cy + 18) + '">identity E</text>';
+    var clamped = Math.max(-140, Math.min(140, tau * scale));
+    var tipx = cx + r, tipy = cy - clamped;
+    s += '<line x1="' + (cx + r) + '" y1="' + cy + '" x2="' + tipx + '" y2="' + tipy + '" stroke="#0f766e" stroke-width="3"/>';
+    s += '<circle cx="' + tipx + '" cy="' + tipy + '" r="5" fill="#0f766e"/><text x="' + (tipx + 9) + '" y="' + (tipy + 4) + '" fill="#0f766e">τ</text>';
+    var ex = cx + r * Math.cos(tau), ey = cy - r * Math.sin(tau);
+    s += '<line x1="' + tipx + '" y1="' + tipy + '" x2="' + ex + '" y2="' + ey + '" stroke="#485f66" stroke-width="1.2" stroke-dasharray="5 4"/>';
+    s += '<circle cx="' + ex + '" cy="' + ey + '" r="7" fill="#0f766e"/><text x="' + (ex + 11) + '" y="' + (ey - 10) + '" fill="#0f766e">Exp(τ)</text>';
+    s += '<text x="' + (cx - 8) + '" y="' + (cy + 18) + '" fill="#485f66">O</text>';
+    s += '<text x="' + (cx + 40) + '" y="' + (cy + 128) + '" fill="#485f66" style="font-size:11px">tangent line at the identity</text>';
+    $("expPlot").innerHTML = s;
+  }
+  $("tau").addEventListener("input", drawExp);
+  $("resetExp").addEventListener("click", function () { $("tau").value = 1; drawExp(); });
+  $("tHalf").addEventListener("click", function () { $("tau").value = Math.PI / 2; drawExp(); });
+  $("tPi").addEventListener("click", function () { $("tau").value = Math.PI; drawExp(); });
+  $("tFull").addEventListener("click", function () { $("tau").value = 2 * Math.PI; drawExp(); });
+
+  /* Experiment 3: plus/minus and adjoint on SE(2) */
+  var pmIds = ["px", "py", "ptheta", "tvx", "tvy", "tw"];
+  function drawPm() {
+    pmIds.forEach(function (id) { $(id + "Out").textContent = fmt(Number($(id).value), 2); });
+    var X = [R2(Number($("ptheta").value)), [Number($("px").value), Number($("py").value)]];
+    var tau = [Number($("tvx").value), Number($("tvy").value), Number($("tw").value)];
+    var Y = plus(X, tau);
+    var res = minus(Y, X);
+    var Ad = AdSE2(X);
+    var tauP = [Ad[0][0] * tau[0] + Ad[0][1] * tau[1] + Ad[0][2] * tau[2],
+                Ad[1][0] * tau[0] + Ad[1][1] * tau[1] + Ad[1][2] * tau[2], tau[2]];
+    var Y2 = mulSE2(expSE2(tauP), X);
+    var eqErr = Math.hypot(Y[1][0] - Y2[1][0], Y[1][1] - Y2[1][1], poseAngle(Y) - poseAngle(Y2));
+    $("pmOut").textContent =
+      "X: t = (" + fmt(X[1][0], 3) + ", " + fmt(X[1][1], 3) + "), theta = " + fmt(poseAngle(X), 4) +
+      "\nY = X + tau: t = (" + fmt(Y[1][0], 4) + ", " + fmt(Y[1][1], 4) + "), theta = " + fmt(poseAngle(Y), 4) +
+      "\nY - X = (" + fmt(res[0], 5) + ", " + fmt(res[1], 5) + ", " + fmt(res[2], 5) + ")   (should equal tau)" +
+      "\nAd_X = [[ " + fmt(Ad[0][0], 4) + ", " + fmt(Ad[0][1], 4) + ", " + fmt(Ad[0][2], 4) + " ], [ " + fmt(Ad[1][0], 4) + ", " + fmt(Ad[1][1], 4) + ", " + fmt(Ad[1][2], 4) + " ], [0, 0, 1]]" +
+      "\nAd_X tau = (" + fmt(tauP[0], 5) + ", " + fmt(tauP[1], 5) + ", " + fmt(tauP[2], 5) + ")" +
+      "\nX + tau vs Exp(Ad_X tau) X: max difference = " + eqErr.toExponential(2);
+    // draw two panels
+    var s = '<rect x="20" y="15" width="680" height="280" fill="#fff" stroke="#d7ded9"/>';
+    s += '<line x1="360" y1="20" x2="360" y2="290" stroke="#d7ded9"/>';
+    function frame(pose, ox, oy, sc, col, label) {
+      var t = pose[1], th = poseAngle(pose), c = Math.cos(th), si = Math.sin(th);
+      var px = ox + t[0] * sc, py = oy - t[1] * sc;
+      var out = '<circle cx="' + px + '" cy="' + py + '" r="5" fill="' + col + '"/>';
+      out += '<line x1="' + px + '" y1="' + py + '" x2="' + (px + c * 38) + '" y2="' + (py - si * 38) + '" stroke="' + col + '" stroke-width="2"/>';
+      out += '<line x1="' + px + '" y1="' + py + '" x2="' + (px - si * 38) + '" y2="' + (py - c * 38) + '" stroke="' + col + '" stroke-width="1.4"/>';
+      out += '<text x="' + (px + 8) + '" y="' + (py - 8) + '" fill="' + col + '">' + label + '</text>';
+      return out;
+    }
+    s += '<text x="40" y="38" fill="#485f66" style="font-size:12px">Y = X ⊕ τ and Y ⊖ X</text>';
+    s += frame(X, 190, 190, 55, "#1f6fb2", "X");
+    s += frame(Y, 190, 190, 55, "#0f766e", "Y");
+    s += '<text x="40" y="278" fill="#485f66" style="font-size:11px">tau = (' + fmt(tau[0], 2) + ', ' + fmt(tau[1], 2) + ', ' + fmt(tau[2], 2) + ')</text>';
+    s += '<text x="385" y="38" fill="#485f66" style="font-size:12px">X ⊕ τ = Exp(Ad_X τ) X</text>';
+    s += frame(X, 530, 190, 55, "#1f6fb2", "X");
+    s += frame(Y2, 530, 190, 55, "#8a4fd0", "Exp(Ad τ) X");
+    s += '<text x="385" y="278" fill="#485f66" style="font-size:11px">Ad_X τ = (' + fmt(tauP[0], 2) + ', ' + fmt(tauP[1], 2) + ', ' + fmt(tauP[2], 2) + ')</text>';
+    $("pmPlot").innerHTML = s;
+  }
+  pmIds.forEach(function (id) { $(id).addEventListener("input", drawPm); });
+  $("resetPm").addEventListener("click", function () {
+    $("px").value = 1; $("py").value = 0.5; $("ptheta").value = 0.4;
+    $("tvx").value = 0.2; $("tvy").value = -0.1; $("tw").value = 0.25; drawPm();
+  });
+
+  /* Experiment 4: SO(3) Rodrigues and right Jacobian */
+  function hat3(w) { return [[0, -w[2], w[1]], [w[2], 0, -w[0]], [-w[1], w[0], 0]]; }
+  function m3(A, B) {
+    var C = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+    for (var i = 0; i < 3; i++) for (var j = 0; j < 3; j++) for (var k = 0; k < 3; k++) C[i][j] += A[i][k] * B[k][j];
+    return C;
+  }
+  function add3(A, B) { return A.map(function (r, i) { return r.map(function (x, j) { return x + B[i][j]; }); }); }
+  function scale3(A, c) { return A.map(function (r) { return r.map(function (x) { return c * x; }); }); }
+  function eye3() { return [[1, 0, 0], [0, 1, 0], [0, 0, 1]]; }
+  function fro3(A) { var s = 0; A.forEach(function (r) { r.forEach(function (x) { s += x * x; }); }); return Math.sqrt(s); }
+  function det3(A) { return A[0][0] * (A[1][1] * A[2][2] - A[1][2] * A[2][1]) - A[0][1] * (A[1][0] * A[2][2] - A[1][2] * A[2][0]) + A[0][2] * (A[1][0] * A[2][1] - A[1][1] * A[2][0]); }
+  function rod(w) {
+    var th = Math.hypot(w[0], w[1], w[2]);
+    if (th < 1e-9) return eye3();
+    var K = hat3(w), K2 = m3(K, K);
+    return add3(eye3(), add3(scale3(K, Math.sin(th) / th), scale3(K2, (1 - Math.cos(th)) / (th * th))));
+  }
+  function Jr3(w) {
+    var th = Math.hypot(w[0], w[1], w[2]);
+    if (th < 1e-8) return eye3();
+    var K = hat3(w), K2 = m3(K, K);
+    return add3(eye3(), add3(scale3(K, -(1 - Math.cos(th)) / (th * th)), scale3(K2, (th - Math.sin(th)) / (th * th * th))));
+  }
+  function tr3(A) { return [[A[0][0], A[1][0], A[2][0]], [A[0][1], A[1][1], A[2][1]], [A[0][2], A[1][2], A[2][2]]]; }
+  function drawSo3() {
+    var th = Number($("so3th").value), ax = 0.3, ay = -0.5, az = 0.8;
+    var an = Math.hypot(ax, ay, az); ax /= an; ay /= an; az /= an;
+    var w = [th * ax, th * ay, th * az];
+    $("so3thOut").textContent = fmt(th, 3);
+    var R = rod(w), J = Jr3(w);
+    var orth = fro3(add3(m3(tr3(R), R), scale3(eye3(), -1)));
+    var detJ = det3(J), formula = th < 1e-6 ? 1 : 2 * (1 - Math.cos(th)) / (th * th);
+    var eps = 1e-6, d = [0.2, -0.1, 0.15], w2 = [w[0] + eps * d[0], w[1] + eps * d[1], w[2] + eps * d[2]];
+    var Jd = [0, 1, 2].map(function (i) { return J[i][0] * d[0] + J[i][1] * d[1] + J[i][2] * d[2]; });
+    var Rright = m3(R, rod([eps * Jd[0], eps * Jd[1], eps * Jd[2]]));
+    var diff = add3(rod(w2), scale3(Rright, -1));
+    var fdErr = fro3(diff) / eps;
+    $("so3Out").textContent =
+      "theta = " + fmt(th, 4) + " rad   R = [[ " + fmt(R[0][0], 4) + ", " + fmt(R[0][1], 4) + ", " + fmt(R[0][2], 4) + " ], [ " + fmt(R[1][0], 4) + ", " + fmt(R[1][1], 4) + ", " + fmt(R[1][2], 4) + " ], [ " + fmt(R[2][0], 4) + ", " + fmt(R[2][1], 4) + ", " + fmt(R[2][2], 4) + " ]]" +
+      "\ndet R = " + fmt(det3(R), 6) + "   ||R^T R - I|| = " + orth.toExponential(2) +
+      "\ndet J_r = " + fmt(detJ, 5) + "   formula 2(1-cosθ)/θ^2 = " + fmt(formula, 5) +
+      "\nfinite-difference |Exp(w+εd) - Exp(w)Exp(ε J_r d)|/ε = " + fdErr.toExponential(3) +
+      (th > 6.2 ? "\nWARNING: near a full turn J_r is singular; the local expansion loses directions." : "");
+    // plot det Jr vs theta
+    var W = 600, Hh = 170, x0 = 70, y0 = 250, s = '<rect x="20" y="15" width="680" height="250" fill="#fff" stroke="#d7ded9"/>';
+    var X = function (a) { return x0 + a / (2 * Math.PI) * W; };
+    var Y = function (v) { return y0 - v * Hh; };
+    s += '<line x1="' + x0 + '" x2="' + (x0 + W) + '" y1="' + y0 + '" y2="' + y0 + '" stroke="#485f66"/>';
+    s += '<line x1="' + x0 + '" x2="' + x0 + '" y1="' + (y0 - Hh) + '" y2="' + y0 + '" stroke="#485f66"/>';
+    s += '<text x="' + (x0 + W - 4) + '" y="' + (y0 - Hh - 8) + '" text-anchor="end" style="font-size:11px">θ (rad)</text>';
+    s += '<text x="' + (x0 - 8) + '" y="' + (y0 - Hh) + '" text-anchor="end" style="font-size:11px">1</text>';
+    s += '<text x="' + (x0 - 8) + '" y="' + y0 + '" text-anchor="end" style="font-size:11px">0</text>';
+    [0, Math.PI / 2, Math.PI, 1.5 * Math.PI, 2 * Math.PI].forEach(function (v) {
+      s += '<line x1="' + X(v) + '" x2="' + X(v) + '" y1="' + y0 + '" y2="' + (y0 + 5) + '" stroke="#485f66"/>';
+      s += '<text x="' + X(v) + '" y="' + (y0 + 18) + '" text-anchor="middle" style="font-size:10px">' + (v === 0 ? "0" : v === Math.PI ? "π" : v === 2 * Math.PI ? "2π" : fmt(v, 2)) + '</text>';
+    });
+    var pts = [];
+    for (var k = 0; k <= 200; k++) {
+      var a = k / 200 * 2 * Math.PI; var v = a < 1e-6 ? 1 : 2 * (1 - Math.cos(a)) / (a * a);
+      pts.push([X(a), Y(v)]);
+    }
+    s += '<path d="' + L.poly(pts) + '" fill="none" stroke="#1f6fb2" stroke-width="2.4"/>';
+    var curv = th < 1e-6 ? 1 : 2 * (1 - Math.cos(th)) / (th * th);
+    s += '<line x1="' + X(th) + '" x2="' + X(th) + '" y1="' + (y0 - Hh) + '" y2="' + y0 + '" stroke="#c68130" stroke-dasharray="5 4"/>';
+    s += '<circle cx="' + X(th) + '" cy="' + Y(curv) + '" r="5" fill="#c68130"/>';
+    s += '<text x="' + (x0 + 12) + '" y="' + (y0 - 10) + '" style="font-size:11px" fill="#1f6fb2">det J_r(theta)</text>';
+    $("so3Plot").innerHTML = s;
+  }
+  $("so3th").addEventListener("input", drawSo3);
+  $("resetSo3").addEventListener("click", function () { $("so3th").value = 1.2; drawSo3(); });
+  $("so3Pi").addEventListener("click", function () { $("so3th").value = Math.PI; drawSo3(); });
+  $("so3Full").addEventListener("click", function () { $("so3th").value = 2 * Math.PI; drawSo3(); });
+
+  /* Experiment 5: covariance through beacon measurement */
+  function drawCov() {
+    var th = Number($("covTh").value), st = Number($("covSt").value), sth = Number($("covSth").value);
+    $("covThOut").textContent = fmt(th, 2); $("covStOut").textContent = fmt(st, 2); $("covSthOut").textContent = fmt(sth, 3);
+    var R = R2(th), t = [1, 2], w = [4, 1], d = [w[0] - t[0], w[1] - t[1]];
+    var h = [R[0][0] * d[0] + R[1][0] * d[1], R[0][1] * d[0] + R[1][1] * d[1]];
+    var H = [[-1, 0, h[1]], [0, -1, -h[0]]];
+    var P = [[st, 0, 0], [0, st, 0], [0, 0, sth]];
+    var Sy = [[0, 0], [0, 0]];
+    for (var i = 0; i < 2; i++) for (var j = 0; j < 2; j++) {
+      var val = 0;
+      for (var a = 0; a < 3; a++) for (var b = 0; b < 3; b++) val += H[i][a] * P[a][b] * H[j][b];
+      Sy[i][j] = val;
+    }
+    var A = Sy[0][0], B = Sy[0][1], C = Sy[1][1];
+    var disc = Math.sqrt(Math.max(0, (A - C) * (A - C) / 4 + B * B));
+    var l1 = (A + C) / 2 + disc, l2 = (A + C) / 2 - disc;
+    var ang = 0.5 * Math.atan2(2 * B, A - C);
+    $("covOut").textContent =
+      "theta = " + fmt(th, 3) + "   h = R^T(w-t) = (" + fmt(h[0], 5) + ", " + fmt(h[1], 5) + ")" +
+      "\nH = [[ -1, 0, " + fmt(h[1], 5) + " ], [ 0, -1, " + fmt(-h[0], 5) + " ]]" +
+      "\nSigma_y = [[ " + fmt(A, 5) + ", " + fmt(B, 5) + " ], [ " + fmt(B, 5) + ", " + fmt(C, 5) + " ]]" +
+      "\neigenvalues = " + fmt(l1, 5) + ", " + fmt(l2, 5) + "   principal angle = " + fmt(ang * 180 / Math.PI, 2) + " deg";
+    var cx = 360, cy = 155, sc = 280;
+    var s = '<rect x="20" y="15" width="680" height="280" fill="#fff" stroke="#d7ded9"/>';
+    s += '<line x1="60" x2="660" y1="' + cy + '" y2="' + cy + '" stroke="#d7ded9"/>';
+    s += '<line x1="' + cx + '" x2="' + cx + '" y1="35" y2="275" stroke="#d7ded9"/>';
+    var rx = Math.sqrt(l1) * sc, ry = Math.sqrt(l2) * sc;
+    s += '<ellipse cx="' + cx + '" cy="' + cy + '" rx="' + rx + '" ry="' + ry + '" transform="rotate(' + (-ang * 180 / Math.PI) + ' ' + cx + ' ' + cy + ')" fill="#eef6f2" stroke="#08685e" stroke-width="2"/>';
+    s += '<line x1="' + (cx - rx * Math.cos(ang)) + '" y1="' + (cy + rx * Math.sin(ang)) + '" x2="' + (cx + rx * Math.cos(ang)) + '" y2="' + (cy - rx * Math.sin(ang)) + '" stroke="#c68130" stroke-width="2"/>';
+    s += '<line x1="' + (cx + ry * Math.sin(ang)) + '" y1="' + (cy + ry * Math.cos(ang)) + '" x2="' + (cx - ry * Math.sin(ang)) + '" y2="' + (cy - ry * Math.cos(ang)) + '" stroke="#8a4fd0" stroke-width="2"/>';
+    s += '<text x="' + cx + '" y="' + (cy + 135) + '" text-anchor="middle" style="font-size:11px" fill="#485f66">measurement plane: principal axes sqrt(λ₁) = ' + fmt(Math.sqrt(l1), 3) + ', sqrt(λ₂) = ' + fmt(Math.sqrt(l2), 3) + '</text>';
+    s += '<text x="' + (cx + rx + 12) + '" y="' + (cy - 12) + '" fill="#c68130" style="font-size:11px">λ₁</text>';
+    $("covPlot").innerHTML = s;
+  }
+  ["covTh", "covSt", "covSth"].forEach(function (id) { $(id).addEventListener("input", drawCov); });
+  $("resetCov").addEventListener("click", function () { $("covTh").value = 0.3; $("covSt").value = 0.04; $("covSth").value = 0.02; drawCov(); });
+
+  /* Experiment 6: ESKF correction */
+  function drawEskf() {
+    var dx = Number($("edx").value), dy = Number($("edy").value), dw = Number($("edw").value);
+    $("edxOut").textContent = fmt(dx, 4); $("edyOut").textContent = fmt(dy, 4); $("edwOut").textContent = fmt(dw, 3);
+    var X = [R2(0.3), [1, 2]], delta = [dx, dy, dw], Y = plus(X, delta);
+    var z = minus(Y, X);
+    var P = [0.04, 0.04, 0.02], N = [0.05, 0.05, 0.01];
+    var K = [P[0] / (P[0] + N[0]), P[1] / (P[1] + N[1]), P[2] / (P[2] + N[2])];
+    var dX = [K[0] * z[0], K[1] * z[1], K[2] * z[2]];
+    var Xn = plus(X, dX), res = minus(Y, Xn);
+    $("eskfOut").textContent =
+      "innovation z = Y - X = (" + fmt(z[0], 5) + ", " + fmt(z[1], 5) + ", " + fmt(z[2], 5) + ")" +
+      "\ngain K = (" + fmt(K[0], 5) + ", " + fmt(K[1], 5) + ", " + fmt(K[2], 5) + ")" +
+      "\napplied step K z = (" + fmt(dX[0], 5) + ", " + fmt(dX[1], 5) + ", " + fmt(dX[2], 5) + ")" +
+      "\nupdated pose: t = (" + fmt(Xn[1][0], 5) + ", " + fmt(Xn[1][1], 5) + "), theta = " + fmt(poseAngle(Xn), 5) +
+      "\nresidual Y - X_new = (" + fmt(res[0], 5) + ", " + fmt(res[1], 5) + ", " + fmt(res[2], 5) + ")" +
+      "\nposterior P = diag(" + fmt((1 - K[0]) * P[0], 6) + ", " + fmt((1 - K[1]) * P[1], 6) + ", " + fmt((1 - K[2]) * P[2], 6) + ")";
+    var cx = 360, cy = 150, sc = 700;
+    var s = '<rect x="20" y="15" width="680" height="255" fill="#fff" stroke="#d7ded9"/>';
+    s += '<line x1="60" x2="660" y1="' + cy + '" y2="' + cy + '" stroke="#cbd5cd"/><line x1="' + cx + '" x2="' + cx + '" y1="35" y2="250" stroke="#cbd5cd"/>';
+    function arrow(vx, vy, col, label, dxo, dyo) {
+      var x2 = cx + vx * sc, y2 = cy - vy * sc;
+      return '<line x1="' + cx + '" y1="' + cy + '" x2="' + x2 + '" y2="' + y2 + '" stroke="' + col + '" stroke-width="2.2"/>' +
+             '<circle cx="' + x2 + '" cy="' + y2 + '" r="4" fill="' + col + '"/>' +
+             '<text x="' + (x2 + dxo) + '" y="' + (y2 + dyo) + '" fill="' + col + '" style="font-size:11px">' + label + '</text>';
+    }
+    s += arrow(z[0], z[1], "#c68130", "innovation z", 8, -10);
+    s += arrow(dX[0], dX[1], "#08685e", "K z", 8, 28);
+    s += arrow(res[0], res[1], "#485f66", "residual", 8, -26);
+    s += '<text x="40" y="38" style="font-size:11px" fill="#485f66">local tangent plane at the prior pose (metres)</text>';
+    $("eskfPlot").innerHTML = s;
+  }
+  ["edx", "edy", "edw"].forEach(function (id) { $(id).addEventListener("input", drawEskf); });
+  $("resetEskf").addEventListener("click", function () {
+    $("edx").value = 0.0940966; $("edy").value = -0.0956621; $("edw").value = 0.06; drawEskf();
+  });
+
+  /* Experiment 7: composite bias residual */
+  function drawComp() {
+    var cx = Number($("cbx").value), cy = Number($("cby").value);
+    var yx = Number($("myx").value), yy = Number($("myy").value);
+    ["cbx", "cby", "myx", "myy"].forEach(function (id) { $(id + "Out").textContent = fmt(Number($(id).value), 2); });
+    var hp = [2.570489260715479, -1.8418971091096246];
+    var raw = [yx - hp[0], yy - hp[1]], corr = [yx - (hp[0] + cx), yy - (hp[1] + cy)];
+    $("compOut").textContent =
+      "prediction h_pose + c = (" + fmt(hp[0] + cx, 5) + ", " + fmt(hp[1] + cy, 5) + ")" +
+      "\nraw residual y - h_pose = (" + fmt(raw[0], 5) + ", " + fmt(raw[1], 5) + ")" +
+      "\nbias-corrected residual y - (h_pose + c) = (" + fmt(corr[0], 5) + ", " + fmt(corr[1], 5) + ")" +
+      "\ncomposite Jacobian H = [[ -1, 0, -1.84190, 1, 0 ], [ 0, -1, -2.57049, 0, 1 ]]  (2 x 5: pose block then bias block)";
+  }
+  ["cbx", "cby", "myx", "myy"].forEach(function (id) { $(id).addEventListener("input", drawComp); });
+  $("resetComp").addEventListener("click", function () { $("cbx").value = 0.1; $("cby").value = -0.05; $("myx").value = 2.8; $("myy").value = -1.7; drawComp(); });
+
+  drawChord(); drawExp(); drawPm(); drawSo3(); drawCov(); drawEskf(); drawComp();
+});
+</script>
+</body>
+</html>

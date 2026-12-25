@@ -1,0 +1,743 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Symplectic Matrices: From Phase Space to Optimal Control — visual lesson</title>
+<link rel="stylesheet" href="../../Control/riccati-lab/katex-0.16.22/katex.min.css">
+<link rel="stylesheet" href="../../shared/lesson.css">
+<script defer src="../../Control/riccati-lab/katex-0.16.22/katex.min.js"></script>
+<script defer src="../../Control/riccati-lab/katex-0.16.22/auto-render.min.js"></script>
+<script defer src="../../shared/lesson.js"></script>
+<style>
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+  .tablewrap{overflow-x:auto}
+  .tablewrap table{min-width:520px}
+  .tight table{font-size:14px}
+  .mono{font:14px/1.6 ui-monospace,monospace;white-space:pre-wrap}
+  output{white-space:pre-wrap}
+  .two>*{min-width:0}
+  .lab{min-width:0}
+  .katex-mathml{left:0!important;top:0!important}
+  @media(max-width:640px){.two{grid-template-columns:1fr}}
+  output{white-space:pre-wrap}
+  @media(max-width:560px){svg[role="img"] text{font-size:15px!important}}
+</style>
+</head>
+<body>
+<nav><a href="../../index.html">← Study notes</a><a href="#start">Geometry</a><a href="#algebra">Algebra</a><a href="#hamiltonian">Hamiltonian</a><a href="#numerics">Integrators</a><a href="#physics">Physics</a><a href="#lqr">LQR</a><a href="#riccati">Riccati</a><a href="#finite">Finite horizon</a><a href="#discrete">Discrete</a><a href="#check">Checks</a><span class="spacer"></span><a href="../../Control/riccati-lab/riccati-lab.html">Riccati lab →</a></nav>
+<main>
+
+<section id="start">
+<div class="label">Mathematics · Hamiltonian physics · Optimal control · Visual-first lesson</div>
+<h1>What can change while the essential geometry stays?</h1>
+<p class="lead">A rotation preserves lengths. A symplectic map preserves the pairing between a coordinate and its conjugate momentum. Imagine a cloud of particles described by position \(q\) and momentum \(p\). Stretch every position by \(2\) and compress every momentum by \(2\): the circle becomes an ellipse, lengths change, and the oscillator energy \(H=(q^2+p^2)/2\) generally changes. <b>Yet the oriented area between any two displacements is unchanged.</b> Move the squeeze and shear below and watch what survives.</p>
+
+<div class="lab" id="geomLab">
+<div class="row"><small>Experiment 1 · squeeze and shear in one degree of freedom</small><button id="resetGeom" style="margin-left:auto">Reset to squeeze diag(2, 1/2)</button></div>
+<p>The map is \(S=\begin{pmatrix}a&amp;s\\0&amp;1/a\end{pmatrix}\) on \(z=(q,p)\). Predict: what happens to the area of the unit circle's image? What happens to the energy of the point that started at \((1,0)\)?</p>
+<div class="controls">
+  <div class="row"><label for="gA">Squeeze \(a\) (position stretch)</label><input id="gA" type="range" min="0.5" max="2.5" step="0.05" value="2"><output id="gAOut"></output></div>
+  <div class="row"><label for="gS">Shear \(s\) (position += s · momentum)</label><input id="gS" type="range" min="-1.5" max="1.5" step="0.05" value="0"><output id="gSOut"></output></div>
+</div>
+<svg viewBox="0 0 720 330" id="geomPlot" role="img" aria-label="Unit circle and its image under a squeeze and shear; canonical area is preserved while shape and energy change"></svg>
+<output id="geomOut" aria-live="polite"></output>
+<p class="figcap">Dashed: original unit circle. Filled: its image under \(S\). Every filled region has area \(\pi\det S\) (here \(\det S=1\), so area \(\pi\)), but not the same shape. The shear has the same property.</p>
+<details><summary>Hint · compute the area</summary>For any \(2\times2\) matrix \(S\), area scales by \(|\det S|\). The symplectic condition forces \(\det S=1\), so oriented area is preserved. Canonical area is measured with \(J\), not with the dot product: \(\omega(u,v)=u^T J v=u_q v_p-u_p v_q\).</details>
+<details><summary>Worked check · squeeze diag(2, 1/2)</summary>\(S^T J S=\begin{pmatrix}2&amp;0\\0&amp;1/2\end{pmatrix}\begin{pmatrix}0&amp;1\\-1&amp;0\end{pmatrix}\begin{pmatrix}2&amp;0\\0&amp;1/2\end{pmatrix}=\begin{pmatrix}0&amp;1\\-1&amp;0\end{pmatrix}=J\). \((q,p)=(1,0)\mapsto(2,0)\); \(H=(q^2+p^2)/2\) rises from \(0.5\) to \(2\), a factor \(4=a^2\). Canonical area stays \(\pi\). Eigenvalues are \(2\) and \(1/2\): symplectic maps can be unstable.</details>
+</div>
+
+<p>Now write \(z=(q,p)\), with \(q,p\in\mathbb R^n\), <em>in that order</em>, and define</p>
+\[ J=\begin{pmatrix}0&amp;I_n\\-I_n&amp;0\end{pmatrix},\qquad \omega(u,v)=u^T J v=u_q^T v_p-u_p^T v_q. \tag{1} \]
+<p>The alternating bilinear form \(\omega\) measures canonical pairing; in one degree of freedom it is the signed area of the parallelogram spanned by \(u,v\). A real \(2n\times2n\) matrix \(S\) is <em>symplectic</em> when</p>
+\[ \boxed{\,S^T J S=J\,} \tag{2} \]
+<p>Indeed, \(\omega(Su,Sv)=u^T S^T J S v=\omega(u,v)\) for every pair. In higher dimensions this preserves the <em>sum</em> of canonical pairings, not each coordinate-plane projection separately.</p>
+
+<div class="qgrid">
+  <div class="q"><b>1 · What do we already know?</b>Rotations preserve lengths; determinant one preserves volume. A symplectic map preserves canonical pairings \(q\leftrightarrow p\).</div>
+  <div class="q"><b>2 · What can we solve first?</b>The \(2\times2\) case: one squeeze or shear, its determinant, its symplectic defect, and its action on canonical area.</div>
+  <div class="q"><b>3 · Smallest dangerous case</b>\(2n=4\): \(D=\mathrm{diag}(2,1,1,1/2)\) has determinant \(1\) but is not symplectic.</div>
+  <div class="q"><b>4 · Why in general?</b>Hamiltonian generators \(F^T J+JF=0\) exponentiate to symplectic flows. The LQR costate flow is Hamiltonian, and optimality selects a stable graph.</div>
+  <div class="q"><b>5 · What have we proved?</b>Canonical pairing → Hamiltonian generator → symplectic flow → invariant Lagrangian graphs → symmetric Riccati solutions.</div>
+  <div class="q"><b>6 · Check yourself</b>Test a squeeze, an integrator step, a Riccati branch, and the singular discrete-time pencil.</div>
+</div>
+<p class="small"><b>Reading route.</b> The algebra and flow connection are built in this section and the next two; physics uses them in three settings; optimal control explains why symplecticity underlies LQR and Riccati equations; the final section gives reproducible checks. Only linear algebra and basic ODEs are assumed. All matrices are real unless quantum operators are mentioned.</p>
+</section>
+
+<section id="algebra">
+<div class="label">Question 2 · stronger than volume preservation</div>
+<h2>The algebra: blocks, determinant, and reciprocal eigenvalues</h2>
+<p>The set of matrices satisfying (2) is written \(\mathrm{Sp}(2n,\mathbb R)\). Since \(J^T=-J\) and \(J^2=-I\), the defining identity gives</p>
+\[ S^{-1}=-J S^T J. \tag{3} \]
+<p>This proves invertibility without assuming it. Products and inverses are symplectic: \((S_1S_2)^T J(S_1S_2)=S_2^T S_1^T J S_1 S_2=S_2^T J S_2=J\).</p>
+
+<h3>What does the condition say about the blocks?</h3>
+<p>For \(S=\begin{pmatrix}a&amp;b\\c&amp;d\end{pmatrix}\) with \(n\times n\) blocks, multiplication gives</p>
+\[ a^T c=c^T a,\qquad b^T d=d^T b,\qquad a^T d-c^T b=I. \tag{4} \]
+<p>Useful building blocks are</p>
+\[ \begin{pmatrix}I&amp;B\\0&amp;I\end{pmatrix}\ (B=B^T),\qquad \begin{pmatrix}I&amp;0\\C&amp;I\end{pmatrix}\ (C=C^T),\qquad \begin{pmatrix}A&amp;0\\0&amp;A^{-T}\end{pmatrix}\ (A\ \text{invertible}). \tag{5} \]
+<p>Here \(A^{-T}=(A^T)^{-1}\). A general position coordinate change must transform momentum by its <em>inverse transpose</em>, not by the same matrix; otherwise the canonical pairing changes. These building blocks are not claimed to be a single global factorization chart for every symplectic matrix.</p>
+
+<div class="lab" id="matLab">
+<div class="row"><small>Experiment 2 · test a 2×2 matrix, then spring the 4D trap</small><button id="trapBtn" style="margin-left:auto">Test the 4D trap D = diag(2,1,1,1/2)</button></div>
+<p>For \(2\times2\), \(S^T J S=\det(S)J\), so determinant one is also <em>sufficient</em>. For \(2n\ge4\) it is not. Move the entries and watch the defect; then press the trap button.</p>
+<div class="controls" id="matCtrls">
+  <div class="row"><label for="m11">S₁₁</label><input id="m11" type="range" min="-2" max="2" step="0.05" value="2"><output id="m11Out"></output></div>
+  <div class="row"><label for="m12">S₁₂</label><input id="m12" type="range" min="-2" max="2" step="0.05" value="0"><output id="m12Out"></output></div>
+  <div class="row"><label for="m21">S₂₁</label><input id="m21" type="range" min="-2" max="2" step="0.05" value="0"><output id="m21Out"></output></div>
+  <div class="row"><label for="m22">S₂₂</label><input id="m22" type="range" min="-2" max="2" step="0.05" value="0.5"><output id="m22Out"></output></div>
+</div>
+<svg viewBox="0 0 720 300" id="matPlot" role="img" aria-label="Unit square mapped by the matrix and, in trap mode, four coordinate scaling bars for the 4D counterexample"></svg>
+<output id="matOut" aria-live="polite"></output>
+<details><summary>Worked check · the 4D trap in ordering (q₁,q₂,p₁,p₂)</summary>Take \(D=\mathrm{diag}(2,1,1,1/2)\). Its determinant is \(2\cdot1\cdot1\cdot\frac12=1\), so total volume survives. But \(\omega(D e_1,D e_3)=D_{11}D_{33}\,\omega(e_1,e_3)=2\ne1=\omega(e_1,e_3)\). One canonical plane expands while another contracts; the canonical pairings do not survive. The defect entries are \((1,3):2-1=1\), \((2,4):\tfrac12-1=-\tfrac12\), \((3,1):-2+1=-1\), \((4,2):-\tfrac12+1=\tfrac12\); their squared sum is \(2.5\), so \(\|D^T J D-J\|_F=\sqrt{2.5}\approx1.58114\).</details>
+<details><summary>Check · blocks from \(S^T J S=J\)</summary>Direct multiplication gives \(S^T J S=\begin{pmatrix}a^Tc-c^Ta&amp;a^Td-c^Tb\\b^Tc-d^Ta&amp;b^Td-d^Tb\end{pmatrix}\). Setting this equal to \(J=\begin{pmatrix}0&amp;I\\-I&amp;0\end{pmatrix}\) gives \(a^Tc=c^Ta\), \(b^Td=d^Tb\), and \(a^Td-c^Tb=I\).</details>
+</div>
+
+<h3>Why the determinant is \(+1\), not merely \(\pm1\)</h3>
+<p>Taking determinants in (2) gives only \(\det(S)^2=1\). To fix the sign, write the two-form \(\omega=\sum_i dq_i\wedge dp_i\). Its \(n\)-fold wedge product is a nonzero constant multiple of oriented phase-space volume. Because \(S\) preserves \(\omega\), it preserves this top-degree form too; hence \(\det(S)=1\). This is an algebraic statement about the map, not an assumption of stability.</p>
+<details><summary>Why the wedge-product argument fixes the sign</summary>The \(n\)-fold wedge \(\omega^{\wedge n}=n!\,dq_1\wedge dp_1\wedge\cdots\wedge dq_n\wedge dp_n\) changes by a factor \(\det S\) under a linear map. Preserving \(\omega\) preserves \(\omega^{\wedge n}\), so \(\det S=1\). For real matrices, complex eigenvalues of a symplectic matrix occur in reciprocal pairs: from (3), \(S^{-1}\) is similar to \(S^T\), so the spectrum is closed under \(\lambda\mapsto1/\lambda\) including algebraic multiplicities; real entries add complex-conjugate pairs. A generic off-axis, off-unit-circle eigenvalue belongs to a quartet \(\lambda,\overline\lambda,1/\lambda,1/\overline\lambda\). Coincidences reduce the quartet.</details>
+<p><b>Do not substitute a weaker test.</b> Orthogonality preserves Euclidean lengths; determinant one preserves volume; symplecticity preserves canonical pairings. They are different conditions. Rotations of a single \((q,p)\) plane happen to be both orthogonal and symplectic. A whole symplectic map cannot be strictly contracting in all directions; some expansion must compensate contraction. The squeeze on the previous page has eigenvalues \(2,1/2\): symplectic maps can be unstable.</p>
+</section>
+
+<section id="hamiltonian">
+<div class="label">Question 4 · generators versus flows</div>
+<h2>Hamiltonian matrices generate symplectic motion</h2>
+<p>For a smooth physical Hamiltonian \(H(q,p)\), Hamilton's equations are</p>
+\[ \dot q=\nabla_p H,\qquad \dot p=-\nabla_q H,\qquad \dot z=J\nabla H(z). \tag{6} \]
+<p>For a quadratic Hamiltonian \(H(z)=\frac12 z^T K z\) with \(K=K^T\),</p>
+\[ \dot z=Fz,\qquad F=JK,\qquad F^T J+J F=0. \tag{7} \]
+<p>A matrix satisfying the last identity is called <em>Hamiltonian</em>. Conversely, \(K=-JF\) is symmetric whenever that identity holds. In block form,</p>
+\[ F=\begin{pmatrix}A&amp;B\\C&amp;-A^T\end{pmatrix},\qquad B=B^T,\quad C=C^T. \tag{8} \]
+<p>This is a condition on an infinitesimal generator, not on a finite step.</p>
+<ol class="walk">
+<li><b>A proof that explains the distinction.</b> Let \(S(t)=e^{tF}\), so \(\dot S=FS\) and \(S(0)=I\). Then
+\[ \frac{d}{dt}\bigl(S^T J S\bigr)=S^T(F^T J+J F)S=0. \]
+The initial value is \(J\), so \(S(t)^T J S(t)=J\). The same proof works for a time-dependent Hamiltonian generator \(F(t)\), using its fundamental solution rather than a single matrix exponential.</li>
+<li><b>Read the sentence.</b> \(F^T J+J F=0\) describes the <em>generator</em>; \(S^T J S=J\) describes the <em>flow</em>. Confusing these identities is like confusing angular velocity with a rotation.</li>
+<li><b>The harmonic oscillator.</b> For mass \(m&gt;0\) and stiffness \(k&gt;0\), \(H=p^2/(2m)+kq^2/2\), \(F=\begin{pmatrix}0&amp;1/m\\-k&amp;0\end{pmatrix}\). With \(\nu=\sqrt{k/m}\),
+\[ S(t)=\begin{pmatrix}\cos(\nu t)&amp;\dfrac{\sin(\nu t)}{m\nu}\\[4pt]-m\nu\sin(\nu t)&amp;\cos(\nu t)\end{pmatrix}. \tag{9} \]
+This map is symplectic and preserves this particular \(H\). For \(m=k=1\) it is a clockwise Euclidean rotation in \((q,p)\); for other parameters its trajectories are ellipses. Energy preservation is an additional property of this flow, not a consequence of symplecticity of an arbitrary matrix.</li>
+<li><b>Nonlinear physics: the Jacobian is symplectic.</b> A nonlinear flow \(\phi_t\) is not a matrix. Its tangent map \(S(t)=D\phi_t(z_0)\) satisfies \(\dot S=J\nabla^2H(\phi_t(z_0))S\), \(S(0)=I\). Since the Hessian is symmetric, the same argument proves \(S(t)^T J S(t)=J\). This local statement is what “the nonlinear flow is symplectic” means. For an autonomous \(H\), \(\dot H=\nabla H^T J\nabla H=0\) as well; with explicit time dependence, symplecticity survives even though \(\dot H=\partial_t H\) need not vanish.</li>
+<li><b>Where it stops.</b> Add linear drag to a unit-mass oscillator: \(F=\begin{pmatrix}0&amp;1\\-k&amp;-\gamma\end{pmatrix}\) with \(\gamma&gt;0\). Then \(F^T J+J F=-\gamma J\), and \(S(t)^T J S(t)=e^{-\gamma t}J\). Dissipation contracts phase area; the damped physical system is not symplectic in these canonical coordinates.</li>
+</ol>
+<details><summary>Worked check · oscillator with m = 2, k = 8 at t = 0.37</summary>\(\nu=\sqrt{8/2}=2\). \(S=\begin{pmatrix}\cos0.74&amp;\sin0.74/4\\-4\sin0.74&amp;\cos0.74\end{pmatrix}\approx\begin{pmatrix}0.7385&amp;0.1688\\-2.6992&amp;0.7385\end{pmatrix}\). \(S^TJS-J=0\) to floating point, \(\det S=1\), and \(H(0,0)=0\) while \(H(S(1,0)^T)\) equals \(H(1,0)=4\): the flow preserves the oscillator's energy. Damped check: for \(k=1,\gamma=0.3,t=0.7\), \(S^TJS=e^{-0.21}J\) (verified numerically), so phase area shrinks.</details>
+</section>
+
+<section id="numerics">
+<div class="label">Question 4 · why numerical physics cares</div>
+<h2>Symplectic integrators: bounded energy, not exact energy</h2>
+<p>For the normalized oscillator \(\dot q=p\), \(\dot p=-q\), ordinary explicit Euler updates both coordinates from the old state:</p>
+\[ E_h=\begin{pmatrix}1&amp;h\\-h&amp;1\end{pmatrix},\qquad \det(E_h)=1+h^2. \tag{10} \]
+<p>Every step expands area, and, more strongly for this example, \(H_{j+1}=(1+h^2)H_j\). The simulated orbit spirals outward even though the real oscillator does not.</p>
+<p>Instead <em>kick</em> momentum first, then <em>drift</em> position using the new momentum:</p>
+\[ p_{j+1}=p_j-hq_j,\qquad q_{j+1}=q_j+hp_{j+1}. \tag{11} \]
+<p>This is symplectic Euler, with matrix</p>
+\[ S_h=\begin{pmatrix}1-h^2&amp;h\\-h&amp;1\end{pmatrix}=\begin{pmatrix}1&amp;h\\0&amp;1\end{pmatrix}\begin{pmatrix}1&amp;0\\-h&amp;1\end{pmatrix},\qquad S_h^T J S_h=J. \tag{12} \]
+<p>Each factor is a symplectic shear. The method preserves exactly the quadratic quantity</p>
+\[ \tilde H_h=\tfrac12(q^2+p^2-hqp)=\tfrac12\begin{pmatrix}q&amp;p\end{pmatrix}\begin{pmatrix}1&amp;-h/2\\-h/2&amp;1\end{pmatrix}\begin{pmatrix}q\\p\end{pmatrix} \tag{13} \]
+<p>as direct substitution shows. This is <em>not</em> the original energy. When \(|h|&lt;2\), (13) is positive definite, so its constant level sets bound the numerical trajectory. With \(h=0.2\), \(H_0=1/2\), it implies</p>
+\[ \frac{1}{1.1}\le\frac{H_j}{H_0}\le\frac{1}{0.9}. \tag{14} \]
+<p>At step 300, explicit Euler gives \(H_{300}/H_0=1.04^{300}\approx128825\). The symplectic method oscillates within the stated bounds. But for \(|h|&gt;2\) the eigenvalues of \(S_h\) leave the unit circle: <em>symplectic does not mean stable for any step size</em>. At \(|h|=2\) a defective boundary case permits growth.</p>
+<p>For general separable mechanics \(H=T(p)+V(q)\), use the second-order kick–drift–kick (Störmer–Verlet) scheme:</p>
+\[ p_{j+1/2}=p_j-\tfrac h2\nabla V(q_j),\qquad q_{j+1}=q_j+h\nabla T(p_{j+1/2}),\qquad p_{j+1}=p_{j+1/2}-\tfrac h2\nabla V(q_{j+1}). \tag{15} \]
+<p>It composes exact subflows, so it is symplectic. Under appropriate smoothness, step-size, and bounded-orbit assumptions, backward error analysis explains excellent long-time energy behavior via a nearby modified Hamiltonian — not exact conservation of the original energy or an exact trajectory.</p>
+
+<div class="lab" id="oscLab">
+<div class="row"><small>Experiment 3 · explicit Euler versus symplectic Euler, 300 steps</small><button id="resetOsc" style="margin-left:auto">Reset to h = 0.2</button></div>
+<p>Start at \((q,p)=(1,0)\). Predict: at \(h=0.2\), roughly how large is \(H_{300}/H_0\) for explicit Euler? Does the symplectic method keep the original energy constant? What happens at \(h=2.1\)?</p>
+<div class="controls">
+  <div class="row"><label for="oscH">Step size h</label><input id="oscH" type="range" min="0.02" max="2.5" step="0.01" value="0.2"><output id="oscHOut"></output></div>
+</div>
+<svg viewBox="0 0 720 340" id="oscPlot" role="img" aria-label="Left: phase portrait of explicit, exact, and symplectic Euler. Right: energy ratio over 300 steps on a logarithmic axis"></svg>
+<output id="oscOut" aria-live="polite"></output>
+<p class="figcap">Left: first 100 explicit Euler steps versus the exact circle and 300 symplectic steps. Right: energy over all 300 steps; the logarithmic axis makes Euler's exponential drift visible. At \(h=0.2\): Euler \(1.04^{300}\approx128825\), symplectic bounded in \([1/1.1,1/0.9]\).</p>
+<details><summary>Worked check · h = 0.2</summary>Explicit Euler: \(H_{300}/H_0=1.04^{300}=128825.486\). Symplectic Euler: the preserved quantity is \(\frac12(q^2+p^2-0.2qp)\); the original energy ratio stays between \(1/1.1=0.90909\) and \(1/0.9=1.11111\) (computed range over the 300 steps is about \(0.90910\) to \(1.11111\)). At \(h=1.9\) the eigenvalues of \(S_h\) have modulus \(1\); at \(h=2.1\) the trace is \(2-4.41=-2.41\) and the spectral radius is about \(1.877&gt;1\).</details>
+<details><summary>Why the modified energy is not the energy</summary>\(S_h^T W S_h=W\) with \(W=\begin{pmatrix}1&amp;-h/2\\-h/2&amp;1\end{pmatrix}\) (verified to machine precision). The eigenvalues of \(W\) are \(1\pm h/2\); \(W\succ0\) exactly when \(|h|&lt;2\). The exact oscillator has eigenvalues on the unit circle of \(S_h\) when \(|h|&lt;2\), and the level sets of \(\tilde H_h\) are ellipses bounding the orbit; at \(|h|=2\) \(W\) becomes singular and the bound disappears.</details>
+</div>
+</section>
+
+<section id="physics">
+<div class="label">Question 4 · three physical settings, one canonical structure</div>
+<h2>Classical mechanics, ray optics, and quantum quadratures</h2>
+<div class="two">
+  <div class="lab">
+    <h3>Classical mechanics and molecular dynamics</h3>
+    <p>For coupled masses, let \(M=M^T\succ0\) and \(K=K^T\succeq0\):</p>
+    \[ H(q,p)=\tfrac12 p^T M^{-1}p+\tfrac12 q^T K q,\qquad F=\begin{pmatrix}0&amp;M^{-1}\\-K&amp;0\end{pmatrix}. \]
+    <p>The off-diagonal blocks are symmetric, hence \(F\) is Hamiltonian. In nonlinear molecular or celestial mechanics replace the quadratic potential by \(V(q)\). Symplectic integration preserves the canonical structure over many oscillations or orbits. It does not remove force-model error, close-encounter difficulties, phase error, or the need to choose an adequate step size.</p>
+    <p><b>Coordinate caveat.</b> Canonical momentum is \(p=M\dot q\) in this simple model. A vector of positions and velocities is not automatically in standard symplectic coordinates. Likewise, charged-particle canonical momentum contains the vector potential; mechanical momentum alone changes the form.</p>
+  </div>
+  <div class="lab">
+    <h3>Paraxial ray optics and accelerator transfer matrices</h3>
+    <p>In air (refractive index normalized to one), use transverse displacement \(q\) and normalized canonical ray momentum \(p\), the small ray angle. A drift of length \(\ell\) and a thin focusing lens of focal length \(f\ne0\) have normalized matrices</p>
+    \[ D(\ell)=\begin{pmatrix}1&amp;\ell\\0&amp;1\end{pmatrix},\qquad L(f)=\begin{pmatrix}1&amp;0\\-1/f&amp;1\end{pmatrix}. \]
+    <p>Their product is symplectic. The lens changes momentum according to position; the drift changes position according to momentum. These are precisely the shears used in kick–drift integration.</p>
+    <p>For a centered ensemble with covariance \(\Sigma\), a linear map gives \(\Sigma'=S\Sigma S^T\), \(\det(\Sigma')=\det(\Sigma)\). Thus the rms phase-space emittance \(\epsilon=\sqrt{\det(\Sigma)}\) is invariant in one canonical plane. This does not say that beam width is fixed: a narrow beam can have a wider angular spread. Coupled multi-plane systems can exchange projected emittances. At refractive-index interfaces, angle alone is not the canonical momentum; index factors must be included before applying this test.</p>
+  </div>
+</div>
+<div class="lab">
+<h3>Quadratic quantum mechanics: preserving commutators</h3>
+<p>Let \(\hat z=(\hat q,\hat p)\) obey the canonical commutation relations \([\hat z_i,\hat z_j]=\mathrm{i}\hbar J_{ij}\). For a real linear transformation \(\hat z'=S\hat z\), \([\hat z'_i,\hat z'_j]=\mathrm{i}\hbar(SJS^T)_{ij}\). This equals the original commutator matrix exactly when \(S\) is symplectic (\(SJS^T=J\) is equivalent to (2)). Evolution under a quadratic Hamiltonian therefore produces symplectic transformations of quadratures. The squeeze \(q'=aq\), \(p'=p/a\) narrows one uncertainty while enlarging the other; it is not a way to violate the uncertainty principle. Quantum states evolve unitarily; their <em>real quadrature coordinates</em> transform symplectically. These are different levels of description.</p>
+</div>
+
+<div class="lab" id="opticsLab">
+<div class="row"><small>Experiment 4 · drift + thin lens, emittance invariant</small><button id="resetOptics" style="margin-left:auto">Reset</button></div>
+<p>A ray ensemble has covariance \(\Sigma=\begin{pmatrix}1&amp;0.2\\0.2&amp;0.5\end{pmatrix}\). Pass it through a drift of length \(\ell\) and a thin lens of focal length \(f\). Predict: does the emittance \(\sqrt{\det\Sigma}\) change?</p>
+<div class="controls">
+  <div class="row"><label for="optEll">Drift length ℓ</label><input id="optEll" type="range" min="0" max="1.5" step="0.05" value="0.7"><output id="optEllOut"></output></div>
+  <div class="row"><label for="optF">Lens focal length f</label><input id="optF" type="range" min="0.4" max="3" step="0.05" value="1.4"><output id="optFOut"></output></div>
+</div>
+<svg viewBox="0 0 720 220" id="opticsPlot" role="img" aria-label="Paraxial rays crossing a drift and a thin lens on an optical axis"></svg>
+<output id="opticsOut" aria-live="polite"></output>
+<details><summary>Worked check · ℓ = 0.7, f = 1.4</summary>\(D(0.7)=\begin{pmatrix}1&amp;0.7\\0&amp;1\end{pmatrix}\), \(L(1.4)=\begin{pmatrix}1&amp;0\\-0.7142857&amp;1\end{pmatrix}\), product \(S=\begin{pmatrix}0.5&amp;0.7\\-0.7142857&amp;1\end{pmatrix}\). \(\det S=0.5+0.5=1\) and \(S^TJS-J=0\). Before: \(\det\Sigma=1\cdot0.5-0.04=0.46\), \(\epsilon=\sqrt{0.46}=0.678233\). After \(S\Sigma S^T\), the determinant is unchanged, so \(\epsilon\) is still \(0.678233\).</details>
+</div>
+<div class="takeaway">The applications differ, but the question is identical: does the evolution preserve the canonical relation between each coordinate and its conjugate? “Energy preserving” and “volume preserving” do not capture the whole contract.</div>
+</section>
+
+<section id="lqr">
+<div class="label">Question 4 · why a stabilizing controller creates a Hamiltonian system</div>
+<h2>The LQR state–costate flow is symplectic</h2>
+<p>Consider continuous-time LQR with \(x\in\mathbb R^n\), \(u\in\mathbb R^m\):</p>
+\[ \dot x=Ax+Bu,\qquad \mathcal J=\tfrac12\int_0^\infty\bigl(x^TQx+u^TRu\bigr)\,dt, \tag{16} \]
+<p>where \(Q=Q^T\succeq0\) and \(R=R^T\succ0\). Assume \((A,B)\) is stabilizable and \((Q^{1/2},A)\) is detectable. These sufficient hypotheses give a unique positive-semidefinite stabilizing Riccati solution. It need not be positive definite when some stable directions carry no state cost.</p>
+<ol class="walk">
+<li><b>Introduce a costate.</b> \(\lambda\) is the marginal future cost of changing \(x\). The optimal-control Hamiltonian (a scalar function, not a physical energy) is
+\[ \mathcal H(x,u,\lambda)=\tfrac12 x^TQx+\tfrac12 u^TRu+\lambda^T(Ax+Bu). \]</li>
+<li><b>Stationarity in u.</b> \(Ru+B^T\lambda=0\). Set \(G=BR^{-1}B^T\). After eliminating \(u\), the reduced Hamiltonian is
+\[ \mathcal H_*(x,\lambda)=\tfrac12 x^TQx+\lambda^TAx-\tfrac12\lambda^TG\lambda. \]</li>
+<li><b>Canonical equations.</b> They are \(\dot x=Ax-G\lambda\), \(\dot\lambda=-Qx-A^T\lambda\), or
+\[ \frac{d}{dt}\begin{pmatrix}x\\\lambda\end{pmatrix}=\underbrace{\begin{pmatrix}A&amp;-G\\-Q&amp;-A^T\end{pmatrix}}_{F_L}\begin{pmatrix}x\\\lambda\end{pmatrix}. \tag{17} \]</li>
+<li><b>Why symplectic?</b> Because \(G,Q\) are symmetric, \(F_L^T J+J F_L=0\). The full state–costate transition \(e^{tF_L}\) is therefore symplectic. The costate is <em>not</em> physical momentum, but it plays the same canonical mathematical role.</li>
+<li><b>The Riccati equation is an invariant-graph condition.</b> Suppose the value function is \(V(x)=\frac12 x^TPx\), with \(P=P^T\). Then \(\lambda=\nabla V=Px\). For this relation to persist under (17), \(P\dot x=\dot\lambda\), \(P(A-GP)x=-Qx-A^TPx\). Because this must hold for every \(x\),
+\[ \boxed{\,A^TP+PA-PGP+Q=0\,}. \tag{18} \]
+This is the continuous-time algebraic Riccati equation (CARE). Equivalently, \(F_L\begin{pmatrix}I\\P\end{pmatrix}=\begin{pmatrix}I\\P\end{pmatrix}(A-GP)\). The \(n\)-dimensional graph \(\lambda=Px\) is invariant, and its internal dynamics are \(\dot x=(A-GP)x\). The optimal feedback is \(u=-R^{-1}B^TPx\).</li>
+</ol>
+<div class="takeaway">There is no contradiction between symplectic flow and stabilization. The <em>full</em> \(2n\)-dimensional state–costate flow has contracting and expanding directions. Optimality selects the \(n\)-dimensional stable graph. The physical closed-loop state evolves on that graph and can contract. The Hamiltonian generator has eigenvalue symmetry about zero (and conjugation for real data). With no imaginary-axis eigenvalues, its stable and unstable subspaces both have dimension \(n\). The LQR assumptions above identify the stable one with the graph of the stabilizing \(P\).</div>
+
+<div class="lab" id="lqrLab">
+<div class="row"><small>Experiment 5 · the stable graph for a scalar plant \(\dot x=ax+bu\), Q = R = 1</small><button id="resetLqr" style="margin-left:auto">Reset to a = 1, b = 1</button></div>
+<p>The Riccati equation is \(2aP-b^2P^2+1=0\), with roots \(P_\pm=(a\pm\sqrt{a^2+b^2})/b^2\). Predict: which root stabilizes \(a-b^2P\)? What happens at \(a=0\)?</p>
+<div class="controls">
+  <div class="row"><label for="lqrA">Plant rate a</label><input id="lqrA" type="range" min="0" max="2" step="0.05" value="1"><output id="lqrAOut"></output></div>
+  <div class="row"><label for="lqrB">Input gain b</label><input id="lqrB" type="range" min="0.5" max="2" step="0.05" value="1"><output id="lqrBOut"></output></div>
+</div>
+<svg viewBox="0 0 720 300" id="lqrPlot" role="img" aria-label="State-costate plane with stable and unstable invariant lines of the scalar LQR Hamiltonian flow"></svg>
+<output id="lqrOut" aria-live="polite"></output>
+<p class="figcap">Teal: stable graph \(\lambda=P_+x\). Rose dashed: unstable graph \(\lambda=P_-x\). Dots on the stable line approach the origin; both are invariant lines of \(F_L\).</p>
+<details><summary>Worked check · a = 1, b = 1</summary>\(F_L=\begin{pmatrix}1&amp;-1\\-1&amp;-1\end{pmatrix}\), \(2P-P^2+1=0\), \(P_+=1+\sqrt2\approx2.41421\), \(P_-=1-\sqrt2\approx-0.41421\). Both roots have zero Riccati residual. But \(A-GP_+=1-(1+\sqrt2)=-\sqrt2\) is stable, whereas \(A-GP_-=+\sqrt2\) is unstable. The correct branch matters more than merely solving the polynomial. The script checks \(F_L\begin{pmatrix}1\\P_+\end{pmatrix}=-\sqrt2\begin{pmatrix}1\\P_+\end{pmatrix}\) and \(F_L\begin{pmatrix}1\\P_-\end{pmatrix}=+\sqrt2\begin{pmatrix}1\\P_-\end{pmatrix}\).</details>
+<details><summary>Why \(P_+\) is the stabilizing root</summary>For a scalar plant, \(A-GP_+=-\sqrt{a^2+b^2}&lt;0\) for every \(a\ge0\), while \(A-GP_-=+\sqrt{a^2+b^2}&gt;0\). At \(a=0\) the equation is \(-b^2P^2+1=0\), so \(P=1/b\) (positive) and the closed-loop rate is \(-b\); this is also the limit as the horizon grows in the finite-horizon example below.</details>
+</div>
+</section>
+
+<section id="riccati">
+<div class="label">Question 4 · from stable subspaces to feedback gains</div>
+<h2>Stable subspaces and the Lagrangian graph</h2>
+<p>Let columns of \(Z=\begin{pmatrix}U\\V\end{pmatrix}\) span the stable invariant subspace of \(F_L\), with \(U,V\in\mathbb R^{n\times n}\). If \(U\) is nonsingular, then \(x=Uc\), \(\lambda=Vc\), so</p>
+\[ P=VU^{-1}. \tag{19} \]
+<p>Numerically, solve \(PU=V\) rather than explicitly forming an inverse. Use an ordered Schur decomposition (or a suitable pencil/QZ method), not a raw collection of individually computed eigenvectors near multiple eigenvalues.</p>
+<ol class="walk">
+<li><b>Why is the result symmetric?</b> For any stable vectors \(z_1,z_2\), both \(e^{tF_L}z_i\) tend to zero as \(t\to\infty\). Their canonical pairing is constant, so \(z_1^TJz_2=(e^{tF_L}z_1)^TJ(e^{tF_L}z_2)\to0\). Hence \(Z^TJZ=U^TV-V^TU=0\). Multiplying by \(U^{-T}\) and \(U^{-1}\) gives \(P=P^T\). An \(n\)-dimensional subspace with all such pairings zero is called <em>Lagrangian</em>. Thus symmetry of the Riccati matrix is a geometric fact.</li>
+<li><b>A scalar unstable plant: choose the correct root.</b> Take \(\dot x=x+u\), \(Q=R=1\). Then \(F_L=\begin{pmatrix}1&amp;-1\\-1&amp;-1\end{pmatrix}\), \(2P-P^2+1=0\), \(P_+=1+\sqrt2\), \(P_-=1-\sqrt2\). Both roots have zero Riccati residual. But \(A-GP_+=-\sqrt2\) is stable, whereas \(A-GP_-=+\sqrt2\) is unstable. The correct branch matters more than merely solving the polynomial.</li>
+<li><b>A two-state example with a checkable exact answer.</b> For the double integrator, \(A=\begin{pmatrix}0&amp;1\\0&amp;0\end{pmatrix}\), \(B=\begin{pmatrix}0\\1\end{pmatrix}\), \(Q=I_2\), \(R=1\):
+\[ P=\begin{pmatrix}\sqrt3&amp;1\\1&amp;\sqrt3\end{pmatrix},\qquad K=B^TP=\begin{pmatrix}1&amp;\sqrt3\end{pmatrix}. \tag{20} \]
+Substitution verifies (18). Closed-loop poles are \(-\sqrt3/2\pm\mathrm{i}/2\), strictly in the left half-plane. The script checks this answer against Octave's <code>care</code>, the graph identity, and the symplectic identity for a nonzero-time transition.</li>
+<li><b>What the stable graph means.</b> The Hamiltonian generator has eigenvalue symmetry about zero. With no imaginary-axis eigenvalues, stable and unstable subspaces both have dimension \(n\); the LQR assumptions identify the stable one with the graph of the stabilizing \(P\). The <em>full</em> flow is symplectic; the physical closed-loop state lives on the \(n\)-dimensional contracting graph inside it.</li>
+</ol>
+
+<div class="lab" id="diLab">
+<div class="row"><small>Experiment 6 · verify the double-integrator LQR answer at a chosen transition time</small><button id="resetDi" style="margin-left:auto">Reset to t = 0.37</button></div>
+<p>The exact Riccati solution is \(P=\begin{pmatrix}\sqrt3&amp;1\\1&amp;\sqrt3\end{pmatrix}\). Slide the transition time \(t\); the full state–costate transition \(e^{tF_L}\) must be symplectic at every \(t\), and the graph identity must hold with zero residual.</p>
+<div class="controls">
+  <div class="row"><label for="diT">Transition time t</label><input id="diT" type="range" min="0" max="2" step="0.01" value="0.37"><output id="diTOut"></output></div>
+</div>
+<output id="diOut" aria-live="polite"></output>
+<details><summary>Worked check · t = 0.37</summary>\(F_L=\begin{pmatrix}0&amp;1&amp;0&amp;0\\0&amp;0&amp;0&amp;-1\\-1&amp;0&amp;0&amp;0\\0&amp;-1&amp;-1&amp;0\end{pmatrix}\). \(F_L^TJ_4+J_4F_L=0\). At \(t=0.37\), \(\|e^{tF_L\,T}J_4e^{tF_L}-J_4\|_F\) is about \(1.8\times10^{-16}\) in double precision; \(\|F_LZ-Z(A-GP)\|_F\approx4.4\times10^{-16}\) with \(Z=\begin{pmatrix}I_2\\P\end{pmatrix}\). Closed-loop poles: \(-0.866025\pm0.5\mathrm{i}\).</details>
+<details><summary>Worked check · scalar CARE roots</summary>For \(a=1,b=1,Q=R=1\), \(P_+=2.414214\), \(P_-=-0.414214\); \(A-GP_+= -1.414214\) and \(A-GP_-=+1.414214\). Both satisfy \(2aP-b^2P^2+1=0\).</details>
+</div>
+</section>
+
+<section id="finite">
+<div class="label">Question 4 · Riccati as a moving graph</div>
+<h2>Finite-horizon control: a nonlinear matrix equation inside a linear flow</h2>
+<p>Now minimize the running LQR cost on \([0,T]\) plus \(\frac12 x(T)^TP_fx(T)\), with \(P_f=P_f^T\succeq0\). The terminal condition is \(\lambda(T)=P_fx(T)\), and the time-dependent value is \(V(t,x)=\frac12 x^TP(t)x\). Differentiating \(\lambda(t)=P(t)x(t)\) gives \(\dot Px+P(A-GP)x=-Qx-A^TPx\), so</p>
+\[ -\dot P=A^TP+PA-PGP+Q,\qquad P(T)=P_f. \tag{21} \]
+<p>This equation is integrated <em>backward from \(T\)</em>. Reversing that direction without changing the sign solves a different problem.</p>
+<ol class="walk">
+<li><b>A nonlinear matrix equation hidden inside a linear flow.</b> Let a symplectic transition from time \(t_0\) to \(t_1\) have blocks \(\begin{pmatrix}x_1\\\lambda_1\end{pmatrix}=\begin{pmatrix}a&amp;b\\c&amp;d\end{pmatrix}\begin{pmatrix}x_0\\\lambda_0\end{pmatrix}\). If \(\lambda_0=P_0x_0\), then \(x_1=(a+bP_0)x_0\), \(\lambda_1=(c+dP_0)x_0\). Whenever \(a+bP_0\) is invertible, the propagated graph is
+\[ P_1=(c+dP_0)(a+bP_0)^{-1}. \tag{22} \]
+This fractional-linear (Möbius) update is the graph-coordinate version of a linear state–costate transition. A symplectic map takes Lagrangian subspaces to Lagrangian subspaces, so \(P_1\) remains symmetric whenever this chart exists. Symplecticity <em>alone</em> does not guarantee positive semidefiniteness for arbitrary maps, time directions, or initial graphs.</li>
+<li><b>Terminal condition in the constant-coefficient case.</b> Propagate <em>from \(T\) back to \(t\)</em>:
+\[ \begin{pmatrix}X(t)\\Y(t)\end{pmatrix}=e^{(t-T)F_L}\begin{pmatrix}I\\P_f\end{pmatrix},\qquad P(t)=Y(t)X(t)^{-1}. \tag{23} \]
+The sign \(t-T\le0\) is essential. If the top block loses invertibility, the subspace may remain well defined even though this graph coordinate becomes singular. For standard finite-horizon LQR with the stated nonnegative costs, the value remains finite on a finite interval; graph singularities are more general Riccati phenomena, not inevitable LQR blow-up.</li>
+<li><b>A complete scalar finite-horizon calculation.</b> For \(\dot x=u\), \(Q=R=1\), and \(P_f=0\), set \(\tau=T-t\ge0\). Here \(F_L=\begin{pmatrix}0&amp;-1\\-1&amp;0\end{pmatrix}\) and \(F_L^2=I\), giving
+\[ e^{-\tau F_L}=\begin{pmatrix}\cosh\tau&amp;\sinh\tau\\\sinh\tau&amp;\cosh\tau\end{pmatrix}. \tag{24} \]
+Apply it to the terminal graph \(\begin{pmatrix}1\\0\end{pmatrix}\): \(X=\cosh\tau\), \(Y=\sinh\tau\), \(P(t)=\tanh(T-t)\). Indeed \(\dot P=P^2-1\), \(P(T)=0\), and \(P(t)\to1\) as the remaining horizon grows. The corresponding feedback is \(u=-\tanh(T-t)x\). With no terminal penalty, control weakens as the endpoint approaches because there is less future state cost left to avoid.</li>
+<li><b>Numerical limitation.</b> Long products of state–costate transitions contain both growing and decaying modes. Forming one huge exponential and dividing its blocks can lose accuracy. Subspace reorthogonalization, graph reinitialization, or specialized Riccati methods are preferable for difficult long horizons.</li>
+</ol>
+
+<div class="lab" id="fhLab">
+<div class="row"><small>Experiment 7 · the scalar finite-horizon graph P(t) = tanh(T − t)</small><button id="resetFh" style="margin-left:auto">Reset to τ = 1</button></div>
+<p>Remaining horizon \(\tau=T-t\). At \(\tau=0\) the terminal penalty is zero; as \(\tau\to\infty\), \(P\) saturates at \(1\), the infinite-horizon value for \(\dot x=u\), \(Q=R=1\).</p>
+<div class="controls">
+  <div class="row"><label for="fhTau">Remaining horizon τ = T − t</label><input id="fhTau" type="range" min="0" max="4" step="0.02" value="1"><output id="fhTauOut"></output></div>
+</div>
+<svg viewBox="0 0 720 280" id="fhPlot" role="img" aria-label="Plot of P(t) = tanh of remaining horizon with a marker at the selected horizon"></svg>
+<output id="fhOut" aria-live="polite"></output>
+<details><summary>Worked check · τ = 1</summary>\(e^{-F_L}=\begin{pmatrix}\cosh1&amp;\sinh1\\\sinh1&amp;\cosh1\end{pmatrix}=\begin{pmatrix}1.543081&amp;1.175201\\1.175201&amp;1.543081\end{pmatrix}\). Applied to \((1,0)\), \(P=1.175201/1.543081=0.761594=\tanh1\). The Möbius formula \((c\cdot1+d\cdot0)/(a\cdot1+b\cdot0)\)? With terminal \(P_f=0\), the graph starts at \((X,Y)=(1,0)\), so the ratio is \(Y/X=\tanh\tau\); consistent with Eq. 23.</details>
+<details><summary>Check · small and large horizon</summary>For small \(\tau\), \(P\approx\tau-\tau^3/3\); the value is \(V\approx\frac12 x^2\tau\). For large \(\tau\), \(P\to1\), which is the scalar infinite-horizon algebraic Riccati solution \(P=1\) for \(A=0,B=1,Q=R=1\). The feedback \(u=-P x\) keeps the control weak near the terminal time.</details>
+</div>
+</section>
+
+<section id="discrete">
+<div class="label">Question 4 · discrete time and matrix pencils</div>
+<h2>Discrete-time control: symplectic matrices and pencils</h2>
+<p>For \(x_{k+1}=Ax_k+Bu_k\) with stage cost \(\frac12(x_k^TQx_k+u_k^TRu_k)\), the optimality conditions are</p>
+\[ u_k=-R^{-1}B^T\lambda_{k+1},\qquad \lambda_k=Qx_k+A^T\lambda_{k+1}. \tag{25} \]
+<p>Again put \(G=BR^{-1}B^T\). Then \(x_{k+1}=Ax_k-G\lambda_{k+1}\). Notice the mixed time indices: replacing \(\lambda_{k+1}\) by \(\lambda_k\) does not give the correct discrete optimality equations.</p>
+<ol class="walk">
+<li><b>When A is invertible: an ordinary symplectic transfer.</b> Eliminate \(\lambda_{k+1}=A^{-T}(\lambda_k-Qx_k)\) to obtain
+\[ \begin{pmatrix}x_{k+1}\\\lambda_{k+1}\end{pmatrix}=S_d\begin{pmatrix}x_k\\\lambda_k\end{pmatrix},\qquad S_d=\begin{pmatrix}A+GA^{-T}Q&amp;-GA^{-T}\\-A^{-T}Q&amp;A^{-T}\end{pmatrix}. \tag{26} \]
+It is symplectic; one proof factors it as
+\[ S_d=\begin{pmatrix}I&amp;-G\\0&amp;I\end{pmatrix}\begin{pmatrix}A&amp;0\\0&amp;A^{-T}\end{pmatrix}\begin{pmatrix}I&amp;0\\-Q&amp;I\end{pmatrix}. \tag{27} \]
+Each factor is one of the blocks in (5). On an invariant graph \(\lambda_k=Px_k\),
+\[ x_{k+1}=(I+GP)^{-1}Ax_k=(A-BK)x_k,\qquad K=(R+B^TPB)^{-1}B^TPA. \tag{28} \]
+Substitution in the costate equation yields
+\[ P=Q+A^TP(I+GP)^{-1}A=Q+A^TPA-A^TPB(R+B^TPB)^{-1}B^TPA. \tag{29} \]
+This is the DARE. The stabilizing graph selects the eigenvalues of \(S_d\) <em>inside the unit circle</em>; their reciprocals lie outside. Continuous-time stability uses the left half-plane, not the unit disk.</li>
+<li><b>Singular dynamics: do not force an inverse that does not exist.</b> Many legitimate systems have singular \(A\), including sampled models with zero modes. Keep the optimality relations as a matrix pair:
+\[ M\begin{pmatrix}x_k\\\lambda_k\end{pmatrix}=L\begin{pmatrix}x_{k+1}\\\lambda_{k+1}\end{pmatrix},\qquad M=\begin{pmatrix}A&amp;0\\-Q&amp;I\end{pmatrix},\quad L=\begin{pmatrix}I&amp;G\\0&amp;A^T\end{pmatrix}. \tag{30} \]
+Direct multiplication gives the symplectic-pair identity
+\[ MJM^T=LJL^T=\begin{pmatrix}0&amp;A\\-A^T&amp;0\end{pmatrix}. \tag{31} \]
+The generalized eigenproblem \(Mv=\mu Lv\) describes its modes. If \(L\) is invertible it reduces to \(S_d=L^{-1}M\); otherwise use the pencil \(M-\mu L\) and a generalized Schur/QZ method. Under the standard discrete stabilizability and detectability assumptions, its stable deflating subspace represents the stabilizing solution. Production solvers may use an <em>extended</em> pencil rather than this reduced pair. QZ isolates a stable deflating subspace without forming \(L^{-1}M\).</li>
+</ol>
+
+<div class="lab" id="discLab">
+<div class="row"><small>Experiment 8 · symplectic pair and DARE on an asymmetric example</small></div>
+<p>Data: \(A=\begin{pmatrix}1.1&amp;0.3\\-0.1&amp;0.8\end{pmatrix}\), \(B=\begin{pmatrix}0.2\\1\end{pmatrix}\), \(Q=\mathrm{diag}(2,0.7)\), \(R=1.3\). Switch to a singular \(A=\begin{pmatrix}1&amp;0.4\\0&amp;0\end{pmatrix}\) to see why the pencil is kept.</p>
+<div class="controls">
+  <div class="row"><label for="discMode">Dynamics A</label><select id="discMode"><option value="inv">invertible A (exam above)</option><option value="sing">singular A (pair only)</option></select></div>
+</div>
+<output id="discOut" aria-live="polite"></output>
+<details><summary>Worked check · invertible case</summary>\(G=BB^T/1.3=\begin{pmatrix}0.030769&amp;0.153846\\0.153846&amp;0.769231\end{pmatrix}\), \(\det L=0.91\), \(\|MJM^T-LJL^T\|_F=0\), \(\|S_d^TJS_d-J\|_F\approx1.5\times10^{-16}\). The DARE solution is \(P\approx\begin{pmatrix}8.698550&amp;1.816849\\1.816849&amp;1.629098\end{pmatrix}\), \(K\approx(0.927366,0.664607)\); the closed-loop eigenvalues are about \(0.5250\pm0.1412\mathrm{i}\), modulus \(0.5436&lt;1\), and the graph residual is about \(2.4\times10^{-15}\). In the singular case, \(\det L=0\) yet \(\|MJM^T-LJL^T\|_F=0\); the pencil remains valid even though \(S_d=L^{-1}M\) cannot be formed.</details>
+</div>
+</section>
+
+<section id="check">
+<div class="label">Question 5 and 6 · what to check, and test understanding</div>
+<h2>What to check in practice, and what we have proved</h2>
+<div class="result"><b>In plain words.</b> Symplectic maps preserve the canonical pairing between coordinates and conjugate momenta, not merely volume or lengths. A Hamiltonian generator produces a symplectic flow, and the LQR state–costate flow is Hamiltonian; optimality selects a stable Lagrangian graph \(\lambda=Px\), whose symmetry and Riccati equation follow from that geometry. Physics uses the whole flow; optimal control selects the stable graph inside it.</div>
+<ol class="walk">
+<li><b>Coordinates first.</b> Identify the ordering and the actual canonical variables. Interleaving \((q_1,p_1,q_2,p_2,\dots)\) permutes \(J\); positions and velocities may require a different form. A failed test with the wrong \(J\) says little.</li>
+<li><b>Test the right object.</b> For a transition test \(S^TJS-J\); for a generator test \(F^TJ+JF\); for a pair test \(MJM^T-LJL^T\). Evaluate scaled residuals, not exact floating-point equality. For example,
+\[ r_S=\frac{\|S^TJS-J\|_F}{\|S\|_2^2\|J\|_F+\|J\|_F}. \tag{32} \]
+A small residual is a useful diagnostic, not a certificate of a small distance to the symplectic group when matrices are badly scaled or ill-conditioned.</li>
+<li><b>For Riccati solutions, also test the branch.</b> Check symmetry, the CARE/DARE residual, and the poles of \(A-BK\). A zero equation residual does not distinguish the stabilizing and destabilizing solutions. Poor separation near the imaginary axis or unit circle, and an ill-conditioned upper subspace block, make the problem numerically sensitive.</li>
+<li><b>Check the numerical claims.</b> Each numerical example can be checked directly from the formulas in its section: the four-dimensional counterexample; the oscillator's exact modified invariant and both sides of the step-size stability boundary; the exact double-integrator LQR solution; the finite-horizon hyperbolic formula; an asymmetric discrete-time graph; a singular-dynamics pair; and the optical transfer identity. No simulation-derived number is used as an independent expected answer.</li>
+</ol>
+
+<h3>Three questions to test understanding</h3>
+<details><summary>1 · Does a symplectic squeeze preserve oscillator energy?</summary>No: \((1,0)\) becomes \((2,0)\), so \((q^2+p^2)/2\) increases from \(1/2\) to \(2\) although canonical area stays fixed. Symplecticity preserves canonical pairings, not every quadratic form.</details>
+<details><summary>2 · Can every pole of a symplectic matrix be strictly inside the unit circle?</summary>No: reciprocal pairing forbids it. A closed-loop controller contracts on a stable graph, not throughout the entire state–costate space.</details>
+<details><summary>3 · Why is the LQR value Hessian symmetric?</summary>The value is a scalar Hessian; equivalently, its graph is Lagrangian. The latter explanation remains visible even when computing the solution from an invariant subspace.</details>
+<details><summary>4 · Why does determinant one fail in 4D?</summary>Volume is a single scalar; canonical pairing has multiple planes. \(D=\mathrm{diag}(2,1,1,1/2)\) stretches one canonical plane by \(2\) and shrinks the other by \(1/2\), keeping determinant one but changing \(\omega(De_1,De_3)\) from \(1\) to \(2\).</details>
+<div class="insight takeaway"><b>The unifying picture.</b> Canonical pairing → Hamiltonian generator → symplectic flow → preserved Lagrangian subspaces → symmetric Riccati graphs. Physics uses the full flow; optimal control selects the stable graph inside it.</div>
+</section>
+
+<section id="sources">
+<div class="label">Sources and further reading</div>
+<h2>Where the claims come from</h2>
+<ul>
+<li><b>Geometric numerical integration and backward error analysis:</b> E. Hairer, <em>Geometric Numerical Integration: Lecture 2, Symplectic Integrators</em> (2010); E. Hairer, C. Lubich, and G. Wanner, <em>Geometric Numerical Integration</em>, 2nd ed., Springer, 2006, DOI <a href="https://doi.org/10.1007/3-540-30666-8">10.1007/3-540-30666-8</a>.</li>
+<li><b>LQR, CARE, and the Hamiltonian state–costate view:</b> R. Tedrake, <em>Underactuated Robotics: Linear Quadratic Regulators</em>, <a href="https://underactuated.mit.edu/lqr.html">underactuated.mit.edu/lqr.html</a>.</li>
+<li><b>Schur method for algebraic Riccati equations:</b> A. J. Laub, “A Schur Method for Solving Algebraic Riccati Equations,” <em>IEEE Transactions on Automatic Control</em> 24(6):913–921, 1979, DOI <a href="https://doi.org/10.1109/TAC.1979.1102178">10.1109/TAC.1979.1102178</a>; SciPy notes for <code>solve_continuous_are</code> and <code>solve_discrete_are</code>.</li>
+<li><b>Paraxial optics:</b> R. Paschotta, “ABCD Matrix,” <a href="https://www.rp-photonics.com/abcd_matrix.html">rp-photonics.com/abcd_matrix.html</a>.</li>
+<li><b>Quadratic quantum mechanics and Gaussian states:</b> C. Weedbrook et al., “Gaussian Quantum Information,” arXiv <a href="https://arxiv.org/abs/1110.3234">1110.3234</a>.</li>
+<li><b>Local checks:</b> every numerical example in the lesson is derived from the matrices and formulas shown; the interactive labs recompute the invariants and residuals live.</li>
+</ul>
+</section>
+</main>
+<footer>Mathematics · Symplectic matrices · visual-first lesson. <a href="../../index.html">All notes</a></footer>
+<script>
+window.addEventListener("DOMContentLoaded", function () {
+  var $ = function (id) { return document.getElementById(id); };
+  function fmt(x, n) { return L.fmt(x, n === undefined ? 4 : n); }
+  function mm(A, B) {
+    var n = A.length, m = B[0].length, k = B.length, C = [];
+    for (var i = 0; i < n; i++) { C.push([]); for (var j = 0; j < m; j++) { var s = 0; for (var t = 0; t < k; t++) s += A[i][t] * B[t][j]; C[i].push(s); } }
+    return C;
+  }
+  function tr(A) { var C = []; for (var j = 0; j < A[0].length; j++) { C.push([]); for (var i = 0; i < A.length; i++) C[j].push(A[i][j]); } return C; }
+  function eye(n) { var I = []; for (var i = 0; i < n; i++) { I.push([]); for (var j = 0; j < n; j++) I[i].push(i === j ? 1 : 0); } return I; }
+  function scaleM(A, c) { return A.map(function (r) { return r.map(function (x) { return c * x; }); }); }
+  function addM(A, B) { return A.map(function (r, i) { return r.map(function (x, j) { return x + B[i][j]; }); }); }
+  function subM(A, B) { return A.map(function (r, i) { return r.map(function (x, j) { return x - B[i][j]; }); }); }
+  function fro(A) { var s = 0; A.forEach(function (r) { r.forEach(function (x) { s += x * x; }); }); return Math.sqrt(s); }
+  function detG(A) {
+    var n = A.length, M = A.map(function (r) { return r.slice(); }), d = 1;
+    for (var c = 0; c < n; c++) {
+      var piv = c; for (var r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[piv][c])) piv = r;
+      if (Math.abs(M[piv][c]) < 1e-14) return 0;
+      if (piv !== c) { var tmp = M[c]; M[c] = M[piv]; M[piv] = tmp; d = -d; }
+      d *= M[c][c];
+      for (var r2 = c + 1; r2 < n; r2++) { var f = M[r2][c] / M[c][c]; for (var j = c; j < n; j++) M[r2][j] -= f * M[c][j]; }
+    }
+    return d;
+  }
+  function invN(A) {
+    var n = A.length, M = A.map(function (r, i) { return r.concat(eye(n)[i]); });
+    for (var c = 0; c < n; c++) {
+      var piv = c; for (var r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[piv][c])) piv = r;
+      if (Math.abs(M[piv][c]) < 1e-14) return null;
+      var tmp = M[c]; M[c] = M[piv]; M[piv] = tmp;
+      var d = M[c][c]; M[c] = M[c].map(function (x) { return x / d; });
+      for (var r2 = 0; r2 < n; r2++) if (r2 !== c) { var f = M[r2][c]; M[r2] = M[r2].map(function (x, j) { return x - f * M[c][j]; }); }
+    }
+    return M.map(function (r) { return r.slice(n); });
+  }
+  function inv2(A) { return invN(A); }
+  function expm4(A, t) {
+    var n = A.length, B = scaleM(A, t), norm = 0;
+    B.forEach(function (r) { var s = 0; r.forEach(function (x) { s += Math.abs(x); }); norm = Math.max(norm, s); });
+    var s = Math.max(0, Math.min(20, Math.ceil(Math.log2(Math.max(1, norm)))));
+    B = scaleM(B, 1 / Math.pow(2, s));
+    var R = eye(n), term = eye(n);
+    for (var k = 1; k <= 35; k++) { term = scaleM(mm(term, B), 1 / k); R = addM(R, term); }
+    for (var q = 0; q < s; q++) R = mm(R, R);
+    return R;
+  }
+  var J = [[0, 1], [-1, 0]];
+  var J4 = [[0, 0, 1, 0], [0, 0, 0, 1], [-1, 0, 0, 0], [0, -1, 0, 0]];
+  function symDefect(S, Jm) { return fro(subM(mm(mm(tr(S), Jm), S), Jm)); }
+  function genDefect(F, Jm) { return fro(addM(mm(tr(F), Jm), mm(Jm, F))); }
+
+  /* Experiment 1: squeeze and shear */
+  function drawGeom() {
+    var a = Number($("gA").value), sh = Number($("gS").value);
+    $("gAOut").textContent = fmt(a, 2); $("gSOut").textContent = fmt(sh, 2);
+    var S = [[a, sh], [0, 1 / a]], det = a * (1 / a), d = symDefect(S, J);
+    $("geomOut").textContent =
+      "S = [[ " + fmt(a, 2) + ", " + fmt(sh, 2) + " ], [ 0, " + fmt(1 / a, 3) + " ]]" +
+      "\ndet S = " + fmt(det, 5) + "   ||S^T J S - J||_F = " + d.toExponential(2) +
+      "\ncanonical area of the unit disk image = pi * det = " + fmt(Math.PI * Math.abs(det), 5) +
+      "\nenergy of (1,0): H before = 0.5, H after = " + fmt(0.5 * a * a, 4) + " (ratio " + fmt(a * a, 3) + ")" +
+      "\neigenvalues of S: " + fmt(a, 3) + " and " + fmt(1 / a, 3);
+    var cx = 360, cy = 165, sc = 70;
+    var X = function (x) { return cx + sc * x; }, Y = function (y) { return cy - sc * y; };
+    var s = '<rect x="20" y="15" width="680" height="300" fill="#fff" stroke="#d7ded9"/>';
+    [-2, -1, 1, 2].forEach(function (v) {
+      s += '<line x1="' + X(v) + '" x2="' + X(v) + '" y1="25" y2="305" stroke="#eef2ee"/><line x1="40" x2="680" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="#eef2ee"/>';
+    });
+    s += '<line x1="40" x2="680" y1="' + cy + '" y2="' + cy + '" stroke="#485f66"/><line x1="' + cx + '" x2="' + cx + '" y1="25" y2="305" stroke="#485f66"/>';
+    s += '<text x="675" y="' + (cy + 16) + '" text-anchor="end" style="font-size:11px">q</text><text x="' + (cx + 8) + '" y="32" style="font-size:11px">p</text>';
+    var circ = [];
+    for (var k = 0; k <= 120; k++) { var t = k / 120 * 2 * Math.PI; circ.push([Math.cos(t), Math.sin(t)]); }
+    s += '<path d="' + L.poly(circ.map(function (p) { return [X(p[0]), Y(p[1])]; })) + '" fill="none" stroke="#8aa29c" stroke-width="1.6" stroke-dasharray="6 4"/>';
+    var img = circ.map(function (p) { return [a * p[0] + sh * p[1], (1 / a) * p[1]]; });
+    s += '<polygon points="' + img.map(function (p) { return X(p[0]) + ',' + Y(p[1]); }).join(' ') + '" fill="#bfe3dc" fill-opacity="0.55" stroke="#08685e" stroke-width="2.2"/>';
+    s += '<line x1="' + cx + '" y1="' + cy + '" x2="' + X(a) + '" y2="' + cy + '" stroke="#c68130" stroke-width="2.4"/>';
+    s += '<circle cx="' + X(a) + '" cy="' + cy + '" r="5" fill="#c68130"/><text x="' + (X(a) + 8) + '" y="' + (cy - 8) + '" fill="#c68130">(1,0) → (' + fmt(a, 2) + ', 0)</text>';
+    s += '<text x="' + (cx - 10) + '" y="' + (cy + 17) + '" style="font-size:11px">O</text>';
+    $("geomPlot").innerHTML = s;
+  }
+  $("gA").addEventListener("input", drawGeom); $("gS").addEventListener("input", drawGeom);
+  $("resetGeom").addEventListener("click", function () { $("gA").value = 2; $("gS").value = 0; drawGeom(); });
+
+  /* Experiment 2: 2x2 tester and 4D trap */
+  var trapMode = false;
+  var matIds = ["m11", "m12", "m21", "m22"];
+  function drawMat() {
+    matIds.forEach(function (id) { $(id + "Out").textContent = fmt(Number($(id).value), 2); });
+    var sOut = "";
+    if (trapMode) {
+      $("matCtrls").style.opacity = "0.45";
+      $("trapBtn").textContent = "Back to the 2×2 matrix";
+      var D = [[2, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 0.5]];
+      var d4 = symDefect(D, J4);
+      sOut = "4D trap: D = diag(2, 1, 1, 1/2) in ordering (q1,q2,p1,p2)" +
+        "\ndet D = " + fmt(detG(D), 5) + "   (volume preserved)" +
+        "\n||D^T J D - J||_F = " + fmt(d4, 6) + "   -> NOT symplectic" +
+        "\nomega(D e1, D e3) = " + fmt(D[0][0] * D[2][2], 2) + "  versus  omega(e1,e3) = 1";
+      var s = '<rect x="20" y="15" width="680" height="270" fill="#fff" stroke="#d7ded9"/>';
+      s += '<text x="40" y="42" style="font-size:12px" fill="#485f66">4D D = diag(2, 1, 1, 1/2): det = 1, canonical pairing broken</text>';
+      var vals = [2, 1, 1, 0.5], labels = ["q₁ scaled ×2", "q₂ ×1", "p₁ ×1", "p₂ ×1/2"];
+      vals.forEach(function (v, i) {
+        var x = 100 + i * 145, h = v / 2.5 * 170;
+        s += '<rect x="' + x + '" y="' + (240 - h) + '" width="65" height="' + h + '" fill="' + (i === 0 ? "#b24b34" : i === 3 ? "#8a4fd0" : "#bfd0c6") + '" rx="4"/>';
+        s += '<text x="' + (x + 32) + '" y="' + (232 - h) + '" text-anchor="middle" style="font-size:11px">' + v + '</text>';
+        s += '<text x="' + (x + 32) + '" y="262" text-anchor="middle" style="font-size:11px">' + labels[i] + '</text>';
+      });
+      s += '<line x1="80" x2="660" y1="172" y2="172" stroke="#485f66" stroke-dasharray="5 4"/><text x="655" y="166" text-anchor="end" style="font-size:10px">unit scaling</text>';
+      $("matPlot").innerHTML = s;
+    } else {
+      $("matCtrls").style.opacity = "1";
+      $("trapBtn").textContent = "Test the 4D trap D = diag(2,1,1,1/2)";
+      var S = [[Number($("m11").value), Number($("m12").value)], [Number($("m21").value), Number($("m22").value)]];
+      var det = S[0][0] * S[1][1] - S[0][1] * S[1][0], d = symDefect(S, J);
+      sOut = "S = [[ " + fmt(S[0][0], 2) + ", " + fmt(S[0][1], 2) + " ], [ " + fmt(S[1][0], 2) + ", " + fmt(S[1][1], 2) + " ]]" +
+        "\ndet S = " + fmt(det, 5) + "   ||S^T J S - J||_F = " + d.toExponential(2) +
+        "\nsymplectic? " + (d < 1e-9 ? "YES (for 2x2, det = 1 is equivalent)" : "NO") +
+        "\nimage area of unit square = |det S| = " + fmt(Math.abs(det), 4) + "   canonical area = det S = " + fmt(det, 4);
+      var cx = 360, cy = 160, sc = 70;
+      var X = function (x) { return cx + sc * x; }, Y = function (y) { return cy - sc * y; };
+      var s = '<rect x="20" y="15" width="680" height="270" fill="#fff" stroke="#d7ded9"/>';
+      [-2, -1, 1, 2].forEach(function (v) {
+        s += '<line x1="' + X(v) + '" x2="' + X(v) + '" y1="25" y2="275" stroke="#eef2ee"/><line x1="40" x2="680" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="#eef2ee"/>';
+      });
+      s += '<line x1="40" x2="680" y1="' + cy + '" y2="' + cy + '" stroke="#485f66"/><line x1="' + cx + '" x2="' + cx + '" y1="25" y2="275" stroke="#485f66"/>';
+      var vs = [[0, 0], [1, 0], [1, 1], [0, 1]];
+      var mapped = vs.map(function (p) { return [S[0][0] * p[0] + S[0][1] * p[1], S[1][0] * p[0] + S[1][1] * p[1]]; });
+      s += '<polygon points="' + vs.map(function (p) { return X(p[0]) + ',' + Y(p[1]); }).join(' ') + '" fill="none" stroke="#8aa29c" stroke-dasharray="5 4"/>';
+      s += '<polygon points="' + mapped.map(function (p) { return X(p[0]) + ',' + Y(p[1]); }).join(' ') + '" fill="#bfe3dc" fill-opacity="0.55" stroke="#08685e" stroke-width="2"/>';
+      s += '<text x="660" y="260" text-anchor="end" style="font-size:11px" fill="#485f66">unit square (dashed) and its image (teal)</text>';
+      $("matPlot").innerHTML = s;
+    }
+    $("matOut").textContent = sOut;
+  }
+  matIds.forEach(function (id) { $(id).addEventListener("input", function () { trapMode = false; drawMat(); }); });
+  $("trapBtn").addEventListener("click", function () { trapMode = !trapMode; drawMat(); });
+
+  /* Experiment 3: oscillator integrators */
+  function drawOsc() {
+    var h = Number($("oscH").value);
+    $("oscHOut").textContent = fmt(h, 2);
+    var qE = 1, pE = 0, qS = 1, pS = 0;
+    var ePath = [[1, 0]], sPath = [[1, 0]], eH = [1], sH = [1];
+    var sMin = 1, sMax = 1;
+    for (var k = 1; k <= 300; k++) {
+      var qn = qE + h * pE, pn = pE - h * qE; qE = qn; pE = pn;
+      var ps = pS - h * qS, qs = qS + h * ps; qS = qs; pS = ps;
+      var He = qE * qE + pE * pE, Hs = qS * qS + pS * pS;
+      eH.push(He); sH.push(Hs);
+      if (k <= 100) ePath.push([qE, pE]);
+      sPath.push([qS, pS]);
+      if (Hs < sMin) sMin = Hs; if (Hs > sMax) sMax = Hs;
+    }
+    var eFinal = eH[300], sMinRatio = sMin, sMaxRatio = sMax;
+    var trS = 2 - h * h, rho;
+    if (Math.abs(trS) <= 2) rho = 1;
+    else { var disc = Math.sqrt(trS * trS - 4); rho = Math.max(Math.abs((trS + disc) / 2), Math.abs((trS - disc) / 2)); }
+    $("oscOut").textContent =
+      "h = " + fmt(h, 2) + "   explicit Euler H_300/H_0 = " + (eFinal > 1e6 ? eFinal.toExponential(4) : fmt(eFinal, 4)) +
+      "\nsymplectic Euler H/H_0 range over 300 steps = [" + fmt(sMinRatio, 5) + ", " + fmt(sMaxRatio, 5) + "]" +
+      "\nmodified-energy bounds 1/(1+h/2), 1/(1-h/2) = [" + fmt(1 / (1 + h / 2), 5) + ", " + fmt(1 / (1 - h / 2), 5) + "]" +
+      "\nspectral radius of S_h = " + fmt(rho, 5) + (Math.abs(h) < 2 ? "   (stable: |h| < 2)" : (Math.abs(h) > 2 ? "   (UNSTABLE: |h| > 2)" : "   (boundary |h| = 2)")) +
+      (Math.abs(h - 0.2) < 1e-9 ? "\ncheck at h=0.2: 1.04^300 = 128825.486; bounds [0.90909, 1.11111]" : "");
+    // draw
+    var s = '<rect x="20" y="15" width="680" height="310" fill="#fff" stroke="#d7ded9"/>';
+    s += '<rect x="40" y="30" width="310" height="260" fill="#fff" stroke="#d7ded9"/>';
+    s += '<rect x="380" y="30" width="300" height="260" fill="#fff" stroke="#d7ded9"/>';
+    var cx = 195, cy = 160;
+    var maxR = 1;
+    ePath.forEach(function (p) { maxR = Math.max(maxR, Math.hypot(p[0], p[1])); });
+    sPath.forEach(function (p) { maxR = Math.max(maxR, Math.hypot(p[0], p[1])); });
+    var R = Math.min(9, Math.max(1.6, 1.08 * maxR)), sc = 115 / R;
+    var X = function (x) { return Math.max(48, Math.min(342, cx + sc * x)); };
+    var Y = function (y) { return Math.max(36, Math.min(284, cy - sc * y)); };
+    s += '<clipPath id="oscClip"><rect x="42" y="32" width="306" height="256"/></clipPath><g clip-path="url(#oscClip)">';
+    s += '<line x1="45" x2="345" y1="' + cy + '" y2="' + cy + '" stroke="#e5ebe7"/><line x1="' + cx + '" x2="' + cx + '" y1="35" y2="285" stroke="#e5ebe7"/>';
+    var exact = [];
+    for (var a = 0; a <= 120; a++) { var t = a / 120 * 2 * Math.PI; exact.push([Math.cos(t), Math.sin(t)]); }
+    s += '<path d="' + L.poly(exact.map(function (p) { return [X(p[0]), Y(p[1])]; })) + '" fill="none" stroke="#1f6fb2" stroke-width="1.6" stroke-dasharray="5 4"/>';
+    s += '<path d="' + L.poly(ePath.map(function (p) { return [X(p[0]), Y(p[1])]; })) + '" fill="none" stroke="#b24b34" stroke-width="1.8"/>';
+    s += '<path d="' + L.poly(sPath.map(function (p) { return [X(p[0]), Y(p[1])]; })) + '" fill="none" stroke="#08685e" stroke-width="1.8"/>';
+    s += '</g>';
+    s += '<text x="195" y="305" text-anchor="middle" style="font-size:10px">phase portrait, 100 Euler steps</text>';
+    // energy log
+    var maxLog = 1.2;
+    for (var k2 = 0; k2 <= 300; k2 += 5) { maxLog = Math.max(maxLog, Math.log10(Math.max(1e-12, eH[k2])) + 0.15, Math.log10(Math.max(1e-12, sH[k2])) + 0.15); }
+    var minLog = -0.5;
+    var EX = function (k) { return 400 + k / 300 * 260; };
+    var EY = function (v) { return 265 - (Math.max(minLog, Math.min(maxLog, Math.log10(Math.max(1e-12, v)))) - minLog) / (maxLog - minLog) * 215; };
+    s += '<line x1="400" x2="660" y1="265" y2="265" stroke="#485f66"/><line x1="400" x2="400" y1="50" y2="265" stroke="#485f66"/>';
+    s += '<line x1="400" x2="660" y1="' + EY(1) + '" y2="' + EY(1) + '" stroke="#1f6fb2" stroke-dasharray="5 4"/>';
+    for (var k3 = 0; k3 <= 300; k3 += 2) {
+      s += '<line x1="' + EX(k3) + '" x2="' + EX(k3 + 2 > 300 ? k3 : k3 + 2) + '" y1="' + EY(eH[k3]) + '" y2="' + EY(eH[Math.min(300, k3 + 2)]) + '" stroke="#b24b34" stroke-width="1.5"/>';
+      s += '<line x1="' + EX(k3) + '" x2="' + EX(k3 + 2 > 300 ? k3 : k3 + 2) + '" y1="' + EY(sH[k3]) + '" y2="' + EY(sH[Math.min(300, k3 + 2)]) + '" stroke="#08685e" stroke-width="1.5"/>';
+    }
+    s += '<text x="530" y="305" text-anchor="middle" style="font-size:10px">energy H_k/H_0 (log), 300 steps</text>';
+    s += '<text x="408" y="' + (EY(1) - 5) + '" style="font-size:10px" fill="#1f6fb2">1</text>';
+    $("oscPlot").innerHTML = s;
+  }
+  $("oscH").addEventListener("input", drawOsc);
+  $("resetOsc").addEventListener("click", function () { $("oscH").value = 0.2; drawOsc(); });
+
+  /* Experiment 4: optics */
+  function drawOptics() {
+    var ell = Number($("optEll").value), f = Number($("optF").value);
+    $("optEllOut").textContent = fmt(ell, 2); $("optFOut").textContent = fmt(f, 2);
+    var D = [[1, ell], [0, 1]], Lm = [[1, 0], [-1 / f, 1]], O = mm(D, Lm);
+    var det = O[0][0] * O[1][1] - O[0][1] * O[1][0], d = symDefect(O, J);
+    var Sig = [[1, 0.2], [0.2, 0.5]], detS = 0.46;
+    var Sig2 = mm(mm(O, Sig), tr(O));
+    var det2 = Sig2[0][0] * Sig2[1][1] - Sig2[0][1] * Sig2[1][0];
+    $("opticsOut").textContent =
+      "D = [[1, " + fmt(ell, 2) + "], [0, 1]]   L = [[1, 0], [" + fmt(-1 / f, 4) + ", 1]]" +
+      "\nS = D L = [[ " + fmt(O[0][0], 4) + ", " + fmt(O[0][1], 4) + " ], [ " + fmt(O[1][0], 4) + ", " + fmt(O[1][1], 4) + " ]]" +
+      "\ndet S = " + fmt(det, 5) + "   ||S^T J S - J||_F = " + d.toExponential(2) +
+      "\nemittance before sqrt(det Sigma) = " + fmt(Math.sqrt(detS), 6) +
+      "   after sqrt(det(S Sigma S^T)) = " + fmt(Math.sqrt(det2), 6);
+    var s = '<rect x="20" y="15" width="680" height="190" fill="#fff" stroke="#d7ded9"/>';
+    var ay = 110, lx = 320;
+    s += '<line x1="50" x2="680" y1="' + ay + '" y2="' + ay + '" stroke="#485f66"/>';
+    s += '<line x1="' + lx + '" x2="' + lx + '" y1="45" y2="175" stroke="#8a4fd0" stroke-width="3"/><text x="' + (lx + 8) + '" y="55" fill="#8a4fd0" style="font-size:11px">thin lens f=' + fmt(f, 2) + '</text>';
+    s += '<text x="90" y="50" style="font-size:11px" fill="#485f66">drift ℓ=' + fmt(ell, 2) + '</text>';
+    [-45, -22, 0, 22, 45].forEach(function (dy) {
+      var y0 = ay + dy, y1 = ay + dy;
+      var outSlope = -dy / (f * 115);
+      var y2 = y1 + outSlope * 350 * 115 / 100;
+      y2 = Math.max(35, Math.min(185, y2));
+      s += '<line x1="55" x2="' + lx + '" y1="' + y0 + '" y2="' + y1 + '" stroke="#1f6fb2" stroke-width="1.3"/>';
+      s += '<line x1="' + lx + '" x2="675" y1="' + y1 + '" y2="' + y2 + '" stroke="#08685e" stroke-width="1.3"/>';
+    });
+    $("opticsPlot").innerHTML = s;
+  }
+  $("optEll").addEventListener("input", drawOptics); $("optF").addEventListener("input", drawOptics);
+  $("resetOptics").addEventListener("click", function () { $("optEll").value = 0.7; $("optF").value = 1.4; drawOptics(); });
+
+  /* Experiment 5: scalar LQR graph */
+  function drawLqr() {
+    var a = Number($("lqrA").value), b = Number($("lqrB").value);
+    $("lqrAOut").textContent = fmt(a, 2); $("lqrBOut").textContent = fmt(b, 2);
+    var root = Math.sqrt(a * a + b * b);
+    var Pp = (a + root) / (b * b), Pm = (a - root) / (b * b);
+    var closed = a - b * b * Pp;
+    var care = 2 * a * Pp - b * b * Pp * Pp + 1;
+    var F = [[a, -b * b], [-1, -a]];
+    var d = genDefect(F, J);
+    $("lqrOut").textContent =
+      "a = " + fmt(a, 2) + ", b = " + fmt(b, 2) + "   sqrt(a^2+b^2) = " + fmt(root, 4) +
+      "\nP+ = " + fmt(Pp, 6) + "   P- = " + fmt(Pm, 6) +
+      "\nclosed-loop rate A - G P+ = " + fmt(closed, 6) + "   (stable branch)" +
+      "\nCARE residual 2aP - b^2 P^2 + 1 = " + care.toExponential(2) +
+      "\n||F_L^T J + J F_L||_F = " + d.toExponential(2) + "   (Hamiltonian generator)" +
+      (Math.abs(a) < 1e-9 ? "\nat a = 0: P+ = 1/b = " + fmt(Pp, 5) + ", closed-loop rate = -b = " + fmt(closed, 5) : "");
+    var cx = 360, cy = 155, sx = 120, sy = 38;
+    var X = function (x) { return cx + x * sx; }, Yp = function (l) { return cy - l * sy; };
+    var s = '<rect x="20" y="15" width="680" height="270" fill="#fff" stroke="#d7ded9"/>';
+    s += '<line x1="40" x2="680" y1="' + cy + '" y2="' + cy + '" stroke="#485f66"/><line x1="' + cx + '" x2="' + cx + '" y1="30" y2="275" stroke="#485f66"/>';
+    s += '<text x="672" y="' + (cy + 16) + '" text-anchor="end" style="font-size:11px">state x</text><text x="' + (cx + 8) + '" y="38" style="font-size:11px">costate λ</text>';
+    function line(P, col, dash) {
+      var xm = Math.min(1.15, 3.3 / Math.max(1e-9, Math.abs(P)));
+      return '<line x1="' + X(-xm) + '" y1="' + Yp(-P * xm) + '" x2="' + X(xm) + '" y2="' + Yp(P * xm) + '" stroke="' + col + '" stroke-width="2.2"' + (dash ? ' stroke-dasharray="6 4"' : '') + '/>';
+    }
+    s += line(Pp, "#08685e", false);
+    s += line(Pm, "#b24b34", true);
+    [-1, 1].forEach(function (x0) {
+      for (var k = 0; k <= 12; k++) {
+        var t = k * 0.16, xx = x0 * Math.exp(-root * t), ll = Pp * xx;
+        if (Math.abs(xx) <= 1.1 && Math.abs(ll) <= 3.3) s += '<circle cx="' + X(xx) + '" cy="' + Yp(ll) + '" r="2.6" fill="#08685e"/>';
+      }
+    });
+    s += '<text x="40" y="78" fill="#08685e" style="font-size:11px">stable graph λ = P₊ x</text>';
+    s += '<text x="490" y="78" fill="#b24b34" style="font-size:11px">unstable graph λ = P₋ x</text>';
+    $("lqrPlot").innerHTML = s;
+  }
+  $("lqrA").addEventListener("input", drawLqr); $("lqrB").addEventListener("input", drawLqr);
+  $("resetLqr").addEventListener("click", function () { $("lqrA").value = 1; $("lqrB").value = 1; drawLqr(); });
+
+  /* Experiment 6: double integrator verify */
+  function drawDi() {
+    var t = Number($("diT").value);
+    $("diTOut").textContent = fmt(t, 2);
+    var F = [[0, 1, 0, 0], [0, 0, 0, -1], [-1, 0, 0, 0], [0, -1, -1, 0]];
+    var S = expm4(F, t), d = symDefect(S, J4);
+    var s3 = Math.sqrt(3), P = [[s3, 1], [1, s3]];
+    var A = [[0, 1], [0, 0]], G = [[0, 0], [0, 1]];
+    var AGP = subM(A, mm(G, P));
+    var Z = [[1, 0], [0, 1], [s3, 1], [1, s3]];
+    var Z2 = mm(Z, AGP);
+    var FZ = mm(F, Z), graphRes = 0;
+    for (var i = 0; i < 4; i++) for (var j = 0; j < 2; j++) graphRes += Math.pow(FZ[i][j] - Z2[i][j], 2);
+    graphRes = Math.sqrt(graphRes);
+    $("diOut").textContent =
+      "t = " + fmt(t, 3) + "   P = [[ " + fmt(s3, 6) + ", 1 ], [ 1, " + fmt(s3, 6) + " ]]" +
+      "\nK = B^T P = [ 1, " + fmt(s3, 6) + " ]   closed-loop poles = -0.866025 +/- 0.5 i" +
+      "\ngraph identity ||F_L Z - Z(A-GP)||_F = " + graphRes.toExponential(2) +
+      "\nsymplectic flow defect ||e^{tF_L T} J4 e^{tF_L} - J4||_F = " + d.toExponential(2) +
+      "\nA - G P = [[ 0, 1 ], [ -1, " + fmt(-s3, 5) + " ]]";
+  }
+  $("diT").addEventListener("input", drawDi);
+  $("resetDi").addEventListener("click", function () { $("diT").value = 0.37; drawDi(); });
+
+  /* Experiment 7: finite horizon */
+  function drawFh() {
+    var tau = Number($("fhTau").value);
+    $("fhTauOut").textContent = fmt(tau, 2);
+    var P = Math.tanh(tau), X = Math.cosh(tau), Y = Math.sinh(tau);
+    $("fhOut").textContent =
+      "tau = T - t = " + fmt(tau, 3) + "   P = tanh(tau) = " + fmt(P, 6) +
+      "\ne^{-tau F_L} = [[ cosh, sinh ], [ sinh, cosh ]] = [[ " + fmt(X, 6) + ", " + fmt(Y, 6) + " ], [ " + fmt(Y, 6) + ", " + fmt(X, 6) + " ]]" +
+      "\nMobius ratio Y / X = " + fmt(Y / X, 6) + "   difference = " + (P - Y / X).toExponential(2);
+    var x0 = 70, x1 = 670, y0 = 230, y1 = 40;
+    var Xp = function (v) { return x0 + v / 4 * (x1 - x0); };
+    var Yp = function (v) { return y0 - v * (y0 - y1); };
+    var s = '<rect x="20" y="15" width="680" height="250" fill="#fff" stroke="#d7ded9"/>';
+    s += '<line x1="' + x0 + '" x2="' + x1 + '" y1="' + y0 + '" y2="' + y0 + '" stroke="#485f66"/><line x1="' + x0 + '" x2="' + x0 + '" y1="' + y1 + '" y2="' + y0 + '" stroke="#485f66"/>';
+    s += '<line x1="' + x0 + '" x2="' + x1 + '" y1="' + Yp(1) + '" y2="' + Yp(1) + '" stroke="#cbd5cd" stroke-dasharray="5 4"/><text x="' + (x1 - 4) + '" y="' + (Yp(1) - 5) + '" text-anchor="end" style="font-size:10px">P = 1</text>';
+    [0, 1, 2, 3, 4].forEach(function (v) { s += '<text x="' + Xp(v) + '" y="' + (y0 + 18) + '" text-anchor="middle" style="font-size:11px">' + v + '</text>'; });
+    [0, 0.5, 1].forEach(function (v) { s += '<text x="' + (x0 - 8) + '" y="' + (Yp(v) + 4) + '" text-anchor="end" style="font-size:11px">' + v + '</text>'; });
+    var pts = [];
+    for (var k = 0; k <= 200; k++) { var tt = k / 200 * 4; pts.push([Xp(tt), Yp(Math.tanh(tt))]); }
+    s += '<path d="' + L.poly(pts) + '" fill="none" stroke="#08685e" stroke-width="2.6"/>';
+    s += '<line x1="' + Xp(tau) + '" x2="' + Xp(tau) + '" y1="' + y1 + '" y2="' + y0 + '" stroke="#c68130" stroke-dasharray="5 4"/>';
+    s += '<circle cx="' + Xp(tau) + '" cy="' + Yp(P) + '" r="5" fill="#c68130"/>';
+    s += '<text x="' + (x1 - 10) + '" y="' + (y1 + 15) + '" text-anchor="end" style="font-size:11px">remaining horizon tau</text>';
+    $("fhPlot").innerHTML = s;
+  }
+  $("fhTau").addEventListener("input", drawFh);
+  $("resetFh").addEventListener("click", function () { $("fhTau").value = 1; drawFh(); });
+
+  /* Experiment 8: discrete pencil */
+  function buildPair(A2, Q2, G2) {
+    return {
+      M: [[A2[0][0], A2[0][1], 0, 0], [A2[1][0], A2[1][1], 0, 0], [-Q2[0][0], 0, 1, 0], [0, -Q2[1][1], 0, 1]],
+      L: [[1, 0, G2[0][0], G2[0][1]], [0, 1, G2[1][0], G2[1][1]], [0, 0, A2[0][0], A2[1][0]], [0, 0, A2[0][1], A2[1][1]]]
+    };
+  }
+  function drawDisc() {
+    var mode = $("discMode").value;
+    var Ad = mode === "inv" ? [[1.1, 0.3], [-0.1, 0.8]] : [[1, 0.4], [0, 0]];
+    var Bd = [[0.2], [1]], Qd = [[2, 0], [0, 0.7]], Rd = 1.3;
+    var BdT = tr(Bd), G = scaleM(mm(Bd, BdT), 1 / Rd);
+    var pair = buildPair(Ad, Qd, G), M = pair.M, L = pair.L;
+    var detL = detG(L);
+    var MJMt = mm(mm(M, J4), tr(M)), LJLt = mm(mm(L, J4), tr(L));
+    var pairDef = fro(subM(MJMt, LJLt));
+    var out = "";
+    if (mode === "inv") {
+      var Sd = mm(invN(L), M), sdDef = symDefect(Sd, J4);
+      var P = [[0, 0], [0, 0]];
+      for (var it = 0; it < 400; it++) {
+        var IGP = addM(eye(2), mm(G, P));
+        var Pn = addM(Qd, mm(mm(tr(Ad), P), mm(inv2(IGP), Ad)));
+        var diff = 0; for (var i = 0; i < 2; i++) for (var j = 0; j < 2; j++) diff += Math.pow(Pn[i][j] - P[i][j], 2);
+        P = Pn; if (Math.sqrt(diff) < 1e-15) break;
+      }
+      var BtPB = mm(mm(tr(Bd), P), Bd);
+      var den = Rd + BtPB[0][0];
+      var K = scaleM(mm(mm(tr(Bd), P), Ad), 1 / den);
+      var Z = [[1, 0], [0, 1], [P[0][0], P[0][1]], [P[1][0], P[1][1]]];
+      var Acl = subM(Ad, mm(Bd, K));
+      var graphRes = fro(subM(mm(Sd, Z), mm(Z, Acl)));
+      var trcl = Acl[0][0] + Acl[1][1], detcl = Acl[0][0] * Acl[1][1] - Acl[0][1] * Acl[1][0];
+      var mod = Math.sqrt(Math.max(0, detcl));
+      out = "invertible A: det L = " + fmt(detL, 4) + "   ||M J M^T - L J L^T||_F = " + pairDef.toExponential(2) +
+        "\nS_d = L^{-1}M: ||S_d^T J S_d - J||_F = " + sdDef.toExponential(2) +
+        "\nDARE P = [[ " + fmt(P[0][0], 6) + ", " + fmt(P[0][1], 6) + " ], [ " + fmt(P[1][0], 6) + ", " + fmt(P[1][1], 6) + " ]]" +
+        "\nK = [ " + fmt(K[0][0], 6) + ", " + fmt(K[0][1], 6) + " ]   graph residual = " + graphRes.toExponential(2) +
+        "\nclosed-loop trace = " + fmt(trcl, 5) + ", det = " + fmt(detcl, 5) + ", spectral radius = " + fmt(mod, 5) + " (< 1: stabilizing)";
+    } else {
+      out = "singular A = [[1, 0.4], [0, 0]]: det L = " + fmt(detL, 6) + "   (L is singular, S_d = L^{-1}M cannot be formed)" +
+        "\n||M J M^T - L J L^T||_F = " + pairDef.toExponential(2) +
+        "\nThe pencil M - mu L still describes the modes; use generalized Schur/QZ on the pair (M, L)." +
+        "\nrank check: the pair identity holds even though the transfer matrix does not exist.";
+    }
+    $("discOut").textContent = out;
+  }
+  $("discMode").addEventListener("change", drawDisc);
+
+  drawGeom(); drawMat(); drawOsc(); drawOptics(); drawLqr(); drawDi(); drawFh(); drawDisc();
+});
+</script>
+</body>
+</html>

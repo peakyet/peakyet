@@ -1,0 +1,474 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>POMDP: Acting on a Belief, Not a Guess — visual lesson</title>
+<link rel="stylesheet" href="../../Control/riccati-lab/katex-0.16.22/katex.min.css">
+<link rel="stylesheet" href="../../shared/lesson.css">
+<script defer src="../../Control/riccati-lab/katex-0.16.22/katex.min.js"></script>
+<script defer src="../../Control/riccati-lab/katex-0.16.22/auto-render.min.js"></script>
+<script defer src="../../shared/lesson.js"></script>
+<style>
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+  .doorbox{display:flex;gap:14px;justify-content:center;align-items:flex-end;margin:10px 0}
+  .door{width:120px;border:2px solid #29454e;border-radius:8px 8px 0 0;background:#fff;padding:8px;text-align:center}
+  .door b{display:block;font-size:15px}
+  .door span{font-size:12px;color:#485f66}
+  .tiger{background:#fde8e2;border-color:#8a3a2a}
+  .safe{background:#eef6f2;border-color:#08685e}
+  .tiny{font-size:13px;color:#485f66}
+  .tight table{font-size:14px}
+  .badge{display:inline-block;border:1px solid #bfd0c6;border-radius:999px;padding:1px 8px;font-size:12px;background:#f2f8f4;color:#28584e}
+  .plotwrap{overflow-x:auto}
+  .katex-mathml{left:0!important;top:0!important}
+  @media(max-width:620px){.two{grid-template-columns:1fr}.door{width:96px}}
+  output{white-space:pre-wrap}
+  @media(max-width:560px){svg[role="img"] text{font-size:15px!important}}
+</style>
+</head>
+<body>
+<nav><a href="../../index.html">← Study notes</a><a href="#tiger">Tiger</a><a href="#belief">Belief</a><a href="#guess">Guess vs observe</a><a href="#tree">Tree</a><a href="#many">Many agents</a><a href="#trace">Trace</a><a href="#guided">Guided branching</a><a href="#exact">Exact vs approximate</a><a href="#sources">Sources</a><span class="spacer"></span><a href="../epsilon-planning/epsilon-planning.html">EPSILON →</a></nav>
+<main>
+
+<section id="tiger">
+<div class="label">Robotics · POMDP · Visual-first lesson</div>
+<h1>What can you know when you cannot see the state?</h1>
+<p class="lead">Two doors stand in front of you. Behind one is a tiger; behind the other is a reward. You cannot look behind either door. You can open one and end the episode, or pay \(1\) to listen for a growl that is right \(85\%\) of the time. <b>Drag the belief below and watch what the agent actually knows before it must act.</b></p>
+
+<div class="doorbox" role="img" aria-label="Two closed doors, one hiding a tiger and one hiding a reward">
+  <div class="door"><b>Left door</b><span>tiger or reward?</span></div>
+  <div class="door"><b>Right door</b><span>reward or tiger?</span></div>
+</div>
+
+<div class="qgrid">
+  <div class="q"><b>1 · What do we already know?</b>An MDP hands the agent the state \(s\); the policy reads \(s\) and the value is \(V(s)\).</div>
+  <div class="q"><b>2 · What can we solve first?</b>The smallest hidden-state problem: two doors, one growl, one number \(b=P(\text{tiger left})\).</div>
+  <div class="q"><b>3 · Smallest case</b>\(b\in[0,1]\). Bayes's rule moves one point; opening a door gives a reward; listening costs \(1\).</div>
+  <div class="q"><b>4 · Why in general?</b>The belief is a sufficient statistic. Acting optimally on \(b\) becomes a Bellman equation on the belief simplex.</div>
+  <div class="q"><b>5 · What have we proved?</b>A guess is not a state: the value of a belief is a maximum of linear pieces, hence piecewise-linear and convex.</div>
+  <div class="q"><b>6 · Check yourself</b>Compute the belief update at \(b=0.6\), then break a tie or change a reward and predict what moves.</div>
+</div>
+
+<h3>What do we already know?</h3>
+<p>A Markov decision process gives the agent a state \(s\), a transition model \(T(s'\mid s,a)\), a reward \(R(s,a)\), and the assumption that the agent <em>sees</em> \(s\) at every step. Optimal behaviour is then a function of the state: a policy \(\pi(s)\) and a value \(V(s)\) that the policy tries to maximize. A POMDP deletes exactly one thing — the sight of the state — and keeps everything else.</p>
+
+<div class="lab">
+<div class="row"><small>Model · the two-state tiger problem</small></div>
+<table>
+  <thead><tr><th>Action</th><th>Reward</th><th>Observation</th></tr></thead>
+  <tbody>
+    <tr><td>open left</td><td>\(+10\) if the tiger is right, \(-100\) if it is left</td><td>none</td></tr>
+    <tr><td>open right</td><td>\(+10\) if the tiger is left, \(-100\) if it is right</td><td>none</td></tr>
+    <tr><td>listen</td><td>\(-1\)</td><td>growl from the left with \(0.85\) if the tiger is left, else \(0.15\)</td></tr>
+  </tbody>
+</table>
+<p class="small">Listening leaves the world alone. Opening a door ends the episode, and the tiger is placed again at random, so after opening a door the agent knows nothing about the next one. This is the model of Kaelbling, Littman and Cassandra (1998), §5.1.</p>
+</div>
+
+<div class="result"><b>Hook.</b> At the moment the agent must act, what does it actually know? It has never seen the state. Every observation is in the past, and the state itself is unobservable. So the agent's knowledge is <em>not</em> a state — it is a set of probabilities over states. What happens to a policy when the object it reads is a distribution rather than a point?</div>
+</section>
+
+<section id="belief">
+<div class="label">Question 2 · the belief and the rule that moves it</div>
+<h2>A belief is a number, and Bayes's rule moves it</h2>
+<p>Formally a POMDP is a tuple \(\langle X,A,Z,T,O,R\rangle\): states \(X\), actions \(A\), observations \(Z\), a transition model \(T(x_{t-1},a_t,x_t)=p(x_t\mid x_{t-1},a_t)\), an observation model \(O(x_t,z_t)=p(z_t\mid x_t)\), and a reward \(R:X\times A\to\mathbb R\). Because the state is not seen, the agent carries a <em>belief</em> \(b\), a probability distribution over \(X\), and moves it after acting and observing. Bayes's rule gives the move:</p>
+\[ b_t(x_t)=\eta\,O(x_t,z_t)\int_{X} T(x_{t-1},a_t,x_t)\,b_{t-1}(x_{t-1})\,dx_{t-1}. \tag{1} \]
+<ol class="walk">
+<li><b>Push the prior forward.</b> The term \(\int T(x_{t-1},a_t,x_t)b_{t-1}(x_{t-1})\,dx_{t-1}\) says where the state probably went after action \(a_t\).</li>
+<li><b>Score each candidate with the observation.</b> \(O(x_t,z_t)\) gives how well each state explains what was actually seen.</li>
+<li><b>Normalize.</b> The factor \(\eta\) makes the result sum or integrate to one again.</li>
+<li><b>With two states, one number suffices.</b> Write \(b=P(\text{tiger is left})\); then \(1-b=P(\text{tiger is right})\) and the possible beliefs form the interval \([0,1]\) — the belief simplex for two states. Listening does not move the tiger, so the observation model alone updates the belief.</li>
+</ol>
+<p>A growl from the left arrives with probability \(P(\text{growl left})=0.85b+0.15(1-b)=0.15+0.7b\), and the two possible posterior beliefs are</p>
+\[ b'=\frac{0.85b}{0.15+0.7b},\qquad b''=\frac{0.15b}{0.85-0.7b}. \tag{2} \]
+<p>Start from \(b=0.6\): a growl on the left arrives with probability \(0.57\) and moves the belief to \(b'=0.8947\); a growl on the right arrives with probability \(0.43\) and moves it to \(b''=0.2093\). Those two numbers — not the growl, and not the old \(0.6\) — are the agent's new knowledge.</p>
+
+<div class="lab" id="beliefLab">
+<div class="row"><small>Experiment 1 · drag the belief and choose which growl arrives</small><button id="resetBelief" style="margin-left:auto">Reset to b = 0.6</button></div>
+<p>Predict first: at \(b=0.6\), which posterior is larger after a growl from the left? After a growl from the right? Which growl is more likely?</p>
+<div class="controls">
+  <div class="row"><label for="bSlider">Prior \(b=P(\text{tiger left})\)</label><input id="bSlider" type="range" min="0" max="1" step="0.01" value="0.6"><output id="bSliderVal"></output></div>
+  <div class="row"><label for="obsSel">Observation heard</label><select id="obsSel"><option value="left">growl from the left</option><option value="right">growl from the right</option></select><output id="obsProb"></output></div>
+</div>
+<svg viewBox="0 0 720 300" id="beliefPlot" role="img" aria-label="Prior belief on a lower axis and the two candidate posterior beliefs on an upper axis, with an arrow for the chosen growl"></svg>
+<div class="legend"><span><i style="background:#1f6fb2"></i>prior \(b\)</span><span><i style="background:#0f766e"></i>candidate posterior (filled = chosen observation)</span></div>
+<output id="beliefOut" aria-live="polite"></output>
+<p class="figcap">The state never appears; only these two candidate posteriors and the probabilities that choose between them. Probabilities are drawn to scale on each axis.</p>
+<details><summary>Hint · apply Bayes's rule to the growl</summary>\(P(\text{tiger left}\mid\text{growl left})=P(\text{growl left}\mid\text{tiger left})P(\text{tiger left})/P(\text{growl left})=0.85b/(0.15+0.7b)\). The other posterior uses the \(0.15\) false-alarm rate.</details>
+<details><summary>Worked check at b = 0.6</summary>\(P(\text{growl left})=0.15+0.7(0.6)=0.57\); \(b'=0.85(0.6)/0.57=0.51/0.57=0.8947368421\); \(P(\text{growl right})=0.43\); \(b''=0.15(0.6)/0.43=0.09/0.43=0.2093023256\). Listening does not move the tiger, so Eq. 2 is the whole update.</details>
+</div>
+
+<p>Two facts about \(b\) carry the rest of this note. First, \(b_t\) is a <em>sufficient statistic</em> for the whole history: given \(b_t\), no earlier action or observation changes the best thing to do. That is why a policy may be written \(\pi(b)\) alone, and why the belief follows a Markov process of its own. Second, the integral in Eq. 1 runs over the whole state space: only in small models is it a hand computation, and at scale it is approximated — by a particle filter, by an assumed family, or, as the second half of this note shows, by freezing the expensive part.</p>
+</section>
+
+<section id="guess">
+<div class="label">Question 3 · why a guess is not a state</div>
+<h2>Acting on the most likely state loses the value of observing</h2>
+<p>The tempting shortcut is to act on the larger of \(b\) and \(1-b\). Here is what it costs. Opening the left door yields \(+10\) only when the tiger is right, so its expected value is \(10(1-b)-100b=10-110b\); opening the right yields \(110b-100\). The best immediate action is therefore</p>
+\[ A(b)=\max(10-110b,\;110b-100)=-45+110\left|b-\tfrac12\right|. \tag{3} \]
+<p>At \(b=0.6\) the most likely state is “tiger left”, the greedy action is to open the right door, and it expects \(A(0.6)=-34\): acting on the guess loses \(34\).</p>
+<p>Now value the alternative: pay \(1\) to listen, then open the better door. Its value is the listening cost plus the growl-weighted average of acting on the two updated beliefs,</p>
+\[ L(b)=-1+P(\text{growl left})A(b')+P(\text{growl right})A(b''). \tag{4} \]
+<p>Substituting Eq. 2 collapses this to</p>
+\[ L(b)=-46+110\bigl(\left|0.5b-0.075\right|+\left|0.5b-0.425\right|\bigr), \tag{5} \]
+<p>which is <em>flat</em> at \(L(b)=-7.5\) for every \(b\) between \(0.15\) and \(0.85\). At \(b=0.6\) one growl moves the agent from \(-34\) to \(-7.5\), so the guess is beaten by \(26.5\): the growl's information is worth \(27.5\), and observing it costs \(1\).</p>
+
+<div class="lab" id="valueLab">
+<div class="row"><small>Experiment 2 · compare “act now” with “listen once, then act”</small><button id="resetValue" style="margin-left:auto">Reset to b = 0.6</button></div>
+<p>Predict: for which range of \(b\) is listening worth its price? Where do the two curves meet?</p>
+<div class="controls">
+  <div class="row"><label for="bVal">Belief \(b\)</label><input id="bVal" type="range" min="0" max="1" step="0.005" value="0.6"><output id="bValOut"></output></div>
+</div>
+<svg viewBox="0 0 720 340" id="valuePlot" role="img" aria-label="Value of acting now A(b) and listening then acting L(b) over the belief interval"></svg>
+<div class="legend"><span><i style="background:#1f6fb2"></i>act now, \(A(b)\)</span><span><i style="background:#0f766e"></i>listen then act, \(L(b)\)</span><span><i style="background:#c68130"></i>shaded: listening is better</span></div>
+<output id="valueOut" aria-live="polite"></output>
+<p class="figcap">Navy: the best door opened on the current belief. Teal: pay \(1\) to listen, then open the better door. The teal curve lies above the navy curve for about \(0.159&lt;b&lt;0.841\).</p>
+<details><summary>Derive the flat region</summary>Between the kinks of \(A(b')\), \(A(b'')\) and the two branches of Eq. 5, write \(b'=\frac{0.85b}{0.15+0.7b}\) and \(b''=\frac{0.15b}{0.85-0.7b}\). For \(0.15\le b\le0.85\), a growl left pushes \(b'\) above \(0.5\) and a growl right pushes \(b''\) below \(0.5\), so the agent opens the opposite door in both cases. The weighted average becomes constant: \(L(b)=-1+0.57(-1.5809)+0.43(-13.0233)=-7.5\). The transitions in Eq. 5 occur where \(b'=0.5\) or \(b''=0.5\), i.e. \(b=1/6\) and \(b=5/6\); its outer pieces meet \(A(b)\) where \(b=0.5\pm 37.5/110=0.159091,0.840909\).</details>
+<details><summary>Worked check at b = 0.6</summary>\(A(0.6)=-34\) (open right). \(A(b')=A(0.894737)=110(0.894737)-100=-1.578947\); \(A(b'')=A(0.209302)=10-110(0.209302)=-13.023256\). Then \(L(0.6)=-1+0.57(-1.578947)+0.43(-13.023256)=-7.5\). The gross value of the observation is \(E[A(b')]-A(b)=(-7.5+1)-(-34)=27.5\); net of its price, \(26.5\).</details>
+</div>
+
+<p>Two things follow. First, the greedy rule is not slightly off; it is off by the whole value of the observation: over the broad interval \(0.159&lt;b&lt;0.841\) no policy that reads only the better guess can act correctly, because reading the guess throws away exactly the information that says whether a growl is worth its price. Second, the value of a belief is not the value of its most likely state but the upper envelope of the lines the alternative policies draw over the simplex — two for the doors, three for listen-then-act — so it is <em>piecewise-linear and convex</em> in \(b\). That is the general shape of a POMDP value function, a maximum over one linear piece per <em>policy tree</em>.</p>
+</section>
+
+<section id="tree">
+<div class="label">Question 4 · why exact search explodes</div>
+<h2>The belief is an MDP state; its Bellman tree is enormous</h2>
+<p>Because the belief is a sufficient statistic, a POMDP is an MDP whose state space is the belief simplex. Its optimal value obeys a Bellman equation, but with a second expectation inside: after choosing an action the agent must average over the observations it might receive, each leading to a different belief.</p>
+\[ V^*(b)=\max_{a\in A}\Bigl\{\int_X b(x)R(x,a)\,dx+\gamma\int_Z p(z\mid b,a)\,V^*\bigl(\tau(b,a,z)\bigr)\,dz\Bigr\}. \tag{6} \]
+<p>Here \(\tau(b,a,z)\) is the update (1) written as a function of the belief, the action, and the observation. Unrolling Eq. 6 does not produce a sequence of actions; it produces a <em>tree</em>. Each node is a belief. Its children are reached by an action edge, then an observation edge, and the tree alternates between the two. A policy is a whole tree: at every belief node, which action to take.</p>
+
+<div class="lab">
+<div class="row"><small>Experiment 3 · how many leaves does a depth-H belief tree have?</small><button id="presetTree" style="margin-left:auto">Preset: 9 controls × 25 steps</button></div>
+<p>At each of \(H\) steps the agent chooses one of \(|A|\) actions and then branches over one of \(|Z|\) observations. The policy tree has \((|A||Z|)^H\) leaves; even ignoring observations, counting action sequences alone gives \(|A|^H\). Forward-simulating \(5\) seconds at \(0.2\) seconds per step is \(25\) decision points; with nine primitive controls that is \(9^{25}\) action sequences before a single observation is branched.</p>
+<div class="controls">
+  <div class="row"><label for="aCount">Actions \(|A|\) per step</label><input id="aCount" type="range" min="2" max="12" step="1" value="9"><output id="aCountOut"></output></div>
+  <div class="row"><label for="zCount">Observations \(|Z|\) per step</label><input id="zCount" type="range" min="1" max="5" step="1" value="1"><output id="zCountOut"></output></div>
+  <div class="row"><label for="hDepth">Depth \(H\) (steps)</label><input id="hDepth" type="range" min="1" max="25" step="1" value="5"><output id="hDepthOut"></output></div>
+</div>
+<svg viewBox="0 0 720 300" id="treePlot" role="img" aria-label="Schematic of a belief tree alternating action and observation branches"></svg>
+<output id="treeOut" aria-live="polite"></output>
+<details><summary>Hint · the numbers to compare</summary>For \(|A|=9\), \(|Z|=1\), \(H=25\): \(9^{25}=7.178979876918526\times 10^{23}\approx 7\times10^{23}\). For \(|A|=3\), \(|Z|=2\), \(H=5\): action sequences \(3^5=243\), full leaves \((3\cdot2)^5=6^5=7776\).</details>
+<details><summary>Worked check</summary>The arithmetic is \(9^5=59049\) for five steps and \(9^{25}=717897987691852588770249\) for twenty-five. The first half of this note is the theory that makes the belief the right state; the second half is the set of approximations that makes searching it affordable.</details>
+</div>
+
+<p>With other agents in the scene, each carrying its own hidden state, the product only grows. The formalism is right and the search is infeasible, so a usable planner keeps the formalism and attacks the branching. The rest of this note is how.</p>
+</section>
+
+<section id="many">
+<div class="label">Question 5 · the core of the EPSILON formulation</div>
+<h2>Many agents, one factored transition</h2>
+<p>Driving adds the other cars. The full state is \(x_t=\{x^0_t,x^1_t,\dots,x^N_t\}\), with \(i=0\) the ego vehicle and each \(x^i_t\) holding position, velocity, acceleration, heading, and steering. For the surrounding vehicles \(x^i_t\) also hides what cannot be observed — their <em>intention</em> and their <em>aggressiveness</em>. Only the ego can be commanded, so the action of the whole problem is just the ego action, \(a_t=a^0_t\).</p>
+<p>The joint transition \(p(x_t\mid x_{t-1},a_t)\) is not something anyone can write down directly. The step that makes it usable is to give every other agent its own action and assume the instantaneous transitions are independent:</p>
+\[ p(x_t\mid x_{t-1},a_t)\approx \underbrace{p(x^0_t\mid x^0_{t-1},a^0_t)}_{\text{ego}}\prod_{i=1}^N\int_{A^i}\underbrace{p(x^i_t\mid x^i_{t-1},a^i_t)}_{\text{kinematics}}\underbrace{p(a^i_t\mid x_{t-1})}_{\text{driver model}}\,da^i_t. \tag{7} \]
+<ol class="walk">
+<li><b>Ego factor.</b> Ordinary motion under the chosen action \(a^0_t\).</li>
+<li><b>Each other agent.</b> A low-level kinematic model of how its state evolves under an action, times a high-level driver model \(p(a^i_t\mid x_{t-1})\) that says what action it chooses.</li>
+<li><b>Where the coupling lives.</b> The driver model takes the <em>joint</em> state as input, so what agent \(i\) does depends on where everyone — including the ego — is. The kinematic factors are independent; the driver models are not.</li>
+<li><b>Assume independent observations.</b> If \(p(z_t\mid x_t)=\prod_{i=0}^N p(z^i_t\mid x^i_t)\), then the belief update (1) factors into one term per agent:</li>
+</ol>
+\[ b_t(x_t)=\eta\,p(z^0_t\mid x^0_t)\int_{X^0}p(x^0_t\mid x^0_{t-1},a^0_t)b^0_{t-1}(x^0_{t-1})\,dx^0_{t-1}\times\prod_{i=1}^N p(z^i_t\mid x^i_t)\int_{X^iA^i}p(x^i_t\mid x^i_{t-1},a^i_t)p(a^i_t\mid x_{t-1})b^i_{t-1}(x^i_{t-1})\,da^i_t\,dx^i_{t-1}. \tag{8} \]
+<p>The product looks like a set of independent updates, but it is not: the driver models \(p(a^i_t\mid x_{t-1})\) read the joint state, so each agent's belief is updated against what everyone else is believed to be doing. That coupling is the interaction, and it is why this factorization is not the same as predicting each car alone.</p>
+<div class="takeaway"><b>The sentence that ties this note to the planner.</b> The hidden states are estimated from observations during the belief update, and estimating a hidden state from observations <em>is</em> behaviour prediction. Prediction is not a module that runs before planning; it is the belief-update step inside planning, and a pipeline that predicts first and plans afterward has thrown away the conditioning on the ego's own future actions.</div>
+
+<div class="check"><b>Check yourself.</b> In Eq. 8, which factor is the only place where one agent's state can change another agent's motion? <details><summary>Answer</summary>The driver model \(p(a^i_t\mid x_{t-1})\). The kinematic factor \(p(x^i_t\mid x^i_{t-1},a^i_t)\) involves only agent \(i\); all coupling enters through the action each one chooses, and the driver model chooses it from the joint state.</details></div>
+</section>
+
+<section id="trace">
+<div class="label">From a policy tree to one decision</div>
+<h2>Walk the tree down its most likely branch</h2>
+<p>A solved belief tree is still a tree; the motion planner downstream wants one decision. The bridge is to walk the tree down its most likely path. At each belief node the planner takes the action with the largest action value, then the observation that action is most likely to produce, and repeats:</p>
+\[ a^*_t=\operatorname*{argmax}_{a\in A}Q^*(b_{t-1},a),\qquad z^*_t=\operatorname*{argmax}_{z\in Z}p(z\mid b_{t-1},a^*_t). \tag{9} \]
+<p>Following those two rules from the root yields a trace of beliefs, actions, and observations, \(\mathcal S_t=[b^*_t,a^*_{t+1},z^*_{t+1},b^*_{t+1},\dots]\). Each belief in the trace is then collapsed to its most likely state,</p>
+\[ x_t=\operatorname*{argmax}_x b^*_t(x), \tag{10} \]
+<p>and the sequence of collapsed states for every agent becomes the decision \(\mathcal D_t=[x_{t+1},\dots,x_{t+H}]\) handed to the motion planner.</p>
+<div class="two">
+  <div class="lab">
+    <h3>Why a trace, not one action?</h3>
+    <p>The motion planner needs to know not only where the ego should go but what everyone else is expected to do over the horizon. The trace is a rough choreography for all agents, about \(5\) seconds long at \(1\) second resolution.</p>
+  </div>
+  <div class="lab">
+    <h3>What does the argmax commit to?</h3>
+    <p>Following the most likely observation commits to the nominal branch of the tree rather than keeping the whole contingent policy. For a planner that will re-plan in \(50\) milliseconds, the nominal branch is the part worth passing on.</p>
+  </div>
+</div>
+<details><summary>Worked mini-example · trace extraction</summary>Suppose at the root two actions have values \(Q(b,a_1)=2.1\) and \(Q(b,a_2)=1.4\). Then \(a^*=a_1\). If \(p(z_{\text{growl}}\mid b,a_1)=0.57\) and \(p(z_{\text{quiet}}\mid b,a_1)=0.43\), the trace keeps \(z^*=\text{growl}\) and the posterior \(b'\) from Eq. 2. Collapsing that belief to its mode picks the state with the larger probability, and the next root is that posterior. The trace is the receding-horizon path: one action is executed, the rest is the prediction handed over.</details>
+</section>
+
+<section id="guided">
+<div class="label">Question 6 · making belief search real-time</div>
+<h2>Guided observation branching: only the critical cars matter</h2>
+<p>After all this machinery the only uncertainty left is the other agents' hidden states — their intentions, which the planner cannot observe. Even so, sampling intention combinations is exponential: with \(N\) agents and a few intentions each, a naive POMDP solver branches over \(O(|Z|^d)\) observation sequences. EPSILON's answer is to shrink that branching with domain knowledge, and it starts by making the belief cheap to represent.</p>
+<ol class="walk">
+<li><b>One number per agent, over geometric candidates.</b> A driver's <em>semantic action</em> \(\phi^i_t\) is the centre-line it is pursuing, so its hidden state is a categorical belief over the candidate centre-lines near it. A deliberately small network — a 1-D convolution over sampled centre-line points, an LSTM over the vehicle's recent trajectory, and a softmax head — outputs that distribution. Because the classes are geometric candidates rather than fixed labels, a new road just means new candidates, with no retraining.</li>
+<li><b>Then branch only where it is dangerous.</b> This is <em>conditional focused branching</em> (CFB). Condition on the ego policy under evaluation, and forward-simulate once with every other agent assigned its most-likely (MAP) intention. Most cars never come near the ego's path, and for them the MAP guess is fine. The few whose simulated future <em>does</em> threaten the manoeuvre are the <em>critical</em> agents; those are re-simulated with their intentions swapped, one alternative at a time. A policy's score is the belief-weighted average over that handful of scenarios, so the observation space that was \(O(|Z|^d)\) becomes a few evaluations.</li>
+<li><b>Say what is frozen.</b> During the forward simulation, the other agents' hidden states are <em>not</em> updated: each keeps the intention it started with. The reason is the exponential blow-up above; in practice fixing them anticipates the future well. What is <em>not</em> frozen is the interaction: every agent's action at each step depends on the simulated state of the previous step, so the rollout is still closed-loop and every car still reacts to what the others just did. What is given up is a car changing its mind mid-horizon; its average reaction is instead baked into the driver model. The paper adds a safety mechanism precisely because that prior model can be wrong about an over-aggressive driver.</li>
+</ol>
+
+<div class="lab" id="cfbLab">
+<div class="row"><small>Experiment 4 · conditional focused branching on a toy merge score (illustrative numbers)</small><button id="resetCfb" style="margin-left:auto">Reset</button></div>
+<p>An ego policy is being scored against three other cars. Each car has two possible intentions with the weights shown. Tick a car to <em>branch</em> it; cars left unticked keep their MAP intention. The toy score is \(0.80\) minus \(0.25\) if the follower yields, \(0.18\) if the adjacent car brakes, and \(0.01\) if the distant car takes lane 2 — a stand-in for safety/efficiency cost, not a paper result.</p>
+<div class="controls">
+  <div class="row"><label><input id="critA" type="checkbox" checked> queue follower (critical) · intentions keep 0.7 / yield 0.3</label></div>
+  <div class="row"><label><input id="critB" type="checkbox" checked> adjacent car (critical) · intentions go 0.6 / brake 0.4</label></div>
+  <div class="row"><label><input id="critC" type="checkbox"> distant car (non-critical) · intentions lane 1 0.55 / lane 2 0.45</label></div>
+</div>
+<svg viewBox="0 0 720 190" id="cfbPlot" role="img" aria-label="Diagram of conditional focused branching: ego policy to MAP simulation to unfolded critical intentions to belief-weighted score"></svg>
+<output id="cfbOut" aria-live="polite"></output>
+<figure class="figcap" style="margin:8px 0 0">Scenario count is \(2^{k}\) for \(k\) branched agents; with no branching it is one simulation, the MAP simulation. In the real system the critical set is chosen from the simulated futures rather than ticked by hand.</figure>
+<details><summary>Worked check · branch the two critical cars only</summary>With A and B branched and C at MAP, the four scenarios have weights \(0.7\cdot0.6=0.42\), \(0.3\cdot0.6=0.18\), \(0.7\cdot0.4=0.28\), \(0.3\cdot0.4=0.12\) and scores \(0.80,0.55,0.62,0.37\). The belief-weighted average is \(0.42(0.80)+0.18(0.55)+0.28(0.62)+0.12(0.37)=0.336+0.099+0.1736+0.0444=0.653\). If all three cars were enumerated the scenario count would be \(8\), but the distant car changes the average by only \(0.0045\).</details>
+</div>
+
+<details><summary>Original figure · conditional focused branching</summary>
+<svg viewBox="0 0 720 140" role="img" aria-label="Four boxes in a row: ego policy, MAP simulation of all agents, unfold critical agents, belief-weighted score">
+  <defs><marker id="cfbArrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#485f66"/></marker></defs>
+  <rect x="10" y="30" width="150" height="60" rx="6" fill="#fff" stroke="#8aa29c"/>
+  <text x="85" y="56" text-anchor="middle">ego policy π</text>
+  <text x="85" y="74" text-anchor="middle" style="font-size:11px">fixed for this evaluation</text>
+  <line x1="160" y1="60" x2="184" y2="60" stroke="#485f66" stroke-width="2" marker-end="url(#cfbArrow)"/>
+  <rect x="186" y="30" width="160" height="60" rx="6" fill="#fff" stroke="#8aa29c"/>
+  <text x="266" y="56" text-anchor="middle">MAP simulation</text>
+  <text x="266" y="74" text-anchor="middle" style="font-size:11px">all agents at most likely intent</text>
+  <line x1="346" y1="60" x2="370" y2="60" stroke="#485f66" stroke-width="2" marker-end="url(#cfbArrow)"/>
+  <rect x="372" y="30" width="170" height="60" rx="6" fill="#eef6f2" stroke="#08685e"/>
+  <text x="457" y="56" text-anchor="middle">unfold critical agents</text>
+  <text x="457" y="74" text-anchor="middle" style="font-size:11px">one alternative at a time</text>
+  <line x1="542" y1="60" x2="566" y2="60" stroke="#485f66" stroke-width="2" marker-end="url(#cfbArrow)"/>
+  <rect x="568" y="30" width="142" height="60" rx="6" fill="#fff" stroke="#8aa29c"/>
+  <text x="639" y="56" text-anchor="middle">belief-weighted</text>
+  <text x="639" y="74" text-anchor="middle" style="font-size:11px">scenario score</text>
+  <text x="360" y="120" text-anchor="middle" style="font-size:11px">low-risk agents keep their MAP intention</text>
+</svg>
+<p class="figcap">Scenario count is \(2^k\) for \(k\) branched agents; with no branching it is one simulation. In the real system the critical set is chosen from the simulated futures rather than ticked by hand.</p>
+</details>
+</section>
+
+<section id="exact">
+<div class="label">Question 5 and 6 · what is exact, what was traded, and how to check</div>
+<h2>What have we proved, and what did we approximate?</h2>
+<p>It is worth separating the two layers of this note, because they have different statuses.</p>
+<div class="two">
+  <div class="lab"><h3>Exact layer</h3><p>The belief update (1) is exact — it is Bayes's rule — and the factored update (8) is what it becomes under independent kinematics and a joint driver model. Nothing is approximated in writing those equations down. The belief is a sufficient statistic, so acting optimally on \(b\) is exact in principle.</p></div>
+  <div class="lab"><h3>Approximate layer</h3><p>What is approximated is the <em>search</em>: a depth-\(H\) belief tree is replaced by a handful of closed-loop rollouts; the hidden states are frozen during a rollout; semantic actions are treated as deterministic given the hidden state; and the ego's observations are assumed noise-free. Each choice buys real-time behaviour and costs something identifiable.</p></div>
+</div>
+<div class="result"><b>In plain words.</b> A POMDP is an MDP whose state is the belief. The belief is updated by Bayes's rule, the optimal value is the upper envelope of linear pieces — one per policy tree — and exact planning therefore grows exponentially. EPSILON keeps the exact belief formalism, factors the joint transition into ego motion times per-agent kinematics and joint-state driver models, and makes search affordable by branching only on manoeuvres and on the few critical agents' intentions.</div>
+<p><b>Precise statement of the factorization claim.</b> Let \(x_t=\{x^0_t,\dots,x^N_t\}\), let only \(a^0_t\) be controlled, and assume conditional independence of instantaneous transitions given the joint previous state and each agent's own action. Then the joint transition is Eq. 7. If observations are conditionally independent across agents, the Bayesian filter (1) reduces to Eq. 8. The driver factor \(p(a^i_t\mid x_{t-1})\) is the only factor through which agent \(i\)'s state can influence another agent's motion. In the approximate planner, the hidden states are held fixed along a simulated horizon, but each agent's action is recomputed at every step from the simulated joint state, so the rollout remains closed-loop in the observable states.</p>
+
+<h3>Check yourself · four predictions before revealing</h3>
+<details><summary>1 · How high could the listening price be at b = 0.6?</summary>Gross value of the growl is \(E[A(b')]-A(b)=(-7.5+1)-(-34)=27.5\). If listening cost \(c\) instead of \(1\), its value would be \(L_c(b)=(L_1(b)+1)-c=-6.5-c\). It beats acting immediately while \(-6.5-c&gt;-34\), i.e. \(c&lt;27.5\). So \(1\) is far below the break-even price.</details>
+<details><summary>2 · What if the growl is useless, q = 0.5?</summary>Then \(P(\text{growl left})=0.5\), \(b'=b\) and \(b''=b\): the observation carries no information. \(L(b)=-1+A(b)\) is always one worse than acting now, so the optimal policy never listens. The value of information comes from \(q\ne0.5\), not from listening itself.</details>
+<details><summary>3 · Does freezing hidden states make the rollout open-loop?</summary>No. Freezing the <em>intentions</em> removes mid-horizon mind-changing, but each agent's action each step is still computed from the latest simulated state of all agents. The simulated ego reacts to their motion, and they react to it, so the closed-loop interaction survives; only the hidden-state update is suppressed.</details>
+<details><summary>4 · Where is the interaction in Eq. 7?</summary>In the driver model \(p(a^i_t\mid x_{t-1})\). Kinematics are per-agent; the driver model reads the joint state.</details>
+
+<p class="route"><b>Next stop.</b> <a href="../epsilon-planning/epsilon-planning.html">EPSILON — the full planning system</a> puts the equipment of this note around a real vehicle: DCP-Tree action pruning, the spatio-temporal semantic corridor, the Bézier-hull QP, and the safety net. The interactive labs above reproduce the belief and tree calculations directly.</p>
+</section>
+
+<section id="sources">
+<div class="label">Sources and further reading</div>
+<h2>Where each claim comes from</h2>
+<ul>
+<li><b>POMDP tuple, belief update (1), factored transition (7), factored belief update (8), trace extraction (9), mode collapse (10), and guided observation branching:</b> W. Ding, L. Zhang, J. Chen, and S. Shen, “EPSILON: An Efficient Planning System for Automated Vehicles in Highly Interactive Environments,” <em>IEEE Transactions on Robotics</em> 38(2):1118–1138, 2022. DOI <a href="https://doi.org/10.1109/TRO.2021.3104254">10.1109/TRO.2021.3104254</a>, arXiv <a href="https://arxiv.org/abs/2108.07993">2108.07993</a>.</li>
+<li><b>Tiger problem, reward and observation models, and the observation that listening beats acting under uncertainty:</b> L. P. Kaelbling, M. L. Littman, and A. R. Cassandra, “Planning and acting in partially observable stochastic domains,” <em>Artificial Intelligence</em> 101(1–2):99–134, 1998, §5.1. DOI <a href="https://doi.org/10.1016/S0004-3702(98)00023-X">10.1016/S0004-3702(98)00023-X</a>.</li>
+<li><b>Reproducibility:</b> every numerical value on this page is recomputed from the tiger model; the values are small enough to check by hand or with a few lines of Python. The full derivations and reference tables for the EPSILON formulation are in the paper's §IV–§V and §VII-C.</li>
+<li><b>Unconsulted suggestions, not used to support any claim here:</b> point-based POMDP solvers (PBVI, POMCP) for the exact and approximate branches of the value function, and the earlier guided-branching paper by the same group for the origin of conditional focused branching.</li>
+</ul>
+<p class="small">This lesson replaces the original PDF note and keeps the model, derivations, examples, and sources.</p>
+</section>
+</main>
+<footer>Robotics · POMDP · visual-first lesson built from the repository note. <a href="../../index.html">All notes</a> · <a href="../epsilon-planning/epsilon-planning.html">EPSILON</a></footer>
+<script>
+window.addEventListener("DOMContentLoaded", function () {
+  var $ = function (id) { return document.getElementById(id); };
+  function fmt(x, n) { return L.fmt(x, n === undefined ? 4 : n); }
+  function A(b) { return Math.max(10 - 110 * b, 110 * b - 100); }
+  function update(b) {
+    var pL = 0.15 + 0.7 * b;
+    var bp = pL > 1e-15 ? 0.85 * b / pL : 0;
+    var bpp = (1 - pL) > 1e-15 ? 0.15 * b / (1 - pL) : 0;
+    return { pL: pL, pR: 1 - pL, bp: bp, bpp: bpp };
+  }
+  function Lval(b) { var u = update(b); return -1 + u.pL * A(u.bp) + u.pR * A(u.bpp); }
+
+  /* Experiment 1: belief update */
+  var bEl = $("bSlider"), obsEl = $("obsSel");
+  function drawBelief() {
+    var b = Number(bEl.value), o = obsEl.value, u = update(b);
+    var sel = o === "left" ? u.bp : u.bpp;
+    $("bSliderVal").textContent = fmt(b, 2);
+    $("obsProb").textContent = "P(" + (o === "left" ? "growl left" : "growl right") + ") = " + fmt(o === "left" ? u.pL : u.pR, 3);
+    var x0 = 70, x1 = 630, yB = 230, yT = 70;
+    var X = function (v) { return x0 + v * (x1 - x0); };
+    var s = '<rect x="55" y="20" width="640" height="250" fill="#fff" stroke="#d7ded9"/>';
+    s += '<line x1="' + x0 + '" x2="' + x1 + '" y1="' + yB + '" y2="' + yB + '" stroke="#485f66"/>';
+    s += '<line x1="' + x0 + '" x2="' + x1 + '" y1="' + yT + '" y2="' + yT + '" stroke="#485f66"/>';
+    [0, 0.5, 1].forEach(function (v) {
+      s += '<line x1="' + X(v) + '" x2="' + X(v) + '" y1="' + yB + '" y2="' + (yB + 5) + '" stroke="#485f66"/>';
+      s += '<text x="' + X(v) + '" y="' + (yB + 19) + '" text-anchor="middle">' + v + '</text>';
+      s += '<line x1="' + X(v) + '" x2="' + X(v) + '" y1="' + yT + '" y2="' + (yT + 5) + '" stroke="#485f66"/>';
+      s += '<text x="' + X(v) + '" y="' + (yT - 9) + '" text-anchor="middle">' + v + '</text>';
+    });
+    s += '<text x="640" y="' + (yB + 5) + '">b prior</text>';
+    s += '<text x="640" y="' + (yT + 5) + '">b posterior</text>';
+    s += '<line x1="' + X(b) + '" y1="' + (yB - 5) + '" x2="' + X(sel) + '" y2="' + (yT + 8) + '" stroke="#0f766e" stroke-width="2"/>';
+    s += '<circle cx="' + X(b) + '" cy="' + yB + '" r="6" fill="#1f6fb2"/>';
+    s += '<text x="' + X(b) + '" y="' + (yB + 36) + '" text-anchor="middle" fill="#1f6fb2">prior b = ' + fmt(b, 3) + '</text>';
+    [[u.bpp, "b\u2033", o === "right"], [u.bp, "b\u2032", o === "left"]].forEach(function (q) {
+      var x = X(q[0]);
+      s += '<circle cx="' + x + '" cy="' + yT + '" r="6" fill="' + (q[2] ? "#0f766e" : "#fff") + '" stroke="#0f766e" stroke-width="1.6"/>';
+      s += '<text x="' + x + '" y="' + (yT - 24) + '" text-anchor="middle" fill="#0f766e">' + q[1] + ' = ' + fmt(q[0], 4) + '</text>';
+    });
+    s += '<text x="' + X((b + sel) / 2 + 0.04) + '" y="' + ((yB + yT) / 2) + '" fill="#485f66" style="font-size:11px">' + (o === "left" ? "growl left, " : "growl right, ") + fmt(o === "left" ? u.pL : u.pR, 3) + '</text>';
+    $("beliefPlot").innerHTML = s;
+    $("beliefOut").textContent =
+      "b = " + fmt(b, 3) + "   P(growl left) = " + fmt(u.pL, 4) + "   P(growl right) = " + fmt(u.pR, 4) +
+      "\nposteriors:  b\u2032 = " + fmt(u.bp, 6) + "   b\u2033 = " + fmt(u.bpp, 6) +
+      "\nobserved " + (o === "left" ? "growl left " : "growl right") + ": selected posterior = " + fmt(sel, 6) +
+      "\nA(b) = act now = " + fmt(A(b), 3) + "   L(b) = listen then act = " + fmt(Lval(b), 3) +
+      "   value of growl = " + fmt((Lval(b) + 1) - A(b), 3) + "   net = " + fmt(Lval(b) - A(b), 3);
+  }
+  bEl.addEventListener("input", drawBelief);
+  obsEl.addEventListener("change", drawBelief);
+  $("resetBelief").addEventListener("click", function () { bEl.value = 0.6; obsEl.value = "left"; drawBelief(); });
+
+  /* Experiment 2: A(b) and L(b) */
+  var bv = $("bVal");
+  function drawValue() {
+    var b = Number(bv.value), av = A(b), lv = Lval(b);
+    $("bValOut").textContent = fmt(b, 3);
+    var x0 = 70, x1 = 690, y0 = 280, y1 = 35, vmin = -47, vmax = 13;
+    var X = function (v) { return x0 + v * (x1 - x0); };
+    var Y = function (v) { return y0 - (v - vmin) / (vmax - vmin) * (y0 - y1); };
+    var s = '<rect x="55" y="18" width="650" height="280" fill="#fff" stroke="#d7ded9"/>';
+    var lo = 0.5 - 37.5 / 110, hi = 0.5 + 37.5 / 110;
+    s += '<rect x="' + X(lo) + '" y="' + y1 + '" width="' + (X(hi) - X(lo)) + '" height="' + (y0 - y1) + '" fill="#fdf1df"/>';
+    [-45, -34, -7.5, 0, 10].forEach(function (v) {
+      s += '<line x1="' + x0 + '" x2="' + x1 + '" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="#e7ece8"/>';
+      s += '<text x="' + (x0 - 7) + '" y="' + (Y(v) + 4) + '" text-anchor="end">' + v + '</text>';
+    });
+    [0, 0.5, 1].forEach(function (v) {
+      s += '<line x1="' + X(v) + '" x2="' + X(v) + '" y1="' + y1 + '" y2="' + y0 + '" stroke="#e7ece8"/>';
+      s += '<text x="' + X(v) + '" y="' + (y0 + 18) + '" text-anchor="middle">' + v + '</text>';
+    });
+    s += '<line x1="' + x0 + '" x2="' + x1 + '" y1="' + y0 + '" y2="' + y0 + '" stroke="#485f66"/>';
+    s += '<text x="680" y="' + (y0 + 34) + '" text-anchor="end">belief b</text>';
+    var ptsA = [], ptsL = [];
+    for (var k = 0; k <= 200; k++) { var u = k / 200; ptsA.push([X(u), Y(A(u))]); ptsL.push([X(u), Y(Lval(u))]); }
+    s += '<path d="' + L.poly(ptsA) + '" fill="none" stroke="#1f6fb2" stroke-width="2.6"/>';
+    s += '<path d="' + L.poly(ptsL) + '" fill="none" stroke="#0f766e" stroke-width="2.6"/>';
+    s += '<line x1="' + X(b) + '" y1="' + y1 + '" x2="' + X(b) + '" y2="' + y0 + '" stroke="#c68130" stroke-dasharray="5 4"/>';
+    s += '<circle cx="' + X(b) + '" cy="' + Y(av) + '" r="5" fill="#1f6fb2"/>';
+    s += '<circle cx="' + X(b) + '" cy="' + Y(lv) + '" r="5" fill="#0f766e"/>';
+    s += '<text x="' + X(0.06) + '" y="' + (Y(-40)) + '" fill="#1f6fb2">act now A(b)</text>';
+    s += '<text x="' + X(0.16) + '" y="' + (Y(1)) + '" fill="#0f766e">listen then act L(b)</text>';
+    s += '<text x="' + X(lo) + '" y="' + (y0 - 6) + '" text-anchor="middle" style="font-size:10px">' + fmt(lo, 3) + '</text>';
+    s += '<text x="' + X(hi) + '" y="' + (y0 - 6) + '" text-anchor="middle" style="font-size:10px">' + fmt(hi, 3) + '</text>';
+    $("valuePlot").innerHTML = s;
+    var greedy = b > 0.5 ? "open right (tiger likely left)" : (b < 0.5 ? "open left (tiger likely right)" : "tie between doors");
+    $("valueOut").textContent =
+      "b = " + fmt(b, 3) + "   A(b) = " + fmt(av, 4) + "   L(b) = " + fmt(lv, 4) +
+      "\ngreedy action: " + greedy +
+      "\nvalue of growl = " + fmt((lv + 1) - av, 4) + "   net of price 1 = " + fmt(lv - av, 4) +
+      "\nlistening better? " + (lv > av ? "YES" : (Math.abs(lv - av) < 1e-12 ? "tie" : "no")) +
+      "   flat region of L(b): [0.15, 0.85] at -7.5";
+  }
+  bv.addEventListener("input", drawValue);
+  $("resetValue").addEventListener("click", function () { bv.value = 0.6; drawValue(); });
+
+  /* Experiment 3: belief tree size */
+  function sciPow(base, exp) {
+    if (exp === 0) return { str: "1", log: 0 };
+    var log = exp * Math.log10(base);
+    if (log < 15) {
+      var v = Math.pow(base, exp);
+      return { str: (Math.abs(v - Math.round(v)) < 1e-6 ? Math.round(v).toString() : v.toPrecision(8)), log: log };
+    }
+    var e = Math.floor(log), m = Math.pow(10, log - e);
+    return { str: m.toFixed(5) + " x 10^" + e, log: log };
+  }
+  var aEl = $("aCount"), zEl = $("zCount"), hEl = $("hDepth");
+  function drawTree() {
+    var na = Number(aEl.value), nz = Number(zEl.value), h = Number(hEl.value);
+    var pa = sciPow(na, h), pl = sciPow(na * nz, h);
+    $("aCountOut").textContent = na;
+    $("zCountOut").textContent = nz;
+    $("hDepthOut").textContent = h;
+    $("treeOut").textContent =
+      "actions |A| = " + na + ", observations |Z| = " + nz + ", depth H = " + h +
+      "\naction sequences |A|^H = " + pa.str + "   (log10 = " + fmt(pa.log, 3) + ")" +
+      "\nfull policy-tree leaves (|A||Z|)^H = " + pl.str + "   (log10 = " + fmt(pl.log, 3) +
+      ")" + (h === 25 && na === 9 && nz === 1 ? "\nnote: 9^25 = 717897987691852588770249 ~ 7.18e23" : "");
+    var s = '<rect x="20" y="15" width="680" height="270" fill="#fff" stroke="#d7ded9"/>';
+    var cx = 70, cy = 150;
+    s += '<circle cx="' + cx + '" cy="' + cy + '" r="9" fill="#1f6fb2"/>';
+    s += '<text x="' + cx + '" y="' + (cy + 26) + '" text-anchor="middle">b root</text>';
+    var ax = 250, ay = [70, 150, 230];
+    for (var k = 0; k < Math.min(3, na); k++) {
+      s += '<line x1="' + (cx + 9) + '" y1="' + cy + '" x2="' + (ax - 10) + '" y2="' + ay[k] + '" stroke="#8aa29c"/>';
+      s += '<rect x="' + (ax - 10) + '" y="' + (ay[k] - 10) + '" width="20" height="20" fill="#fff" stroke="#485f66"/>';
+      s += '<line x1="' + (ax + 10) + '" y1="' + ay[k] + '" x2="' + (ax + 110) + '" y2="' + (ay[k] + (k === 1 ? -25 : 0)) + '" stroke="#8aa29c"/>';
+      s += '<line x1="' + (ax + 10) + '" y1="' + ay[k] + '" x2="' + (ax + 110) + '" y2="' + (ay[k] + (k === 1 ? 25 : 0)) + '" stroke="#8aa29c"/>';
+      s += '<circle cx="' + (ax + 114) + '" cy="' + (ay[k] + (k === 1 ? -25 : 0)) + '" r="7" fill="#0f766e"/>';
+      s += '<circle cx="' + (ax + 114) + '" cy="' + (ay[k] + (k === 1 ? 25 : 0)) + '" r="7" fill="#0f766e"/>';
+    }
+    s += '<text x="' + (cx + 82) + '" y="' + (cy - 12) + '" fill="#485f66">action edge: |A| = ' + na + '</text>';
+    s += '<text x="' + (ax + 125) + '" y="' + (cy - 42) + '" fill="#485f66">observation edge: |Z| = ' + nz + '</text>';
+    s += '<text x="' + (ax + 125) + '" y="' + (cy - 24) + '" fill="#485f66">repeats H = ' + h + ' levels</text>';
+    s += '<text x="' + (ax + 125) + '" y="' + (cy + 20) + '" fill="#485f66">leaves = (|A||Z|)^H = ' + pl.str + '</text>';
+    s += '<text x="640" y="265" text-anchor="end" style="font-size:11px">schematic of the first two levels</text>';
+    $("treePlot").innerHTML = s;
+  }
+  function updateTree() { drawTree(); }
+  [aEl, zEl, hEl].forEach(function (el) { el.addEventListener("input", updateTree); });
+  $("presetTree").addEventListener("click", function () { aEl.value = 9; zEl.value = 1; hEl.value = 25; updateTree(); });
+
+  /* Experiment 4: conditional focused branching toy */
+  var cA = $("critA"), cB = $("critB"), cC = $("critC");
+  function drawCfb() {
+    var branch = { A: cA.checked, B: cB.checked, C: cC.checked };
+    var wA = [0.7, 0.3], wB = [0.6, 0.4], wC = [0.55, 0.45];
+    var score = 0;
+    var listA = branch.A ? [0, 1] : [0], listB = branch.B ? [0, 1] : [0], listC = branch.C ? [0, 1] : [0];
+    var nScen = listA.length * listB.length * listC.length;
+    listA.forEach(function (ia) {
+      listB.forEach(function (ib) {
+        listC.forEach(function (ic) {
+          var p = wA[ia] * wB[ib] * wC[ic];
+          var sc = 0.80 - (ia ? 0.25 : 0) - (ib ? 0.18 : 0) - (ic ? 0.01 : 0);
+          score += p * sc;
+        });
+      });
+    });
+    // renormalise when branching subsets: weights of unbranched take MAP (index 0)
+    var total = 0;
+    listA.forEach(function (ia) { listB.forEach(function (ib) { listC.forEach(function (ic) { total += wA[ia] * wB[ib] * wC[ic]; }); }); });
+    score = score / total;
+    var crit = [];
+    if (branch.A) crit.push("A"); if (branch.B) crit.push("B"); if (branch.C) crit.push("C");
+    $("cfbOut").textContent =
+      "branched cars: " + (crit.length ? crit.join(", ") : "none (MAP only)") +
+      "\nscenarios / simulations: " + nScen +
+      "\nbelief-weighted toy score: " + fmt(score, 5) +
+      "\nfull enumeration of all 3 cars would use " + 8 + " scenarios; the distant car moves the average only slightly.";
+    var s = '<rect x="10" y="10" width="700" height="170" fill="#fff" stroke="#d7ded9"/>';
+    var xs = [30, 190, 350, 520], labels = ["ego policy", "MAP simulation", "unfold critical", "belief-weighted score"];
+    var sub = ["fixed", "all at MAP", crit.length ? crit.join(", ") + " branched" : "no branch", nScen + " scenario" + (nScen > 1 ? "s" : "")];
+    for (var k = 0; k < 4; k++) {
+      s += '<rect x="' + xs[k] + '" y="45" width="145" height="72" rx="7" fill="' + (k === 2 ? "#eef6f2" : "#fff") + '" stroke="' + (k === 2 ? "#08685e" : "#8aa29c") + '"/>';
+      s += '<text x="' + (xs[k] + 72) + '" y="72" text-anchor="middle">' + labels[k] + '</text>';
+      s += '<text x="' + (xs[k] + 72) + '" y="92" text-anchor="middle" style="font-size:11px">' + sub[k] + '</text>';
+      if (k < 3) {
+        s += '<line x1="' + (xs[k] + 148) + '" y1="81" x2="' + (xs[k + 1] - 4) + '" y2="81" stroke="#485f66" stroke-width="2" marker-end="url(#cfbArrow2)"/>';
+      }
+    }
+    s += '<text x="355" y="150" text-anchor="middle" style="font-size:11px">critical agents are re-simulated one alternative at a time; everyone else keeps MAP</text>';
+    s += '<defs><marker id="cfbArrow2" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#485f66"/></marker></defs>';
+    $("cfbPlot").innerHTML = s;
+  }
+  [cA, cB, cC].forEach(function (el) { el.addEventListener("change", drawCfb); });
+  $("resetCfb").addEventListener("click", function () { cA.checked = true; cB.checked = true; cC.checked = false; drawCfb(); });
+
+  drawBelief(); drawValue(); drawTree(); drawCfb();
+});
+</script>
+</body>
+</html>

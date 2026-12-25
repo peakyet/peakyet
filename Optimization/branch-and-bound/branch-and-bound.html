@@ -1,0 +1,534 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Branch and Bound: search with a proof</title>
+<link rel="stylesheet" href="../../Control/riccati-lab/katex-0.16.22/katex.min.css">
+<link rel="stylesheet" href="../../shared/lesson.css">
+<script defer src="../../Control/riccati-lab/katex-0.16.22/katex.min.js"></script>
+<script defer src="../../Control/riccati-lab/katex-0.16.22/auto-render.min.js"></script>
+<script defer src="../../shared/lesson.js"></script>
+<style>
+  .katex-mathml{position:fixed!important;left:0!important;top:0!important;width:1px!important;height:1px!important;overflow:hidden!important;clip:rect(0 0 0 0)!important;clip-path:inset(50%)!important;white-space:nowrap!important}
+  .lab output{white-space:pre-wrap}
+  .table-wrap{overflow-x:auto;max-width:100%}
+  .table-wrap table{min-width:520px}
+  .two-col{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+  .keybox{background:#fff;border:1px solid #cbd5cd;border-radius:10px;padding:12px 14px;font-size:15px}
+  .keybox b{color:#08685e}
+  .node-legend{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;margin:4px 0}
+  .node-legend span{display:flex;align-items:center;gap:5px}
+  .node-legend i{width:12px;height:12px;border-radius:3px;display:inline-block;border:1.5px solid #6b7d78}
+</style>
+</head>
+<body>
+<nav><a href="../../index.html">← Study notes</a><a href="#rounding">Why not round?</a><a href="#method">Two inequalities</a><a href="#search">Five-node search</a><a href="#algorithm">Algorithm</a><a href="#bounds">Gap</a><a href="#smaller">Smaller search</a><a href="#check">Check</a></nav>
+<main>
+
+<section id="rounding">
+<div class="label">Optimization · Integer decisions · Visual-first lesson</div>
+<h1>How can a search prove that nothing better exists?</h1>
+<p class="lead">A feasible solution says, “I can do this well.” A bound says, “Nothing in this entire region can do better than that.” Branch and bound combines these statements to discard whole families of decisions safely.</p>
+
+<p>Two types of indivisible resource provide two services. One unit of type \(x\) supplies \((2,1)\) units of service and costs 3; one unit of type \(y\) supplies \((1,2)\) and costs 2. Both services need at least 5 units. At most two \(x\) units and five \(y\) units are available:</p>
+\[
+ z^\star=\min\;3x+2y
+\]
+\[
+ \text{subject to}\quad 2x+y\ge5,\quad x+2y\ge5,
+\]
+\[
+ 0\le x\le2,\quad 0\le y\le5,\quad x,y\in\mathbb Z.
+\]
+<p>Allow fractional resources and the two service boundaries meet at \((x,y)=(5/3,5/3)\) with cost \(25/3\approx8.333\). This is the continuous <b>linear programming (LP) relaxation</b>: not an implementable decision, but a useful lower bound. Rounding to the nearest integer gives \((2,2)\), cost 10: feasible but not optimal. Rounding down gives \((1,1)\), which violates both service constraints. Rounding is a candidate-generation heuristic, not a proof of feasibility or optimality. We will certify \((1,3)\), cost 9, without testing every choice.</p>
+
+<div class="lab" id="geomLab">
+<div class="row"><small>Experiment 1 · integer geometry, objective, and a cut</small><button id="geomReset" style="margin-left:auto">Reset</button></div>
+<p>The shaded polygon is the LP-feasible region; dark dots are feasible integer choices, pale dots are infeasible integer choices. Change the cost of \(y\) or switch on the rounded cut \(x+y\ge4\). Watch the LP optimum move while the integer optimum stays put until the objective really changes. Predict first: with the original cost \(3x+2y\), what is the LP value? Which integer point is optimal?</p>
+<div class="controls">
+  <div class="row"><label for="cy">Cost of \(y\), \(c_y\)</label><input id="cy" type="range" min="1.5" max="3" step="0.05" value="2"><output id="cyVal"></output></div>
+  <div class="row"><label>Valid inequality</label><button id="cutBtn" aria-pressed="false">Add cut \(x+y\ge4\)</button></div>
+</div>
+<svg viewBox="0 0 720 320" id="geomPlot" role="img" aria-label="LP feasible region, integer lattice points, LP optimum, integer optimum, and optional cut for the two-resource problem"></svg>
+<div class="node-legend"><span><i style="background:#dff0eb;border-color:#157f78"></i>LP region</span><span><i style="background:#16324f;border-color:#16324f"></i>feasible integer</span><span><i style="background:#cdd3da;border-color:#cdd3da"></i>infeasible integer</span><span><i style="background:#a13a68;border-color:#a13a68"></i>LP optimum</span><span><i style="background:#157f78;border-color:#157f78"></i>integer optimum</span></div>
+<output id="geomOut" class="labout"></output>
+<p class="figcap">Bounds use minimization. The integer optimum is always at least the LP relaxation value because the relaxation has more choices.</p>
+<details><summary>Predict · what happens with the cut?</summary>
+<p>Adding the two service constraints gives \(3x+3y\ge10\), so \(x+y\ge10/3\). At every integer choice \(x+y\) is an integer, hence \(x+y\ge4\) is valid. It removes the fractional root point \((5/3,5/3)\), whose coordinate sum is \(10/3<4\). With this cut, the root LP already has optimum \((1,3)\), cost \(9\).</p></details>
+<details><summary>Worked check · default objective</summary>
+<p>At \(c_y=2\), the LP optimum is \((5/3,5/3)\) with cost \(25/3\approx8.333\). The feasible integer box contains 18 assignments, of which 8 are feasible. Enumerating them gives unique minimum \((1,3)\) with cost \(9\). The gap between the relaxation and the integer optimum is \(9-25/3=2/3\). With the cut, the LP optimum is exactly \((1,3)\), cost 9, and the gap is zero.</p></details>
+</div>
+
+<h3>What do we already know?</h3>
+<p>We assume only linear inequalities and the idea of optimizing a linear function over a polygon. A relaxation keeps the constraints but drops the integrality requirement; minimizing over more choices cannot increase the optimal value. That single observation is the engine of this entire note.</p>
+</section>
+
+<section id="method">
+<div class="label">Question 4 · the two inequalities behind the method</div>
+<h2>A relaxation bounds from below; a feasible point bounds from above</h2>
+<p>For a mixed-integer linear program (MILP), only selected components must be integers. Write</p>
+\[
+ z^\star=\min_{u\in F} c^T u,\qquad
+ F=\{u: Au\le b,\; u_i\in\mathbb Z\text{ for }i\in I\}.
+\]
+<p>The other components are real. A <b>node</b> \(N\) stores the original constraints plus the restrictions inherited along its path from the root. Its integer-feasible set is \(F_N\) and its relaxed set is \(R_N\), with \(F_N\subseteq R_N\).</p>
+<ol class="walk">
+<li><b>A relaxation gives a lower bound.</b> Minimizing over more choices cannot increase the optimal value:
+\[
+ \ell_N:=\min_{u\in R_N} c^T u\;\le\;\min_{u\in F_N} c^T u=:z_N^\star.
+\]
+An infeasible relaxation proves \(F_N\) is empty. For the example, the root value \(25/3\) can be certified without trusting a plot: multiply the first service inequality by \(4/3\) and the second by \(1/3\) and add:
+\[
+ 3x+2y\ge \tfrac43\cdot5+\tfrac13\cdot5=\tfrac{25}{3}.
+\]
+The point \((5/3,5/3)\) attains this value, proving LP optimality. This weighted sum is a small <b>dual certificate</b>.</li>
+<li><b>A feasible solution gives an upper bound.</b> An <b>incumbent</b> \(\hat u\in F\) is the best original-feasible solution found so far. Its objective \(U=c^T\hat u\) satisfies \(z^\star\le U\). Initially, use \(U=+\infty\) if no feasible solution is known. Here \((0,5)\) is feasible, so start with \(U=10\). It need not lie in the node currently being processed.</li>
+<li><b>Branching partitions decisions, not guesses.</b> If an optimal LP solution \(\bar u\) has a fractional integer component \(\bar u_j\), create two children with the inherited constraints and respectively
+\[
+ u_j\le\lfloor\bar u_j\rfloor,\qquad\text{or}\qquad u_j\ge\lceil\bar u_j\rceil.
+\]
+Every integer value belongs to exactly one child; the fractional LP solution belongs to neither. The real interval between floor and ceiling contains no integers, so nothing implementable is lost. At the root, split into \(x\le1\) and \(x\ge2\).</li>
+<li><b>Three reasons close a node (fathom or prune).</b> A node is finished when its region is proved irrelevant. Each pruning decision needs a certificate:
+<div class="table-wrap"><table>
+<thead><tr><th>Reason</th><th>Certificate</th><th>Why no search remains</th></tr></thead>
+<tbody>
+<tr><td>Infeasibility</td><td>The relaxation is infeasible.</td><td>There is no original-feasible choice here.</td></tr>
+<tr><td>Bound</td><td>\(\ell_N\ge U\).</td><td>Every choice costs at least the incumbent.</td></tr>
+<tr><td>Integrality</td><td>An optimal LP point satisfies all required integrality constraints.</td><td>It attains both bounds for this node. Update the incumbent if better.</td></tr>
+</tbody></table></div>
+The bound rule includes equality because we seek <i>one</i> optimum. If the goal is to enumerate all optimal solutions, discarding ties can lose other optima. The integrality rule requires an <i>optimal</i> relaxed point, not just any integer point encountered during the LP solve.</li>
+</ol>
+<div class="check"><b>“No feasible point found” is not “infeasible.”</b> “This branch looks expensive” is not a lower bound. Every pruning decision needs a valid certificate.</div>
+</section>
+
+<section id="search">
+<div class="label">Question 3 · the smallest complete search</div>
+<h2>A five-node branch-and-bound tree, worked by hand</h2>
+<p>Keep the starting incumbent \((0,5)\), cost 10. We deliberately explore the right-hand branch first so that all three closing rules appear. Bounds in the tree are raw LP values, without the integer-objective strengthening later.</p>
+
+<div class="lab" id="treeLab">
+<div class="row"><small>Experiment 2 · walk the search tree one step at a time</small><button id="treeReset" style="margin-left:auto">Reset</button></div>
+<p>Choose the exploration order, then press “Next node” to solve one node relaxation and update the global bounds. Predict which node closes by infeasibility, which by bound, and which by integrality.</p>
+<div class="controls">
+  <div class="row"><label for="orderSel">Exploration order</label>
+    <select id="orderSel">
+      <option value="right">Right branch first: R, B, C, D, A</option>
+      <option value="left">Left branch first: R, A, B</option>
+    </select>
+    <button id="treeNext" class="next">Next node</button>
+  </div>
+</div>
+<svg viewBox="0 0 720 320" id="treePlot" role="img" aria-label="Branch-and-bound tree with root, right and left children, and two grandchildren; node colors show open, closed, or optimal status"></svg>
+<output id="treeOut" class="labout"></output>
+<p class="figcap">Every child inherits all constraints above it. Node letters identify regions, not the order of processing.</p>
+<details><summary>Predict · what changes if A is processed first?</summary>
+<p>If A is processed first, it immediately sets \(U=9\). Node B then closes by \(\ell_B=9\ge U\) without creating C or D: three LP solves rather than five. Search order changes the work, not the validity of the final certificate.</p></details>
+<details><summary>Worked check · full right-first derivation</summary>
+<ul>
+<li><b>R.</b> The root LP has cost \(25/3<10\), so it cannot be pruned. Its \(x\) value is fractional; branch on \(x\): \(x\le1\) and \(x\ge2\).</li>
+<li><b>B.</b> Since the original upper bound is \(x\le2\), adding \(x\ge2\) fixes \(x=2\). Then \(2x+y\ge5\) requires \(y\ge1\), and \(x+2y\ge5\) requires \(y\ge3/2\). The minimum is at \(y=3/2\), with cost 9. It is fractional and strictly below the incumbent, so split into \(y\le1\) and \(y\ge2\).</li>
+<li><b>C.</b> Here \(x+2y\le2+2=4<5\). Even the relaxation is infeasible: close C.</li>
+<li><b>D.</b> Here \(x=2\), and the cheapest \(y\ge2\) is 2. Its LP bound is 10, equal to the incumbent. Close D by bound. The LP point also happens to be integer; the bound test is already sufficient.</li>
+<li><b>A.</b> With \(x\le1\), the first constraint gives \(y\ge5-2x\), hence
+\[
+ 3x+2y\ge 3x+2(5-2x)=10-x\ge9.
+\]
+The integer point \((1,3)\) attains 9 and meets the other constraint. Replace the incumbent by \((1,3)\) and close A by integrality. No open nodes remain: the incumbent is globally optimal, with cost 9.</li>
+</ul></details>
+</div>
+</section>
+
+<section id="algorithm">
+<div class="label">Question 4 · why it cannot lose a better answer</div>
+<h2>The exact-arithmetic algorithm and its coverage invariant</h2>
+<p>The following version assumes finite bounds on all integer variables and that every feasible node LP has a finite, attained optimum. Continuous variables need not be integral. A node carries its complete path restrictions and a lower bound inherited from its parent until re-solved.</p>
+<pre>open = {root}; incumbent = none; U = +infinity
+root.stored_lower_bound = -infinity
+while open is not empty:
+    remove a node N from open
+    if its stored lower bound &gt;= U: continue
+    solve the LP relaxation of N
+    if the LP is infeasible: continue
+    ell = optimal LP objective; v = optimal LP point
+    if ell &gt;= U: continue
+    if every integer-designated component of v is integer:
+        incumbent = v; U = ell
+        continue
+    choose a fractional integer component v[j]
+    add N with u[j] &lt;= floor(v[j]) to open, bound = ell
+    add N with u[j] &gt;= ceil(v[j])  to open, bound = ell
+if incumbent exists: return incumbent, globally optimal
+else: return infeasible</pre>
+<p><b>Heuristics are optional.</b> At any point, a heuristic may supply another original-feasible point and improve \(U\). It must check every original constraint, not merely integrality. This can dramatically increase pruning without changing the proof. Conversely, a partial LP solve may supply a valid dual bound, but an arbitrary primal LP iterate is not a lower-bound certificate.</p>
+<ol class="walk">
+<li><b>The coverage invariant.</b> At every completed iteration, every original-feasible point is either in an open node, or in a closed region proved unable to beat the current incumbent. This holds initially because the root covers the whole problem.</li>
+<li><b>Branching preserves coverage.</b> The two integer child sets partition the parent's integer set.</li>
+<li><b>Infeasibility removes nothing feasible.</b> The relaxation has no point, so neither does the integer set.</li>
+<li><b>Bound pruning removes no strict improvement.</b> For all \(u\in F_N\), \(c^T u\ge\ell_N\ge U\).</li>
+<li><b>Integrality closes a solved region.</b> If an optimal relaxed point is original-feasible, its objective equals \(z_N^\star\). Updating \(U\) retains a solution at least as good as every point there.</li>
+<li><b>Why the invariant closes the proof.</b> Later improvements only decrease \(U\), so earlier pruning remains valid. When the open set is empty, nothing can beat the incumbent. With no incumbent, empty coverage instead certifies infeasibility.</li>
+</ol>
+<h3>Why termination needs assumptions</h3>
+<p>A branch on a fractional integer component strictly shrinks that component's integer interval in both children. Finite integer ranges imply finite depth and a finite tree. When every integer variable is fixed, the remaining LP solves the node exactly. Binary variables can still produce a full tree with up to \(2^{n+1}-1\) nodes for \(n\) variables: correctness is not a polynomial-time guarantee.</p>
+<p>An unbounded LP relaxation is not, by itself, an unboundedness certificate for the integer problem: the integer problem may be infeasible. For example, \(x=1/2\), \(x\in\mathbb Z\), and unrestricted real \(y\) give an infeasible integer problem, although minimizing \(y\) in the relaxation is unbounded. Production solvers must distinguish this from the finite-node-LP case above.</p>
+</section>
+
+<section id="bounds">
+<div class="label">Question 5 · what the solver's numbers actually mean</div>
+<h2>Node bounds, global bounds, and the certified gap</h2>
+<p>The bound of the <i>current node</i> is not necessarily a global lower bound. Other open branches may contain cheaper solutions. Let \(\mathcal A\) be the open frontier, including any node being processed, and let \(\ell_N\) be each node's certified bound. Until solved, a child can safely retain its parent's bound. Define</p>
+\[
+ L=\min\Big\{U,\;\min_{N\in\mathcal A}\ell_N\Big\},\qquad L\le z^\star\le U.
+\]
+<p>Take the minimum over an empty frontier as \(+\infty\). Then \(L=U\) on exhaustion if an incumbent exists. Including \(U\) avoids reporting a “lower bound” above the already solved optimum when all remaining nodes are worse.</p>
+<p>For our five-node traversal, if only the selected node's LP is solved:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Checkpoint</th><th>Global \(L\)</th><th>Incumbent \(U\)</th><th>Absolute gap</th></tr></thead>
+<tbody>
+<tr><td>Root solved</td><td>\(25/3\)</td><td>10</td><td>\(5/3\)</td></tr>
+<tr><td>B, C, D finished; A still open</td><td>\(25/3\)</td><td>10</td><td>\(5/3\)</td></tr>
+<tr><td>A solved; frontier empty</td><td>9</td><td>9</td><td>0</td></tr>
+</tbody></table></div>
+<p>The middle row is intentionally unchanged: A has not been solved, so it still carries the root bound. Knowing that B costs at least 9 does not prove that A does. Solving both child relaxations earlier would permit \(L=9\) sooner. With exact nested relaxations, inherited bounds never decrease, and \(U\) never increases; this makes the absolute gap nonincreasing.</p>
+<h3>Stop early with a meaningful guarantee</h3>
+<p>For finite bounds, if \(U-L\le\varepsilon\), then</p>
+\[
+ 0\le U-z^\star\le U-L\le\varepsilon.
+\]
+<p>This is an absolute suboptimality guarantee in the objective's units. A common relative gap is \(|U-L|/|U|\) for \(U\ne0\). Solvers have their own conventions at zero and infinity; check the documentation. Relative gaps can even increase as absolute gaps decrease when the incumbent approaches zero. Adding a constant to the objective changes the relative gap but not the optimizer or absolute gap. The log's <i>Incumbent</i>, <i>BestBd</i>, and <i>Gap</i> are the practical interface to these certificates.</p>
+<p>At a time limit, report the feasible incumbent, the best global bound, the remaining gap, and the termination status. With no incumbent, no implementable solution has been certified. “Not proven optimal” does not mean “infeasible.”</p>
+<h3>A useful strengthening when the objective is integer-valued</h3>
+<p>If every feasible objective value is an integer, a valid bound \(L\) improves to \(\lceil L\rceil\). Our root bound becomes \(\lceil25/3\rceil=9\). Thus any feasible point of cost 9 already proves optimality, even with open nodes. Do not apply this when continuous variables or nonintegral costs destroy objective integrality. Experiment 1 shows the check: with \(c_y=2\) all costs are integers and the ceiling is valid; with \(c_y=2.1\), \((1,3)\) costs 9.3 while \(\lceil8.5\rceil=9\), so the integer ceiling rule fails.</p>
+<h3>Floating point is not exact arithmetic</h3>
+<p>Implementations use feasibility, integrality, and gap tolerances. A value near an integer is not automatically a feasible rounded solution; substitute the candidate into the original constraints. Poor scaling and very large big-\(M\) constants can make tolerance effects consequential. Solver-certified optimality is normally relative to these numerical tolerances; exact rational certificates or independently checked bounds are needed for an exact proof.</p>
+</section>
+
+<section id="smaller">
+<div class="label">Question 6 · can you make the tree disappear?</div>
+<h2>Cuts, better branching, and the limits of the proof</h2>
+<p>Branch and bound separates <i>finding an answer</i> from <i>proving that nothing is better</i>. Better incumbents push \(U\) down. Stronger relaxations push \(L\) up. Either can close the same gap, but only the second addresses a weak proof bound.</p>
+<ol class="walk">
+<li><b>Valid inequalities and cutting planes.</b> A <b>valid inequality</b> keeps all original-feasible points but may remove fractional ones. Adding the two service constraints gives
+\[
+ 3x+3y\ge10,\quad x+y\ge10/3.
+\]
+Because \(x+y\) is an integer at every original-feasible point,
+\[
+ x+y\ge4
+\]
+is valid. It removes the root fractional solution, whose coordinate sum is \(10/3<4\). This is a rounded aggregation (a Chvátal–Gomory cut). With the cut, the root LP already solves the integer problem:
+\[
+ 3x+2y=(2x+y)+(x+y)\ge5+4=9.
+\]
+The point \((1,3)\) attains 9. One strengthened LP replaces the five-node tree. <i>Branch-and-cut</i> adds valid inequalities during branch and bound; this is the basic architecture of modern MILP solvers.</li>
+<li><b>Cuts and branches obey one rule.</b> A cut removes fractional artifacts without removing legal decisions. A branch splits legal decisions into separate subproblems. Neither operation is allowed to delete a potentially better feasible answer.</li>
+<li><b>The big-\(M\) trap.</b> Avoid unnecessarily large big-\(M\) values in logical models. For example, \(0\le w\le Mb\), \(b\in\{0,1\}\), relaxes to \(w\le Mb\) with \(0\le b\le1\). If useful output \(w=10\) is possible and \(M=10^6\), the LP can “activate” it with \(b=10^{-5}\), severely underpaying any activation cost. Tight valid bounds or indicator formulations can be much stronger.</li>
+<li><b>Two different selection decisions.</b> Which open node next? Depth-first search uses little frontier memory and often reaches candidate solutions quickly. Best-bound search chooses the smallest \(\ell_N\) to focus on the global proof bottleneck; it may store many nodes. Which variable to branch on? A simple rule chooses a fractional component close to a half-integer. Strong branching tentatively solves candidate child LPs; pseudocosts estimate their bound gains from earlier branches. Stronger decisions cost more per node, so fewer nodes need not mean less time.</li>
+<li><b>Beyond MILP: the bound must remain global.</b> For convex mixed-integer models, convex relaxations or valid dual bounds can replace LPs. In nonconvex nonlinear problems, merely dropping integrality and running a local optimizer does <i>not</i> yield a valid lower bound: a local minimum may be above a better feasible point. Spatial branch and bound subdivides continuous domains and uses globally valid underestimators; convergence also needs bounds that tighten as regions shrink.</li>
+<li><b>Where this sits in engineering.</b> Warm starts, presolve, domain propagation, primal heuristics, and cuts all help; node count alone is not a solver-independent performance measure. In robotics, a discrete obstacle-side, contact-mode, or task-assignment choice can sit above a continuous trajectory problem. Branching organizes these choices; convex subproblems may bound them. A locally solved nonlinear trajectory is a candidate, not a global bound. In real-time mixed-integer MPC, a small cost gap does not by itself certify closed-loop safety or recursive feasibility.</li>
+</ol>
+</section>
+
+<section id="check">
+<div class="label">Questions 5 and 6 · reproduce, then test yourself</div>
+<h2>Check the numbers and expose the common mistakes</h2>
+<p>Every number in this lesson is exact rational arithmetic and can be checked by hand from the tableau and tree above. The headline results are:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Problem</th><th>Checked result</th></tr></thead>
+<tbody>
+<tr><td>Root relaxation</td><td>\((5/3,5/3)\), value \(25/3\)</td></tr>
+<tr><td>B: \(x=2\)</td><td>\((2,3/2)\), value 9</td></tr>
+<tr><td>C: \(x=2\), \(y\le1\)</td><td>Infeasible</td></tr>
+<tr><td>D: \(x=2\), \(y\ge2\)</td><td>\((2,2)\), value 10</td></tr>
+<tr><td>A: \(x\le1\)</td><td>\((1,3)\), value 9</td></tr>
+<tr><td>Root plus \(x+y\ge4\)</td><td>\((1,3)\), value 9</td></tr>
+<tr><td>Full integer enumeration</td><td>Unique optimum \((1,3)\), value 9</td></tr>
+</tbody></table></div>
+<p>These are numerical cross-checks, not a replacement for the exact certificates derived above. The script checks the educational example; it is not a production branch-and-bound implementation.</p>
+<p><b>Independent check we ran.</b> Enumerating the 18 box assignments gives 8 feasible integer points; the minimum cost is 9 at the unique point \((1,3)\). At the cut-strengthened root, the LP optimum is also \((1,3)\) with cost 9. With \(c_y=2.1\), the root LP optimum at \((5/3,5/3)\) costs 8.5 while the integer optimum \((1,3)\) costs 9.3, so \(\lceil8.5\rceil=9\) is not a valid bound.</p>
+
+<h3>Five questions that expose common mistakes</h3>
+<details><summary>1 · Min versus max</summary>For a maximization problem, the relaxation supplies an <b>upper bound</b>; the incumbent supplies a lower bound. Prune when the node's upper bound is no greater than the incumbent.</details>
+<details><summary>2 · A misleading current node</summary>The incumbent is 100. Two open minimization nodes have bounds 95 and 70. Can you claim an absolute gap of 5? No: the global bound is \(\min\{100,95,70\}=70\), so the certified absolute gap is 30.</details>
+<details><summary>3 · Equality</summary>If \(\ell_N=U\), can you close the node when seeking one optimum? Yes for one optimum; not in general for all optima, since ties can live there.</details>
+<details><summary>4 · A failed rounding heuristic</summary>If every rounded LP point is infeasible, what can you conclude about the original problem? Nothing about infeasibility: only that the heuristic failed.</details>
+<details><summary>5 · A new objective</summary>Replace the cost by \(3x+2.1y\). Can you still strengthen the root bound simply by taking its ceiling? No: integer decisions no longer guarantee integer-valued costs; for example, \((1,3)\) costs 9.3. A different known objective lattice could support a different rounding rule, but not the integer ceiling rule as stated.</details>
+
+<div class="takeaway"><b>The method in one sentence.</b> Maintain a feasible incumbent and valid bounds, partition every unresolved decision, and stop only when the remaining regions are proved irrelevant or the certified gap is small enough.</div>
+
+<h3>Sources and further reading</h3>
+<ul>
+<li>S. Boyd and J. Mattingley, <i>Branch and Bound Methods</i>, Stanford EE364b lecture notes, revised April 1, 2018. <a href="https://web.stanford.edu/class/ee364b/lectures/bb_notes.pdf">PDF</a>.</li>
+<li>A. Gleixner, <i>Computational Mixed-Integer Programming</i>, BIRS-CMO workshop, Oaxaca, August 28, 2018. <a href="https://www.birs.ca/cmo-workshops/2018/18w5208/files/GleixnerAmbros.pdf">Slides</a>.</li>
+<li>Gurobi Optimization, <i>MIP Logging</i>. <a href="https://docs.gurobi.com/projects/optimizer/en/current/concepts/logging/mip.html">Documentation</a>.</li>
+</ul>
+<p class="small">This page rewrites the original note visual-first and keeps every section, certificate, example, and source.</p>
+</section>
+</main>
+<footer>Optimization · Branch and Bound · Visual-first lesson. All interactive computations are deterministic and run locally; KaTeX is bundled locally.</footer>
+
+<script>
+(function(){
+  "use strict";
+  const $ = id => document.getElementById(id);
+
+  /* ---------- Experiment 1: integer geometry ---------- */
+  const ptsInt = [];
+  for (let x = 0; x <= 2; x++) for (let y = 0; y <= 5; y++) {
+    ptsInt.push({x:x, y:y, feasible:(2*x+y>=5 && x+2*y>=5)});
+  }
+  const consBase = [[-2,-1,-5],[-1,-2,-5],[-1,0,0],[1,0,2],[0,-1,0],[0,1,5]]; // a*x+b*y <= c
+
+  function uniquePts(list){
+    const out=[];
+    for (const p of list) {
+      if (!out.some(q => Math.abs(q.x-p.x)<1e-9 && Math.abs(q.y-p.y)<1e-9)) out.push(p);
+    }
+    return out;
+  }
+  function lpVertices(cons){
+    const vs=[];
+    for (let i=0;i<cons.length;i++) for (let j=i+1;j<cons.length;j++) {
+      const a1=cons[i][0], b1=cons[i][1], c1=cons[i][2];
+      const a2=cons[j][0], b2=cons[j][1], c2=cons[j][2];
+      const det=a1*b2-a2*b1;
+      if (Math.abs(det)<1e-12) continue;
+      const x=(c1*b2-c2*b1)/det, y=(a1*c2-a2*c1)/det;
+      let ok=true;
+      for (const cc of cons) if (cc[0]*x+cc[1]*y > cc[2]+1e-8) { ok=false; break; }
+      if (ok) vs.push({x:x,y:y});
+    }
+    return uniquePts(vs);
+  }
+  function orderPoly(vs){
+    if (!vs.length) return [];
+    const cx=vs.reduce((s,p)=>s+p.x,0)/vs.length, cy=vs.reduce((s,p)=>s+p.y,0)/vs.length;
+    return vs.slice().sort((a,b)=>Math.atan2(a.y-cy,a.x-cx)-Math.atan2(b.y-cy,b.x-cx));
+  }
+
+  let cutOn=false;
+  function drawGeom(){
+    const cy = Number($("cy").value);
+    $("cyVal").textContent = cy.toFixed(2);
+    const cons = consBase.concat(cutOn ? [[-1,-1,-4]] : []);
+    const verts = lpVertices(cons);
+    const objective = p => 3*p.x + cy*p.y;
+    let lp = null;
+    for (const v of verts) if (!lp || objective(v) < objective(lp)-1e-9) lp=v;
+    let intBest = null;
+    for (const p of ptsInt) if (p.feasible && (!intBest || 3*p.x+cy*p.y < 3*intBest.x+cy*intBest.y-1e-9)) intBest=p;
+    const intVal = 3*intBest.x + cy*intBest.y;
+    const lpVal = lp ? objective(lp) : NaN;
+    const allIntegralCosts = ptsInt.filter(p=>p.feasible).every(p=>Math.abs((3*p.x+cy*p.y)-Math.round(3*p.x+cy*p.y))<1e-9);
+
+    const X = x => 72 + x/2.35*380;
+    const Y = y => 278 - y/5.35*236;
+    let s = '<rect x="0" y="0" width="720" height="320" fill="#fff"/>';
+    // grid
+    for (let gx=0; gx<=2; gx++) {
+      s += '<line x1="'+X(gx)+'" x2="'+X(gx)+'" y1="'+Y(0)+'" y2="'+Y(5.2)+'" stroke="#eef1ed"/>';
+      s += '<text x="'+X(gx)+'" y="'+(Y(0)+17)+'" text-anchor="middle">'+gx+'</text>';
+    }
+    for (let gy=0; gy<=5; gy++) {
+      s += '<line x1="'+X(0)+'" x2="'+X(2.2)+'" y1="'+Y(gy)+'" y2="'+Y(gy)+'" stroke="#eef1ed"/>';
+      s += '<text x="'+(X(0)-10)+'" y="'+(Y(gy)+4)+'" text-anchor="end">'+gy+'</text>';
+    }
+    s += '<line x1="'+X(0)+'" x2="'+X(2.25)+'" y1="'+Y(0)+'" y2="'+Y(0)+'" stroke="#6f817c" stroke-width="1.5"/>';
+    s += '<line x1="'+X(0)+'" x2="'+X(0)+'" y1="'+Y(0)+'" y2="'+Y(5.2)+'" stroke="#6f817c" stroke-width="1.5"/>';
+    s += '<text x="'+(X(2.2)+8)+'" y="'+(Y(0)+4)+'">x</text><text x="'+(X(0)-18)+'" y="'+(Y(5.2)-4)+'">y</text>';
+    // LP region
+    const poly = orderPoly(verts);
+    if (poly.length >= 3) {
+      s += '<polygon points="'+poly.map(p=>X(p.x).toFixed(1)+','+Y(p.y).toFixed(1)).join(' ')+'" fill="#dff0eb" stroke="#157f78" stroke-width="1.8"/>';
+    }
+    // cut line
+    if (cutOn) {
+      s += '<line x1="'+X(0)+'" y1="'+Y(4)+'" x2="'+X(2)+'" y2="'+Y(2)+'" stroke="#8a4fd0" stroke-width="2" stroke-dasharray="7 4"/>';
+      s += '<text x="'+X(0.08)+'" y="'+(Y(4)-6)+'" fill="#6d3aad">cut x+y=4</text>';
+    }
+    // service lines
+    s += '<line x1="'+X(0)+'" y1="'+Y(5)+'" x2="'+X(2)+'" y2="'+Y(1)+'" stroke="#9ab5ad" stroke-dasharray="3 3"/>';
+    s += '<text x="'+X(1.35)+'" y="'+Y(3.05)+'" fill="#517068">2x+y=5</text>';
+    s += '<line x1="'+X(0)+'" y1="'+Y(2.5)+'" x2="'+X(2.2)+'" y2="'+Y(1.4)+'" stroke="#9ab5ad" stroke-dasharray="3 3"/>';
+    s += '<text x="'+X(0.75)+'" y="'+Y(2.25)+'" fill="#517068">x+2y=5</text>';
+    // integer points
+    for (const p of ptsInt) {
+      const fill = p.feasible ? "#16324f" : "#cdd3da";
+      s += '<circle cx="'+X(p.x)+'" cy="'+Y(p.y)+'" r="'+(p.feasible?5:4)+'" fill="'+fill+'"/>';
+    }
+    // LP optimum
+    if (lp) {
+      s += '<circle cx="'+X(lp.x)+'" cy="'+Y(lp.y)+'" r="7" fill="#a13a68" stroke="#fff" stroke-width="2"/>';
+      s += '<text x="'+(X(lp.x)+10)+'" y="'+(Y(lp.y)-8)+'" fill="#a13a68" font-weight="700">LP</text>';
+    }
+    // integer optimum
+    s += '<circle cx="'+X(intBest.x)+'" cy="'+Y(intBest.y)+'" r="7" fill="#157f78" stroke="#fff" stroke-width="2"/>';
+    s += '<text x="'+(X(intBest.x)+10)+'" y="'+(Y(intBest.y)+15)+'" fill="#157f78" font-weight="700">ILP</text>';
+    // right-side readout
+    s += '<text x="505" y="44" font-weight="700" fill="#16324f">Objective: 3x + '+cy.toFixed(2)+' y</text>';
+    s += '<text x="505" y="76" fill="#a13a68">LP optimum: ('+lp.x.toFixed(3)+', '+lp.y.toFixed(3)+')</text>';
+    s += '<text x="505" y="96" fill="#a13a68">LP value: '+lpVal.toFixed(3)+'</text>';
+    s += '<text x="505" y="130" fill="#157f78">Integer optimum: ('+intBest.x+', '+intBest.y+')</text>';
+    s += '<text x="505" y="150" fill="#157f78">Integer value: '+intVal.toFixed(2)+'</text>';
+    s += '<text x="505" y="184" fill="#29454e">Gap: '+(intVal-lpVal).toFixed(3)+'</text>';
+    s += '<text x="505" y="218" fill="'+(allIntegralCosts?'#08685e':'#a13a68')+'">ceil(LP) = '+Math.ceil(lpVal-1e-9)+'</text>';
+    s += '<text x="505" y="238" fill="'+(allIntegralCosts?'#08685e':'#a13a68')+'">ceiling rule: '+(allIntegralCosts?'valid objective lattice':'NOT valid')+'</text>';
+    s += '<text x="505" y="276" fill="#485f66">8 feasible integer points</text>';
+    s += '<text x="505" y="296" fill="#485f66">18 assignments in the box</text>';
+    $("geomPlot").innerHTML = s;
+
+    const costs = ptsInt.filter(p=>p.feasible).map(p=>[3*p.x+cy*p.y,p.x,p.y]).sort((a,b)=>a[0]-b[0]);
+    $("geomOut").textContent =
+      "LP relaxation: " + (lp ? "("+lp.x.toFixed(4)+", "+lp.y.toFixed(4)+"), value "+lpVal.toFixed(4) : "infeasible") +
+      "\ninteger optimum: (" + intBest.x + ", " + intBest.y + "), value " + intVal.toFixed(4) +
+      "\nabsolute gap: " + (intVal-lpVal).toFixed(4) +
+      "\nceiling(LP) = " + Math.ceil(lpVal-1e-9) + "  (valid only when every feasible objective is an integer: " + (allIntegralCosts?"yes":"no") + ")" +
+      "\nbest 3 integer costs: " + costs.slice(0,3).map(t=>t[0].toFixed(2)+" at ("+t[1]+","+t[2]+")").join("; ");
+  }
+  $("cy").addEventListener("input", drawGeom);
+  $("cutBtn").addEventListener("click", function(){
+    cutOn = !cutOn;
+    $("cutBtn").setAttribute("aria-pressed", cutOn ? "true" : "false");
+    drawGeom();
+  });
+  $("geomReset").addEventListener("click", function(){
+    $("cy").value = 2; cutOn = false;
+    $("cutBtn").setAttribute("aria-pressed", "false");
+    drawGeom();
+  });
+  drawGeom();
+
+  /* ---------- Experiment 2: search tree ---------- */
+  const nodePos = {
+    R:{x:250,y:16,w:220,h:54}, A:{x:30,y:112,w:200,h:54}, B:{x:490,y:112,w:200,h:54},
+    C:{x:365,y:214,w:160,h:54}, D:{x:545,y:214,w:160,h:54}
+  };
+  const baseLabels = {
+    right: {
+      R:["R · root","(5/3,5/3) · ℓ=25/3","branch on x"],
+      A:["A · processed last","(1,3) · ℓ=9","integer optimum · U:10→9"],
+      B:["B · processed first","(2,3/2) · ℓ=9","branch on y"],
+      C:["C · child of B","x=2, y≤1","infeasible · close"],
+      D:["D · child of B","(2,2) · ℓ=10","10 ≥ U · close by bound"]
+    },
+    left: {
+      R:["R · root","(5/3,5/3) · ℓ=25/3","branch on x"],
+      A:["A · processed first","(1,3) · ℓ=9","integer optimum · U:10→9"],
+      B:["B · child of R","(2,3/2) · ℓ=9","ℓ=9 ≥ U=9 · close"],
+      C:["C · not created","—","pruned before branching"],
+      D:["D · not created","—","pruned before branching"]
+    }
+  };
+  const scenarios = {
+    right: [
+      {node:"R", status:{R:"expanded",A:"open",B:"open",C:"unseen",D:"unseen"}, U:10, L:25/3, lp:1,
+       line:"R: solve root LP -> (5/3,5/3), ℓ=25/3 < U=10. x fractional; branch x<=1 (A) and x>=2 (B)."},
+      {node:"B", status:{R:"expanded",A:"open",B:"expanded",C:"open",D:"open"}, U:10, L:25/3, lp:2,
+       line:"B: solve LP (x=2) -> (2,3/2), ℓ=9 < U=10. y fractional; branch y<=1 (C) and y>=2 (D)."},
+      {node:"C", status:{R:"expanded",A:"open",B:"expanded",C:"pruned",D:"open"}, U:10, L:25/3, lp:3,
+       line:"C: x=2, y<=1 -> x+2y<=4<5. The node LP is infeasible; close C."},
+      {node:"D", status:{R:"expanded",A:"open",B:"expanded",C:"pruned",D:"pruned"}, U:10, L:25/3, lp:4,
+       line:"D: x=2, y>=2 -> (2,2), ℓ=10 >= U=10. Close D by bound."},
+      {node:"A", status:{R:"expanded",A:"optimal",B:"expanded",C:"pruned",D:"pruned"}, U:9, L:9, lp:5,
+       line:"A: x<=1 -> (1,3), ℓ=9 < U=10. Integer point; incumbent U=9. Frontier empty; L=U=9. Done."}
+    ],
+    left: [
+      {node:"R", status:{R:"expanded",A:"open",B:"open",C:"unseen",D:"unseen"}, U:10, L:25/3, lp:1,
+       line:"R: solve root LP -> (5/3,5/3), ℓ=25/3 < U=10. Branch x<=1 (A) and x>=2 (B)."},
+      {node:"A", status:{R:"expanded",A:"optimal",B:"open",C:"unseen",D:"unseen"}, U:9, L:25/3, lp:2,
+       line:"A: x<=1 -> (1,3), ℓ=9. Integer point; incumbent U=9, close by integrality. B still carries inherited bound 25/3."},
+      {node:"B", status:{R:"expanded",A:"optimal",B:"pruned",C:"unseen",D:"unseen"}, U:9, L:9, lp:3,
+       line:"B: solve LP (x=2) -> (2,3/2), ℓ=9 >= U=9. Close by bound; no C or D created. Frontier empty; L=U=9. Done."}
+    ]
+  };
+  let step=0, order="right";
+  function statusFill(st){
+    if (st==="optimal") return {fill:"#eef6f2", stroke:"#08685e", dash:""};
+    if (st==="pruned") return {fill:"#fff6e4", stroke:"#c68130", dash:""};
+    if (st==="open") return {fill:"#eef4ff", stroke:"#2563eb", dash:""};
+    if (st==="expanded") return {fill:"#f7f9fb", stroke:"#586e72", dash:""};
+    return {fill:"#f7f6ef", stroke:"#b9c6bf", dash:"6 4"};
+  }
+  function drawTree(){
+    const sc = scenarios[order];
+    const idx = Math.min(step, sc.length-1);
+    const st = step===0 ? {R:"open",A:"unseen",B:"unseen",C:"unseen",D:"unseen"} : (step>=sc.length ? sc[sc.length-1].status : sc[step-1].status);
+    const labels = baseLabels[order];
+    let s = '<rect x="0" y="0" width="720" height="320" fill="#fff"/>';
+    // edges (drawn first)
+    const edges = [["R","A"],["R","B"],["B","C"],["B","D"]];
+    for (const e of edges) {
+      const p = nodePos[e[0]], q = nodePos[e[1]];
+      if ((order==="left") && (e[1]==="C" || e[1]==="D")) continue;
+      const x1=p.x+p.w/2, y1=p.y+p.h, x2=q.x+q.w/2, y2=q.y;
+      s += '<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="#9aa9a4" stroke-width="1.6"/>';
+    }
+    s += '<text x="185" y="104" text-anchor="end" fill="#485f66">x≤1</text>';
+    s += '<text x="510" y="104" fill="#485f66">x≥2</text>';
+    if (order==="right") {
+      s += '<text x="395" y="207" text-anchor="end" fill="#485f66">y≤1</text>';
+      s += '<text x="550" y="207" fill="#485f66">y≥2</text>';
+    }
+    const region = {
+      R:"x∈[0,2], y∈[0,5]", A:"x≤1", B:"x≥2 (so x=2)",
+      C:"x=2, y≤1", D:"x=2, y≥2"
+    };
+    for (const key of ["R","A","B","C","D"]) {
+      if (order==="left" && (key==="C"||key==="D")) {
+        const p=nodePos[key];
+        s += '<rect x="'+p.x+'" y="'+p.y+'" width="'+p.w+'" height="'+p.h+'" rx="7" fill="#f7f6ef" stroke="#b9c6bf" stroke-width="1.4" stroke-dasharray="6 4"/>';
+        s += '<text x="'+(p.x+p.w/2)+'" y="'+(p.y+21)+'" text-anchor="middle" fill="#7a8a86">'+labels[key][0]+'</text>';
+        s += '<text x="'+(p.x+p.w/2)+'" y="'+(p.y+40)+'" text-anchor="middle" fill="#7a8a86">'+labels[key][1]+'</text>';
+        continue;
+      }
+      const p=nodePos[key], sty=statusFill(st[key]);
+      let line1=labels[key][0], line2=labels[key][1], line3=labels[key][2];
+      if (st[key]==="open") { line2=region[key]; line3="open · inherited bound"; }
+      else if (st[key]==="unseen") { line2=region[key]; line3="not yet created"; }
+      s += '<rect x="'+p.x+'" y="'+p.y+'" width="'+p.w+'" height="'+p.h+'" rx="7" fill="'+sty.fill+'" stroke="'+sty.stroke+'" stroke-width="1.8"'+(sty.dash?' stroke-dasharray="'+sty.dash+'"':'')+'/>';
+      s += '<text x="'+(p.x+p.w/2)+'" y="'+(p.y+18)+'" text-anchor="middle" font-weight="700" fill="#16324f">'+line1+'</text>';
+      s += '<text x="'+(p.x+p.w/2)+'" y="'+(p.y+35)+'" text-anchor="middle" fill="#29454e">'+line2+'</text>';
+      if (key==="R"||key==="A"||key==="B") s += '<text x="'+(p.x+p.w/2)+'" y="'+(p.y+49)+'" text-anchor="middle" font-size="10.5" fill="#485f66">'+line3+'</text>';
+    }
+    // legend and status box
+    s += '<text x="30" y="302" fill="#485f66" font-size="11">blue = open · gray = expanded · amber = closed by bound/infeasibility · green = incumbent · dotted = not created</text>';
+    $("treePlot").innerHTML = s;
+
+    if (step===0) {
+      $("treeOut").textContent =
+        "Ready. Incumbent (0,5), U=10. Root open, bound -∞.\nOrder: " + (order==="right"?"R, B, C, D, A":"R, A, B") +
+        ". Press Next node.";
+    } else {
+      const cur = sc[Math.min(step, sc.length)-1];
+      const lines = [];
+      for (let i=0;i<Math.min(step, sc.length);i++) lines.push((i+1)+". "+sc[i].line);
+      const done = step>=sc.length;
+      $("treeOut").textContent =
+        lines.join("\n") +
+        "\n------\nstep " + Math.min(step,sc.length) + " / " + sc.length +
+        "   node: " + cur.node +
+        "   LP solves: " + cur.lp +
+        "   global L = " + (Math.abs(cur.L-cur.U)<1e-9 ? cur.L.toFixed(3) : cur.L.toFixed(4)) +
+        "   U = " + cur.U +
+        "   absolute gap = " + (cur.U-cur.L).toFixed(4) +
+        (done ? "\nfrontier empty" + (order==="left" ? "   (3 LP solves: R, A, B)" : "   (5 LP solves: R, B, C, D, A)") : "\nfrontier: " + frontierText(st));
+    }
+  }
+  function frontierText(st){
+    const names=[];
+    for (const k of ["R","A","B","C","D"]) if (st[k]==="open") names.push(k);
+    return names.length ? names.join(", ") : "empty";
+  }
+  $("orderSel").addEventListener("change", function(){ order=$("orderSel").value; step=0; drawTree(); });
+  $("treeNext").addEventListener("click", function(){
+    const sc=scenarios[order];
+    if (step < sc.length) step++;
+    drawTree();
+  });
+  $("treeReset").addEventListener("click", function(){ step=0; drawTree(); });
+  drawTree();
+})();
+</script>
+</body>
+</html>

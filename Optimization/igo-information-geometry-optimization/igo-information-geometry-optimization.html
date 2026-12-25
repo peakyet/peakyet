@@ -1,398 +1,665 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Understand information-geometric optimization through one worked Gaussian update, then derive rank weights, the Fisher metric, and the natural gradient.">
-<title>Information Geometry Optimization — intuition first</title>
-<script>
-window.MathJax = {tex: {inlineMath: [['\\(', '\\)']]}, options: {skipHtmlTags: ['script', 'style', 'pre', 'code']}};
-</script>
-<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-chtml.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Visual-first lesson on information-geometric optimization: rank-based updates, Fisher metric, natural gradient, Gaussian rules and experiments.">
+<title>Information Geometry Optimization — visual-first lesson</title>
+<link rel="stylesheet" href="../../Control/riccati-lab/katex-0.16.22/katex.min.css">
+<link rel="stylesheet" href="../../shared/lesson.css">
+<script defer src="../../Control/riccati-lab/katex-0.16.22/katex.min.js"></script>
+<script defer src="../../Control/riccati-lab/katex-0.16.22/auto-render.min.js"></script>
+<script defer src="../../shared/lesson.js"></script>
 <style>
-  :root{--bg:#f3f5f9;--card:#fff;--ink:#1f2a44;--muted:#5a6a84;--accent:#2b5ad8;--teal:#0b786e;--line:#dbe2ee;--soft:#e8edfc}
-  *{box-sizing:border-box}
-  html{scroll-behavior:smooth;scroll-padding-top:90px}
-  body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.75 system-ui,-apple-system,"Segoe UI",sans-serif}
-  a{color:var(--accent);text-underline-offset:3px}
-  nav{background:#f3f5f9f5;border-bottom:1px solid var(--line)}
-  nav .inner{max-width:1000px;margin:auto;padding:13px 24px;display:flex;flex-wrap:wrap;gap:8px 22px;font-size:14px}
-  nav a{text-decoration:none}
-  .wrap{max-width:1000px;margin:auto;padding:0 24px 60px}
-  header{margin:30px 0;padding:38px 40px;background:linear-gradient(130deg,#1c2f63,#2b5ad8);color:white;border-radius:20px}
-  .kicker{font-size:12px;text-transform:uppercase;letter-spacing:.14em;font-weight:700;color:#c9d8ff}
-  h1{font-size:clamp(30px,5vw,43px);line-height:1.2;letter-spacing:-.025em;margin:14px 0}
-  header p{max-width:740px;color:#e0e9ff;font-size:19px;margin-bottom:0}
-  h2{font-size:27px;line-height:1.35;letter-spacing:-.015em;margin:0 0 18px}
-  h3{font-size:20px;margin:26px 0 8px;line-height:1.4}
-  p{margin:12px 0}
-  section{margin:30px 0;padding:30px 36px;background:var(--card);border:1px solid var(--line);border-radius:16px}
-  .number{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.1em;font-weight:700;color:var(--accent);margin-bottom:9px}
-  .muted,figcaption{color:var(--muted);font-size:14px}
-  .takeaway,.note{padding:15px 19px;margin:20px 0;border-radius:9px;border-left:4px solid var(--accent);background:#eef2ff}
-  .note{border-color:#b45309;background:#fff4e6}
-  .takeaway strong{color:#244cb6}
-  .loop{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:24px 0}
-  .loop div{background:#f5f7fc;border:1px solid var(--line);border-radius:10px;padding:14px;font-size:15px;line-height:1.6}
-  .loop b{display:block;color:var(--accent);margin-bottom:5px}
-  .table-wrap{overflow-x:auto}
-  table{width:100%;border-collapse:collapse;font-size:15px;margin:16px 0}
-  caption{text-align:left;font-weight:600;margin-bottom:8px}
-  th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
-  th{background:#f3f5fa}
-  tr.selected td{background:#e5f5f0}
-  .equation{overflow-x:auto;padding:8px 12px;background:#f7f9fd;border:1px solid var(--line);border-radius:10px;margin:18px 0}
-  mjx-container[jax="CHTML"][display="true"]{margin:.8em 0!important}
-  .pair{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-  .pair>div{padding:16px 18px;background:#f7f9fd;border-radius:10px}
-  .pair h3{margin-top:0}
-  details{margin:18px 0;border:1px solid var(--line);border-radius:10px;padding:0 18px}
-  summary{cursor:pointer;padding:14px 0;font-weight:650;line-height:1.5;color:#244cb6}
-  details[open]{padding-bottom:14px}
-  ul,ol{padding-left:24px}
-  li{margin:8px 0}
-  pre{overflow:auto;background:#f3f5fa;border-radius:10px;padding:18px;font:14px/1.8 ui-monospace,monospace}
-  figure{margin:22px 0}
-  svg{width:100%;height:auto;display:block;background:#fbfcff;border:1px solid var(--line);border-radius:10px}
-  figcaption{margin-top:10px;line-height:1.6}
-  .legend{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;margin:12px 0}
-  .legend span::before{content:"";display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:7px;background:var(--accent)}
-  .legend .after::before{background:var(--teal)}
-  .controls{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin:18px 0}
-  .controls label{display:flex;align-items:center;gap:8px}
-  button,select{font:inherit;font-size:15px;padding:9px 15px;border-radius:8px;border:1px solid var(--line);background:white;color:var(--ink)}
-  button{cursor:pointer;background:var(--accent);border-color:var(--accent);color:white;font-weight:600}
-  button.secondary{color:var(--accent);background:white}
-  button:disabled{opacity:.5;cursor:default}
-  :focus-visible{outline:3px solid #b45309;outline-offset:4px}
-  #readout{font-variant-numeric:tabular-nums;background:#edf6f4;padding:14px 18px;border-radius:9px;font-size:15px}
-  footer{color:var(--muted);font-size:14px;padding:0 12px}
-  @media(max-width:640px){.wrap{padding:0 14px 30px}header{padding:26px 23px}section{padding:24px 20px}h2{font-size:24px}.loop{grid-template-columns:1fr 1fr}.pair{grid-template-columns:1fr}nav .inner{padding:12px 18px;gap:6px 16px}.equation{padding:4px;font-size:14px}caption{max-width:250px}th,td{padding:8px}body{font-size:16px}}
-  @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
-  @media print{nav,.controls{display:none}body{background:white}section{break-inside:avoid}header{background:#1c2f63}details{display:block}}
+.table-wrap{overflow-x:auto}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:16px 0}
+.two>div{background:#fff;border:1px solid #d5ddd7;border-radius:10px;padding:12px 16px}
+.two h3{margin-top:0}
+@media(max-width:620px){.two{grid-template-columns:1fr}}
+.def{background:#fff;border:1px solid #cbd5cd;border-left:4px solid #08685e;border-radius:0 10px 10px 0;padding:10px 16px;margin:18px 0;font-size:15px}
+.def .tag{display:block;font:bold 12px/1.5 system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#08685e;margin-bottom:4px}
+pre.pseudo{font-size:13px;line-height:1.55}
+.anat{list-style:none;padding:0;margin:14px 0}
+.anat li{border-left:3px solid #a1c2b9;padding:6px 12px;margin:8px 0;background:#fff;font-size:15px}
+.anat b{color:#08685e}
+.preset-row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+svg.fig{width:100%;height:auto;display:block;margin:14px 0;overflow:visible}
+svg.fig text{fill:#29454e;font-family:system-ui,sans-serif;font-size:12px}
+.checkgrid{display:grid;gap:10px;margin:16px 0}
+.refs{padding-left:22px}
+.refs li{margin:9px 0;font-size:15px}
+select{min-width:180px}
+@media(max-width:560px){select{min-width:140px}}
 </style>
 </head>
 <body>
-<nav aria-label="Reading path"><div class="inner">
-  <a href="../../index.html">← Knowledge base</a><a href="#s1">1 · Idea</a><a href="#s2">2 · Worked step</a><a href="#s3">3 · Why geometry?</a><a href="#s4">4 · Derivation</a><a href="#s5">5 · Try it</a><a href="#s6">6 · Connections</a>
-</div></nav>
-<main class="wrap">
-<header>
-  <div class="kicker">Optimization · intuition first</div>
-  <h1>Information Geometry Optimization</h1>
-  <p>Sample some candidates. Find the better ones. Move your sampling distribution toward them — without changing it too abruptly.</p>
-</header>
-<aside class="takeaway" aria-label="How to read this note"><strong>Start here.</strong> You only need probability, derivatives, and the idea of a Gaussian bell curve. Sections 1–3 build the picture; section 4 explains the formula. Expand the optional derivations when you want the details. No prior differential geometry is needed.</aside>
+<nav aria-label="Lesson sections">
+<a href="../../index.html">← Study notes</a>
+<a href="#idea">What we know</a>
+<a href="#one-step">One update</a>
+<a href="#geometry">Geometry</a>
+<a href="#assemble">Formula</a>
+<a href="#watch">Lab</a>
+<a href="#generalize">Generalize</a>
+<a href="#check">Check</a>
+</nav>
+<main>
+<section id="idea">
+<div class="label">Optimization · visual-first lesson</div>
+<h1>How do you optimize a cloud of guesses?</h1>
+<p class="lead">Suppose you can evaluate a cost \(f(x)\), but you never see its derivative. Instead of carrying one guess, carry a <em>distribution</em> of guesses, \(X\sim\mathcal N(m,\sigma^2)\), and update that distribution from the costs of samples it draws. Move the bell and watch what the expected cost does.</p>
 
-<section id="s1">
-  <span class="number">01 / The idea</span>
-  <h2>Optimize a cloud of guesses, not just one guess</h2>
-  <p>Suppose you want to minimize \(f(x)\), but you can only evaluate it: no derivative is available. Think of a simulator whose input is \(x\) and whose output is a cost.</p>
-  <p>For a running example, use \(f(x)=(x-3)^2\). We can see that the minimum is at 3, but pretend the optimizer cannot see this formula. It gets only the costs of the points it tries.</p>
-  <p>Instead of storing one guess, store a <strong>distribution of guesses</strong>, such as \(X\sim\mathcal N(m,\sigma^2)\):</p>
-  <ul>
-    <li><strong>Mean \(m\):</strong> where the search is centered.</li>
-    <li><strong>Standard deviation \(\sigma\):</strong> how widely the search explores.</li>
-  </ul>
-  <div class="loop" aria-label="The optimization loop">
-    <div><b>1 → Sample</b>Draw candidates from the current bell curve.</div>
-    <div><b>2 → Rank</b>Evaluate their costs. Lower is better.</div>
-    <div><b>3 → Update</b>Use the better candidates to move and resize the bell.</div>
-    <div><b>4 → Repeat</b>Draw a fresh batch from the updated bell.</div>
-  </div>
-  <p>This loop is not unique to IGO. <strong>IGO answers the missing question: how should we update the distribution?</strong> Its answer combines two choices:</p>
-  <div class="pair">
-    <div><h3>Use ranks to decide what is good</h3><p>A candidate gets credit for beating other candidates, not for the numerical scale of its cost.</p></div>
-    <div><h3>Measure steps by distribution change</h3><p>A “small step” should mean that the new sampling probabilities are close to the old ones, not just that the parameter numbers barely moved.</p></div>
-  </div>
-  <div class="takeaway"><strong>IGO in one sentence:</strong> increase the probability of better-ranked candidates, using the geometry of probability distributions to choose the direction.</div>
+<div class="lab" id="cloudLab">
+<div class="row"><small>Experiment 1 · a search cloud you can move</small><button id="resetCloud" style="margin-left:auto">Reset</button></div>
+<p>Running objective: \(f(x)=(x-3)^2\). The top curve is the cost; the lower curve is the current sampling density \(p(x)=\mathcal N(m,\sigma^2)\) (drawn on its own normalized height scale). The optimizer is allowed to see only the numbers \(f(x_i)\) at sampled points — the optimum at \(x=3\) is marked for you, not for the optimizer.</p>
+<div class="controls">
+  <div class="row"><label for="cloudM">Mean \(m\)</label><input id="cloudM" type="range" min="-3" max="6" step="0.05" value="0"><output id="cloudMVal"></output></div>
+  <div class="row"><label for="cloudS">Std. dev. \(\sigma\)</label><input id="cloudS" type="range" min="0.2" max="3" step="0.05" value="2"><output id="cloudSVal"></output></div>
+</div>
+<svg id="cloudPlot" class="fig" viewBox="0 0 720 360" style="aspect-ratio:720/360" role="img" aria-label="Quadratic cost curve and Gaussian sampling density with adjustable mean and standard deviation"></svg>
+<output id="cloudOut" aria-live="polite"></output>
+<p class="figcap">The bell is the search state: \(m\) is where you look and \(\sigma\) is how widely you explore. Sampling a wide bell costs more on this bowl, but a zero-width bell never discovers anything new.</p>
+<p><b>Predict.</b> With \(m=0,\ \sigma=2\), is the average sampled cost \(\mathbb E[f(X)]\) below 10 or above 10? Set the sliders and check the readout.</p>
+<details><summary>Hint · use the bias–variance identity</summary>For \(X=m+\sigma Z\) with \(\mathbb E[Z]=0,\ \mathbb E[Z^2]=1\), \(\mathbb E[(X-3)^2]=(m-3)^2+\sigma^2\).</details>
+<details><summary>Worked check</summary>At \(m=0,\sigma=2\): \(\mathbb E[f(X)]=9+4=13\). At \(m=3,\sigma=0.5\): \(0+0.25=0.25\). A deterministic guess at \(m=3\) would give expected cost \(0\), but it would draw the same point forever and learn nothing about the landscape.</details>
+</div>
+
+<h3>What do we already know?</h3>
+<p>Only that we can evaluate the cost at a point. Write \(X\sim\mathcal N(m,\sigma^2)\). The mean \(m\) says where the search is centered; the standard deviation \(\sigma\) says how widely it explores.</p>
+<p>The optimization loop is simple, and it is not unique to information-geometric optimization (IGO). IGO answers the missing question: <em>how should the distribution be updated?</em></p>
+<div class="qgrid">
+  <div class="q"><b>1 → Sample</b>Draw candidates from the current bell curve.</div>
+  <div class="q"><b>2 → Rank</b>Evaluate their costs. Lower is better.</div>
+  <div class="q"><b>3 → Update</b>Use the better candidates to move and resize the bell.</div>
+  <div class="q"><b>4 → Repeat</b>Draw a fresh batch from the updated bell.</div>
+</div>
+<p>IGO combines two choices:</p>
+<div class="two">
+  <div><h3>Use ranks to decide what is good</h3><p>A candidate gets credit for beating other candidates, not for the numerical scale of its cost. Replacing \(f\) by \(f^3\) leaves every comparison unchanged.</p></div>
+  <div><h3>Measure steps by distribution change</h3><p>A “small step” means that the new sampling probabilities are close to the old ones, not merely that the parameter numbers barely moved.</p></div>
+</div>
+<div class="takeaway"><b>IGO in one sentence.</b> Increase the probability of better-ranked candidates, using the geometry of probability distributions to choose the direction.</div>
 </section>
 
-<section id="s2">
-  <span class="number">02 / One complete update</span>
-  <h2>First do the arithmetic. Then ask why it works.</h2>
-  <p>Start at \(m=0\), \(\sigma=2\). Suppose a batch of four samples is \(-2,0,2,4\). Keep the best two, give each weight \(1/2\), and give the others weight 0. This is <strong>truncation selection</strong>: only a chosen top fraction contributes.</p>
-  <div class="table-wrap"><table>
-    <caption>Evaluate first; assign weights by rank, not by position</caption>
-    <thead><tr><th scope="col">Candidate \(x_i\)</th><th scope="col">Cost \((x_i-3)^2\)</th><th scope="col">Weight \(w_i\)</th><th scope="col">\(s_i=(x_i-m)/\sigma\)</th></tr></thead>
-    <tbody><tr><td>−2</td><td>25</td><td>0</td><td>−1</td></tr><tr><td>0</td><td>9</td><td>0</td><td>0</td></tr><tr class="selected"><td>2</td><td>1 (tied best)</td><td>1/2</td><td>1</td></tr><tr class="selected"><td>4</td><td>1 (tied best)</td><td>1/2</td><td>2</td></tr></tbody>
-  </table></div>
-  <p>The last column measures each candidate in units of the current spread. For example, 4 is two standard deviations to the right of the mean. Call this standardized position \(s_i\).</p>
-  <h3>The Gaussian update we will explain</h3>
-  <p>One IGO-based Gaussian algorithm takes the following step. Use the <em>old</em> \(m,\sigma\) in both lines; \(\eta\) is a positive learning rate.</p>
-  <div class="equation">\[
-    m_{\rm new}=m+\eta\sigma\sum_i w_i s_i,
-    \qquad
-    \sigma_{\rm new}=\sigma\exp\!\left(\frac{\eta}{2}\sum_i w_i(s_i^2-1)\right).
-  \]</div>
-  <p>For the selected points, the two signals are</p>
-  <div class="equation">\[
-    \sum_i w_i s_i=\tfrac12(1)+\tfrac12(2)=1.5,
-    \qquad
-    \sum_i w_i(s_i^2-1)=\tfrac12(0)+\tfrac12(3)=1.5.
-  \]</div>
-  <p>With \(\eta=0.2\), this gives <strong>\(m_{\rm new}=0.6\)</strong> and <strong>\(\sigma_{\rm new}=2e^{0.15}\approx2.324\)</strong>.</p>
-  <div class="pair">
-    <div><h3>Why move right?</h3><p>The good samples are to the right. Their weighted standardized position is positive, so the mean moves right.</p></div>
-    <div><h3>Why get wider?</h3><p>The good samples are far from the old center. Their weighted squared distance exceeds 1, so exploring farther is rewarded.</p></div>
+<section id="one-step">
+<div class="label">Questions 2 &amp; 3 · What can we solve first, and what is the smallest case?</div>
+<h2>First do the arithmetic. Then ask why it works.</h2>
+<p>Start at \(m=0\), \(\sigma=2\). Suppose a batch of four samples is \(-2,0,2,4\). Keep the best two, give each weight \(1/2\), and give the others weight \(0\). This is <strong>truncation selection</strong>: only a chosen top fraction contributes.</p>
+<div class="table-wrap"><table>
+  <caption>Evaluate first; assign weights by rank, not by position</caption>
+  <thead><tr><th scope="col">Candidate \(x_i\)</th><th scope="col">Cost \((x_i-3)^2\)</th><th scope="col">Weight \(w_i\)</th><th scope="col">\(s_i=(x_i-m)/\sigma\)</th></tr></thead>
+  <tbody>
+    <tr><td>−2</td><td>25</td><td>0</td><td>−1</td></tr>
+    <tr><td>0</td><td>9</td><td>0</td><td>0</td></tr>
+    <tr><td>2</td><td>1 (tied best)</td><td>1/2</td><td>1</td></tr>
+    <tr><td>4</td><td>1 (tied best)</td><td>1/2</td><td>2</td></tr>
+  </tbody>
+</table></div>
+<p>The last column measures each candidate in units of the current spread. For example, 4 is two standard deviations to the right of the mean. Call this standardized position \(s_i\).</p>
+
+<div class="lab" id="oneStepLab">
+<div class="row"><small>Experiment 2 · the arithmetic of one IGO update</small><button id="resetOne" style="margin-left:auto">Reset</button></div>
+<p><b>Predict first.</b> The kept points have \(s=1\) and \(s=2\). Before touching the slider, estimate whether the new mean is closer to 0 or to 3, and whether the new bell is wider or narrower than the old one.</p>
+<div class="controls">
+  <div class="row"><label for="oneEta">Learning rate \(\eta\)</label><input id="oneEta" type="range" min="0.05" max="1" step="0.01" value="0.2"><output id="oneEtaVal"></output></div>
+</div>
+<svg id="onePlot" class="fig" viewBox="0 0 720 340" style="aspect-ratio:720/340" role="img" aria-label="Before and after Gaussian densities for one IGO update with kept and discarded samples"></svg>
+<output id="oneOut" aria-live="polite"></output>
+<p class="figcap">Dashed blue = old density \(\mathcal N(0,2^2)\); solid green = new density. Filled green dots are the two retained candidates (2 and 4); hollow dots were discarded.</p>
+<details><summary>Worked check · derive the two numbers at η = 0.2</summary>
+<p>For the selected points, the two weighted signals are</p>
+\[ \sum_i w_i s_i=\tfrac12(1)+\tfrac12(2)=1.5,\qquad \sum_i w_i(s_i^2-1)=\tfrac12(0)+\tfrac12(3)=1.5. \]
+<p>With \(\eta=0.2\) and old \(\sigma=2\):</p>
+\[ m_{\rm new}=m+\eta\sigma\sum_i w_i s_i=0+0.2\cdot2\cdot1.5=0.6, \]
+\[ \sigma_{\rm new}=\sigma\exp\!\left(\frac{\eta}{2}\sum_i w_i(s_i^2-1)\right)=2e^{0.15}\approx2.3237. \]
+<p>Try \(\eta=1\) on the slider: \(m_{\rm new}=3\) and \(\sigma_{\rm new}=2e^{0.75}\approx4.234\). The mean jumps to the exact selected average, but the bell explodes in width — a finite step is not automatically a good step.</p>
+</details>
+</div>
+
+<h3>The Gaussian update we will explain</h3>
+<p>One IGO-based Gaussian algorithm takes the following step. Use the old \(m,\sigma\) in both lines; \(\eta\) is a positive learning rate.</p>
+\[
+m_{\rm new}=m+\eta\sigma\sum_i w_i s_i,
+\qquad
+\sigma_{\rm new}=\sigma\exp\!\left(\frac{\eta}{2}\sum_i w_i(s_i^2-1)\right).
+\]
+<div class="two">
+  <div><h3>Why move right?</h3><p>The good samples are to the right. Their weighted standardized position is positive, so the mean moves right.</p></div>
+  <div><h3>Why get wider?</h3><p>The good samples are far from the old center. Their weighted squared distance exceeds 1, so exploring farther is rewarded.</p></div>
+</div>
+<p><b>Important.</b> “Good samples are close to each other” does not automatically mean “shrink.” This update measures their distance from the old mean, not their spread around a newly fitted mean. Later, when good samples lie near the current center, the same rule can shrink the bell.</p>
+<p>The mean update is especially familiar when the weights sum to 1:</p>
+\[ m_{\rm new}=(1-\eta)m+\eta\sum_i w_i x_i. \]
+<p>Here the selected mean is \(\tfrac12(2+4)=3\), and the search mean moves 20% of the way from 0 to 3. The covariance update is not simply a refit to the selected points. We will derive both updates below.</p>
+</section>
+<section id="geometry">
+<div class="label">Question 4 · Why geometry?</div>
+<h2>The same parameter step can mean very different things</h2>
+<p>Move the mean of a Gaussian by \(0.1\). If its standard deviation is \(10\), the two bell curves barely differ. If its standard deviation is \(0.01\), their centers are ten standard deviations apart. The parameter step is identical; the change in sampling behavior is not.</p>
+
+<div class="lab" id="klLab">
+<div class="row"><small>Experiment 3 · a ruler for distribution change</small><button id="resetKL" style="margin-left:auto">Reset</button></div>
+<p>Move the mean shift \(\Delta m\) and the width \(\sigma\). Both bells have the same \(\sigma\); the plot rescales its horizontal axis to keep both visible, while the printed separation \(\Delta m/\sigma\) is the scale-free quantity.</p>
+<div class="controls">
+  <div class="row"><label for="klDm">Mean shift \(\Delta m\)</label><input id="klDm" type="range" min="0.02" max="2" step="0.02" value="0.1"><output id="klDmVal"></output></div>
+  <div class="row"><label for="klS">Width \(\sigma\) (log scale)</label><input id="klS" type="range" min="-2" max="1" step="0.05" value="-2"><output id="klSVal"></output></div>
+</div>
+<svg id="klPlot" class="fig" viewBox="0 0 720 300" style="aspect-ratio:720/300" role="img" aria-label="Two Gaussian densities separated by a mean shift"></svg>
+<output id="klOut" aria-live="polite"></output>
+<p><b>Predict.</b> For \(\Delta m=0.1\), is the KL divergence larger at \(\sigma=10\) or at \(\sigma=0.01\)? By what factor? Change only the width slider and watch.</p>
+<details><summary>Worked check</summary>For Gaussians with the same variance,
+\[ D_{\rm KL}\!\left(\mathcal N(m+\Delta m,\sigma^2)\,\|\,\mathcal N(m,\sigma^2)\right)=\frac{(\Delta m)^2}{2\sigma^2}. \]
+For that 0.1 mean shift, KL is \(0.01/200=0.00005\) when \(\sigma=10\), but \(0.01/(2\cdot10^{-4})=50\) when \(\sigma=0.01\) — a factor of one million. So a useful ruler measures \(\Delta m/\sigma\), not just \(\Delta m\).</details>
+</div>
+
+<h3>Fisher information is the local ruler</h3>
+<p>Write all the distribution parameters as a vector \(\theta\), and its density as \(p_\theta(x)\). For small parameter changes, a regular, smooth family satisfies</p>
+\[
+D_{\rm KL}(P_{\theta+\Delta\theta}\|P_\theta)
+=\tfrac12\Delta\theta^\top I(\theta)\Delta\theta+o(\|\Delta\theta\|^2).
+\]
+<p>The matrix \(I(\theta)\) is the <strong>Fisher information matrix</strong>. It tells us which parameter directions change the distribution a lot, and which change it only a little.</p>
+
+<h3>The natural gradient uses that ruler</h3>
+<p>Let \(g(\theta)\) be a utility we want to increase. An ordinary gradient uses Euclidean parameter distance. A natural gradient uses the Fisher ruler instead:</p>
+\[
+\underbrace{\widetilde\nabla_\theta g}_{\text{natural gradient}}
+=\underbrace{I(\theta)^{-1}}_{\text{correct for the ruler}}
+\underbrace{\nabla_\theta g}_{\text{ordinary gradient}}.
+\]
+<p>This does not require derivatives of the black-box cost \(f\). The derivatives will be of the distribution we chose, whose formula we know.</p>
+
+<details><summary>Derivation · why multiply by the inverse Fisher matrix?</summary>
+<p>Locally, the predicted utility gain of a step \(v\) is \(\nabla g^\top v\). Penalize its squared Fisher length:</p>
+\[
+\max_v\left\{\nabla g^\top v-\frac{1}{2\eta}v^\top I v\right\}.
+\]
+<p>Differentiate with respect to \(v\): \(\nabla g-Iv/\eta=0\). Thus \(v=\eta I^{-1}\nabla g\). Equivalently, under a small fixed KL budget, the best direction is proportional to \(I^{-1}\nabla g\). This assumes an invertible Fisher matrix.</p>
+<p>This is a local, quadratic argument. A large finite step need not respect an exact KL budget or improve the objective.</p>
+</details>
+<p><b>Translate the name:</b> “information geometry” means measuring changes in distributions; “optimization” means choosing the most useful direction under that measurement.</p>
+<div class="takeaway"><b>Answer to “why geometry?”.</b> Parameter distance is the wrong yardstick for a probability distribution. The Fisher matrix converts a step in parameter space into the change in behavior the sampler actually feels.</div>
+</section>
+
+<section id="assemble">
+<div class="label">Question 4 · Why does it work in general?</div>
+<h2>Ranks say who to reinforce. Geometry says how.</h2>
+<ol class="walk">
+<li>
+<b>Turn a cost into a relative quality.</b> Under the current distribution \(P_{\theta_t}\), define the fraction of candidates that would beat \(x\):
+\[q_t(x)=\Pr_{X\sim P_{\theta_t}}\bigl(f(X)&lt;f(x)\bigr)+\tfrac12\Pr_{X\sim P_{\theta_t}}\bigl(f(X)=f(x)\bigr).\]
+Small \(q_t(x)\) means good: very few candidates have lower cost. Choose a non-increasing function \(w(q)\), then define quality \(W_t(x)=w(q_t(x))\). For instance, give positive quality to the best 25% and zero to the rest.
+<p>With finitely many candidates, we use ranks instead of knowing these probabilities. In our four-point example, that meant weights \((0,0,1/2,1/2)\). Since ranks are unchanged by a strictly increasing transformation such as \(f\mapsto f^3\), the update is unchanged too.</p>
+<details><summary>Exact quantiles, ties, and sample-weight conventions</summary>
+<p>Define \(q_t^-(x)=\Pr(f(X)&lt;f(x))\) and \(q_t^+(x)=\Pr(f(X)\le f(x))\). A tie-safe quality is the average over the quantile interval:</p>
+\[W_t(x)=\frac{1}{q_t^+(x)-q_t^-(x)}\int_{q_t^-(x)}^{q_t^+(x)}w(u)\,du.\]
+<p>When there is no atom at the cost value, use \(W_t(x)=w(q_t(x))\). In a batch of \(\lambda\) samples without ties, a common rank approximation is \(w_i=\lambda^{-1}w((i-1/2)/\lambda)\), with \(i=1\) the best rank. Tied samples receive the average of the weights for their occupied ranks.</p>
+<p>This note uses normalized truncation weights: if exactly \(k\) samples are kept, each has weight \(1/k\). For an exact retained fraction \(\rho=k/\lambda\), the corresponding population selection is \(w(u)=\rho^{-1}\mathbf 1_{u\le\rho}\). Other weight normalizations rescale the effective learning rate; not all IGO weights need sum to 1.</p>
+</details>
+</li>
+<li>
+<b>Make good candidates more probable.</b> Hold the current quality rule \(W_t\) fixed, and ask a proposed distribution \(P_\theta\) to maximize its expected quality:
+\[g_t(\theta)=\mathbb E_{X\sim P_\theta}[W_t(X)].\]
+<p>There are two different parameters here: \(\theta_t\) sets today’s definition of “good”; \(\theta\) is the distribution we are considering moving to. Freeze the grading rule while deciding the move. Otherwise, continually re-ranking against the proposed distribution makes average rank-based quality constant, giving no direction.</p>
+<p>The identity \(\nabla_\theta p_\theta=p_\theta\nabla_\theta\log p_\theta\) gives</p>
+\[\nabla g_t(\theta)=\mathbb E_{P_\theta}\!\left[W_t(X)\nabla_\theta\log p_\theta(X)\right].\]
+<p>The vector \(\nabla_\theta\log p_\theta(x)\) is called a <strong>score</strong>. It points toward parameter changes that increase the log-density of that sample. Better samples receive more weight.</p>
+</li>
+<li>
+<b>Apply the Fisher correction and sample the expectation.</b>
+\[
+\boxed{\theta_{t+1}=\theta_t+\eta\,I(\theta_t)^{-1}\sum_{i=1}^{\lambda}w_i\left.\nabla_\theta\log p_\theta(x_i)\right|_{\theta=\theta_t}}
+\]
+<ul class="anat">
+<li><b>\(x_i\):</b> candidates drawn from the current distribution.</li>
+<li><b>\(w_i\):</b> rank-based weights; here their normalization already includes the sample-average factor. Do not divide by the population size again.</li>
+<li><b>\(I^{-1}\):</b> adjusts the direction for how sensitive the distribution is to its parameters.</li>
+<li><b>\(\eta\):</b> sets how far to move.</li>
+<li><b>The vertical bar:</b> differentiate the density formula first, then evaluate the derivative at the current parameters \(\theta_t\).</li>
+</ul>
+<p>This is an Euler step of the IGO flow, estimated from samples. Implementations can use other discretizations of the same flow, such as the log-scale Gaussian update from the previous section.</p>
+</li>
+</ol>
+
+<h3>Derive the two Gaussian updates from the hand example</h3>
+<p>Use parameters \(\theta=(m,a)\), where \(a=\log\sigma\), and put \(s=(x-m)/\sigma\). The log-density is</p>
+\[
+\log p_\theta(x)=-\tfrac12\log(2\pi)-a-\tfrac12s^2.
+\]
+<p>Its derivatives are \(\partial_m\log p=s/\sigma\) and \(\partial_a\log p=s^2-1\). The Fisher matrix is the expected outer product of the score:</p>
+\[
+I(\theta)=\mathbb E\!\left[\nabla\log p\,(\nabla\log p)^\top\right]
+=\begin{pmatrix}1/\sigma^2&0\\0&2\end{pmatrix}.
+\]
+<p>These entries follow from a standard normal’s moments: \(\mathbb E[s^2]=1\), \(\mathbb E[s^3]=0\), and \(\mathbb E[s^4]=3\). Multiplying the score by \(I^{-1}\) gives</p>
+\[
+I^{-1}\nabla\log p=\begin{pmatrix}\sigma s\\(s^2-1)/2\end{pmatrix}.
+\]
+<p>Weight and add these vectors. An Euler step in \((m,a)\) yields \(\Delta m=\eta\sigma\sum_iw_i s_i\) and \(\Delta a=(\eta/2)\sum_iw_i(s_i^2-1)\). Since \(\sigma=e^a\), the scale update is multiplicative, exactly as in the hand example. It stays positive.</p>
+<p><b>Check the moments yourself.</b> For \(s\sim\mathcal N(0,1)\), \(\mathbb E[s^2]=1\) and \(\mathbb E[s^4]=3\), so the \((2,2)\) entry is \(\mathbb E[(s^2-1)^2]=3-2+1=2\); symmetry makes the off-diagonal entries zero.</p>
+<div class="takeaway"><b>A parameterization warning.</b> The continuous-time flow is independent of how we name the parameters. Finite Euler steps generally are not: stepping in \(\sigma\), \(\sigma^2\), or \(\log\sigma\) gives different results beyond first order. The hand formula specifically steps in \(\log\sigma\).</div>
+
+<div class="def"><span class="tag">The ideal continuous-time IGO flow</span>
+\[
+\dot\theta_t=I(\theta_t)^{-1}\mathbb E_{X\sim P_{\theta_t}}\!\left[W_t(X)\left.\nabla_\theta\log p_\theta(X)\right|_{\theta=\theta_t}\right].
+\]
+<p>The flow uses exact population quantiles, exact expectations, and infinitesimal time steps. The algorithm replaces those with batch ranks, sample sums, and a finite step. Keep those approximations separate when reading invariance or improvement theorems.</p>
+<p>Under a smooth invertible change of parameters \(\phi=h(\theta)\), the natural-gradient vector transforms as \(\dot\phi=Dh(\theta)\dot\theta\). That is the chain rule for the same distribution trajectory, not a claim that two finite Euler implementations produce identical distributions.</p>
+</div>
+</section>
+<section id="watch">
+<div class="label">Question 4 · watch the finite algorithm run</div>
+<h2>Move the bell. Then draw again.</h2>
+<p>The demo uses the Gaussian rule we just derived on \(f(x)=(x-3)^2\), starting at \(m=0\), \(\sigma=2\), with 40 samples and learning rate \(0.2\). Each click takes one step. There is no hidden animation or extra fitting; the random seed is fixed, so Reset returns to the same reproducible starting state.</p>
+
+<div class="lab" id="igoLab">
+<div class="row"><small>Experiment 4 · sample → rank → update</small><button id="igoReset" style="margin-left:auto">Reset</button></div>
+<p>Change the retained fraction or the learning rate, then take steps. Watch whether the mean moves toward 3 and whether the scale grows or shrinks. The dashed curve is the distribution before the latest update; the solid curve is after it.</p>
+<div class="controls">
+  <div class="row"><label for="igoKeep">Keep best fraction</label>
+    <select id="igoKeep"><option value="0.25">best 25%</option><option value="0.5" selected>best 50%</option><option value="0.75">best 75%</option></select>
   </div>
-  <div class="note"><strong>Important:</strong> “good samples are close to each other” does not automatically mean “shrink.” This update measures their distance from the <em>old mean</em>, not their spread around a newly fitted mean. Later, when good samples lie near the current center, the same rule can shrink the bell.</div>
-  <p>The mean update is especially familiar when the weights sum to 1:</p>
-  <div class="equation">\[m_{\rm new}=(1-\eta)m+\eta\sum_i w_i x_i.\]</div>
-  <p>Here the selected mean is 3, and the search mean moves 20% of the way from 0 to 3. The covariance update is <em>not</em> simply a refit to the selected points. We will derive both updates below.</p>
-</section>
+  <div class="row"><label for="igoEta">Learning rate \(\eta\)</label><input id="igoEta" type="range" min="0.05" max="0.5" step="0.01" value="0.2"><output id="igoEtaVal"></output></div>
+</div>
+<div class="row"><button id="igoStep">Take one step</button></div>
+<svg id="igoPlot" class="fig" viewBox="0 0 720 340" style="aspect-ratio:720/340" role="img" aria-label="Sampling densities before and after latest IGO update with sampled candidates"></svg>
+<div class="legend"><span><i style="background:#1f6fb2"></i>before update</span><span><i style="background:#0f766e"></i>after update</span><span><i style="background:#08685e;border-radius:50%"></i>kept samples</span><span><i style="background:#94a3b8;border-radius:50%"></i>discarded</span></div>
+<output id="igoOut" aria-live="polite"></output>
+<p class="figcap">Both curves are probability densities, not the cost function. The dashed vertical line marks the known optimum at 3 (shown for you, not supplied to the optimizer). Dots show the batch used for the latest update: filled green = kept, hollow gray = discarded.</p>
+<p><b>Predict and test.</b> Start with the default settings and take 10 steps. Does the mean cross 3? Does the width keep shrinking once most samples lie near the center? Now Reset and choose “best 75%”: including more mediocre candidates weakens selection, so the mean should move more slowly. The demo stops after 60 steps; this is a teaching limit, not a convergence test.</p>
+<details><summary>What to notice in the readout</summary>
+<p>The weighted mean signal \(\sum_i w_i s_i\) drives the mean; the scale signal \(\sum_i w_i(s_i^2-1)\) drives the width. When kept samples are far from the old center, the scale signal is positive and the bell widens. Once most kept samples lie within one standard deviation of the center, \(s_i^2-1&lt;0\) on average and the bell begins to contract. Noise in a finite batch can make any single step move the wrong way, but the average direction is the natural gradient of expected rank quality.</p>
+</details>
+</div>
 
-<section id="s3">
-  <span class="number">03 / Why “information geometry”?</span>
-  <h2>The same parameter step can mean very different things</h2>
-  <p>Move the mean of a Gaussian by 0.1. If its standard deviation is 10, the two bell curves barely differ. If its standard deviation is 0.01, their centers are ten standard deviations apart. The parameter step is identical; the change in sampling behavior is not.</p>
-  <p>For Gaussians with the same variance, the <strong>Kullback–Leibler divergence</strong> (KL) measures this difference exactly:</p>
-  <div class="equation">\[
-    D_{\rm KL}\!\left(\mathcal N(m+\Delta m,\sigma^2)\,\|\,\mathcal N(m,\sigma^2)\right)
-    =\frac{(\Delta m)^2}{2\sigma^2}.
-  \]</div>
-  <p>For that 0.1 mean shift, KL is 0.00005 when \(\sigma=10\), but 50 when \(\sigma=0.01\). So a useful ruler measures \(\Delta m/\sigma\), not just \(\Delta m\).</p>
-  <h3>Fisher information is the local ruler</h3>
-  <p>Write all the distribution parameters as a vector \(\theta\), and its density as \(p_\theta(x)\). For small parameter changes, a regular, smooth family satisfies</p>
-  <div class="equation">\[
-    D_{\rm KL}(P_{\theta+\Delta\theta}\|P_\theta)
-    =\tfrac12\Delta\theta^\top I(\theta)\Delta\theta+o(\|\Delta\theta\|^2).
-  \]</div>
-  <p>The matrix \(I(\theta)\) is the <strong>Fisher information matrix</strong>. It tells us which parameter directions change the distribution a lot, and which change it only a little.</p>
-  <h3>The natural gradient uses that ruler</h3>
-  <p>Let \(g(\theta)\) be a utility we want to increase. An ordinary gradient uses Euclidean parameter distance. A <strong>natural gradient</strong> uses the Fisher ruler instead:</p>
-  <div class="equation">\[\underbrace{\widetilde\nabla_\theta g}_{\text{natural gradient}}=\underbrace{I(\theta)^{-1}}_{\text{correct for the ruler}}\underbrace{\nabla_\theta g}_{\text{ordinary gradient}}.\]</div>
-  <p>This does not require derivatives of the black-box cost \(f\). The derivatives will be of the distribution we chose, whose formula we know.</p>
-  <details><summary>Derivation: why multiply by the inverse Fisher matrix?</summary>
-    <p>Locally, the predicted utility gain of a step \(v\) is \(\nabla g^\top v\). Penalize its squared Fisher length:</p>
-    <div class="equation">\[\max_v\left\{\nabla g^\top v-\frac{1}{2\eta}v^\top I v\right\}.\]</div>
-    <p>Differentiate with respect to \(v\): \(\nabla g-Iv/\eta=0\). Thus \(v=\eta I^{-1}\nabla g\). Equivalently, under a small fixed KL budget, the best direction is proportional to \(I^{-1}\nabla g\). This assumes an invertible Fisher matrix.</p>
-    <p>This is a <em>local, quadratic</em> argument. A large finite step need not respect an exact KL budget or improve the objective.</p>
-  </details>
-  <div class="takeaway"><strong>Translate the name:</strong> “information geometry” means measuring changes in distributions; “optimization” means choosing the most useful direction under that measurement.</div>
-</section>
-
-<section id="s4">
-  <span class="number">04 / Assemble the formula</span>
-  <h2>Ranks say who to reinforce. Geometry says how.</h2>
-  <h3>1. Turn a cost into a relative quality</h3>
-  <p>Under the current distribution \(P_{\theta_t}\), define the fraction of candidates that would beat \(x\):</p>
-  <div class="equation">\[q_t(x)=\Pr_{X\sim P_{\theta_t}}\bigl(f(X)<f(x)\bigr).\]</div>
-  <p>Small \(q_t(x)\) means good: very few candidates have lower cost. Choose a non-increasing function \(w(q)\), then define quality \(W_t(x)=w(q_t(x))\). For instance, give positive quality to the best 25% and zero to the rest.</p>
-  <p>With finitely many candidates, we use ranks instead of knowing these probabilities. In our four-point example, that meant weights \((0,0,1/2,1/2)\). Since ranks are unchanged by a strictly increasing transformation such as \(f\mapsto f^3\), the update is unchanged too.</p>
-  <details><summary>Exact quantiles, ties, and sample-weight conventions</summary>
-    <p>Define \(q_t^-(x)=\Pr(f(X)<f(x))\) and \(q_t^+(x)=\Pr(f(X)\le f(x))\). If these differ, IGO assigns the average of \(w\) over that interval:</p>
-    <div class="equation">\[W_t(x)=\frac{1}{q_t^+(x)-q_t^-(x)}\int_{q_t^-(x)}^{q_t^+(x)}w(u)\,du.\]</div>
-    <p>When there is no atom at the cost value, use \(W_t(x)=w(q_t(x))\). In a batch of \(\lambda\) samples without ties, a common rank approximation is \(w_i=\lambda^{-1}w((i-1/2)/\lambda)\), with \(i=1\) the best rank. Tied samples receive the average of the weights for their occupied ranks.</p>
-    <p>This note uses normalized truncation weights: if exactly \(k\) samples are kept, each has weight \(1/k\). For an exact retained fraction \(\rho=k/\lambda\), the corresponding population selection is \(w(u)=\rho^{-1}\mathbf1_{u\le\rho}\). Other weight normalizations rescale the effective learning rate; not all IGO weights need sum to 1.</p>
-  </details>
-  <h3>2. Make good candidates more probable</h3>
-  <p>Hold the current quality rule \(W_t\) fixed, and ask a proposed distribution \(P_\theta\) to maximize its expected quality:</p>
-  <div class="equation">\[g_t(\theta)=\mathbb E_{X\sim P_\theta}[W_t(X)].\]</div>
-  <p>There are two different parameters here: \(\theta_t\) sets today's definition of “good”; \(\theta\) is the distribution we are considering moving to. <strong>Freeze the grading rule while deciding the move.</strong> Otherwise, continually re-ranking against the proposed distribution makes average rank-based quality constant, giving no direction.</p>
-  <p>The identity \(\nabla_\theta p_\theta=p_\theta\nabla_\theta\log p_\theta\) gives</p>
-  <div class="equation">\[\nabla g_t(\theta)=\mathbb E_{P_\theta}\!\left[W_t(X)\nabla_\theta\log p_\theta(X)\right].\]</div>
-  <p>The vector \(\nabla_\theta\log p_\theta(x)\) is called a <strong>score</strong>. It points toward parameter changes that increase the log-density of that sample. Better samples receive more weight.</p>
-  <h3>3. Apply the Fisher correction and sample the expectation</h3>
-  <div class="equation">\[
-    \boxed{\theta_{t+1}=\theta_t+\eta\,I(\theta_t)^{-1}\sum_{i=1}^{\lambda}w_i\left.\nabla_\theta\log p_\theta(x_i)\right|_{\theta=\theta_t}}
-  \]</div>
-  <ul>
-    <li>\(x_i\): candidates drawn from the <em>current</em> distribution.</li>
-    <li>\(w_i\): rank-based weights; here their normalization already includes the sample-average factor. Do not divide by the population size again.</li>
-    <li>\(I^{-1}\): adjusts the direction for how sensitive the distribution is to its parameters.</li>
-    <li>\(\eta\): sets how far to move.</li>
-  </ul>
-  <p>The vertical bar means: differentiate the density formula first, then evaluate the derivative at the current parameters \(\theta_t\).</p>
-  <p>This is an Euler step of the IGO flow, estimated from samples. Implementations can use other discretizations of the same flow, such as the log-scale Gaussian update from section 2.</p>
-  <details><summary>Derive the two Gaussian updates from section 2</summary>
-    <p>Use parameters \(\theta=(m,a)\), where \(a=\log\sigma\), and put \(s=(x-m)/\sigma\). The log-density is</p>
-    <div class="equation">\[\log p_\theta(x)=-\tfrac12\log(2\pi)-a-\tfrac12s^2.\]</div>
-    <p>Its derivatives are \(\partial_m\log p=s/\sigma\) and \(\partial_a\log p=s^2-1\). The Fisher matrix is the expected outer product of the score:</p>
-    <div class="equation">\[
-      I(\theta)=\mathbb E\!\left[\nabla\log p\,(\nabla\log p)^\top\right]
-      =\begin{pmatrix}1/\sigma^2&0\\0&2\end{pmatrix}.
-    \]</div>
-    <p>These entries follow from a standard normal's moments: \(\mathbb E[s^2]=1\), \(\mathbb E[s^3]=0\), and \(\mathbb E[s^4]=3\). Multiplying the score by \(I^{-1}\) gives</p>
-    <div class="equation">\[I^{-1}\nabla\log p=\begin{pmatrix}\sigma s\\(s^2-1)/2\end{pmatrix}.\]</div>
-    <p>Weight and add these vectors. An Euler step in \((m,a)\) yields \(\Delta m=\eta\sigma\sum_iw_i s_i\) and \(\Delta a=(\eta/2)\sum_iw_i(s_i^2-1)\). Since \(\sigma=e^a\), the scale update is multiplicative, exactly as in section 2. It stays positive.</p>
-    <p>The continuous-time flow is independent of how we name the parameters. Finite Euler steps generally are not: stepping in \(\sigma\), \(\sigma^2\), or \(\log\sigma\) gives different results beyond first order. The formula in section 2 specifically steps in \(\log\sigma\).</p>
-  </details>
-  <details><summary>The ideal continuous-time IGO flow</summary>
-    <div class="equation">\[\dot\theta_t=I(\theta_t)^{-1}\mathbb E_{X\sim P_{\theta_t}}\!\left[W_t(X)\left.\nabla_\theta\log p_\theta(X)\right|_{\theta=\theta_t}\right].\]</div>
-    <p>The flow uses exact population quantiles, exact expectations, and infinitesimal time steps. The algorithm replaces those with batch ranks, sample sums, and a finite step. Keep those approximations separate when reading invariance or improvement theorems.</p>
-    <p>Under a smooth invertible change of parameters \(\phi=h(\theta)\), the natural-gradient vector transforms as \(\dot\phi=Dh(\theta)\dot\theta\). That is the chain rule for the <em>same distribution trajectory</em>, not a claim that two finite Euler implementations produce identical distributions.</p>
-  </details>
-</section>
-
-<section id="s5">
-  <span class="number">05 / Watch the same rule work</span>
-  <h2>Move the bell. Then draw again.</h2>
-  <p>The demo uses the Gaussian rule from section 2 on \(f(x)=(x-3)^2\), starting at \(m=0\), \(\sigma=2\), with 40 samples and learning rate 0.2. Each click takes <strong>one</strong> step. There is no hidden animation or extra fitting.</p>
-  <div class="controls">
-    <button id="step" type="button">Take one step</button><button id="reset" class="secondary" type="button">Reset</button>
-    <label for="selection">Keep <select id="selection"><option value="10">best 25%</option><option value="20" selected>best 50%</option><option value="30">best 75%</option></select></label>
-  </div>
-  <div class="legend"><span>Before update</span><span class="after">After update</span></div>
-  <figure>
-    <svg id="demo" viewBox="0 0 800 300" role="img" aria-labelledby="demo-title demo-desc"><title id="demo-title">Gaussian search distribution before and after one IGO step</title><desc id="demo-desc">Horizontal axis: candidate x. Vertical axis: probability density. Dots below the axis show the actual evaluated batch; filled green dots were selected.</desc></svg>
-    <figcaption>Both curves are probability densities on the same scale, not the cost function. The dashed line marks the known optimum at 3 (shown for you, not supplied to the optimizer). Dots show the batch used for the latest update: filled green = kept, hollow = discarded.</figcaption>
-  </figure>
-  <div id="readout" role="status" aria-live="polite"></div>
-  <p class="muted">Try this: take 10 steps, notice whether the mean moves toward 3, and watch whether the scale grows or shrinks. Reset and keep 75% instead: including more mediocre candidates weakens selection. Reset also restores the random seed, so the comparison is reproducible. The demo stops after 60 steps; this is a teaching limit, not a convergence test.</p>
-  <details><summary>The entire Gaussian loop, as pseudocode</summary>
-<pre><code>repeat:
+<h3>The entire Gaussian loop, as pseudocode</h3>
+<pre class="pseudo">repeat:
     draw s[i] independently from N(0, 1)
     x[i] = m + sigma * s[i]
     evaluate f(x[i]) and rank the candidates
     w[i] = normalized rank weights (average weights across ties)
     mean_signal  = sum(w[i] * s[i])
     scale_signal = sum(w[i] * (s[i]^2 - 1))
-    next_m       = m + eta * sigma * mean_signal
-    next_sigma   = sigma * exp(eta * scale_signal / 2)
-    m, sigma     = next_m, next_sigma</code></pre>
-    <p>Notice what is absent: no derivative of \(f\), no estimated Hessian, and no numerical Fisher inversion. For this family, the algebra already simplified the natural gradient.</p>
-  </details>
+    next_m     = m + eta * sigma * mean_signal
+    next_sigma = sigma * exp(eta * scale_signal / 2)
+    m, sigma = next_m, next_sigma</pre>
+<p>Notice what is absent: no derivative of \(f\), no estimated Hessian, and no numerical Fisher inversion. For this family, the algebra already simplified the natural gradient.</p>
 </section>
 
-<section id="s6">
-  <span class="number">06 / What generalizes?</span>
-  <h2>Same principle, different distributions</h2>
-  <h3>In several dimensions, learn an ellipse</h3>
-  <p>A Gaussian \(\mathcal N(m,C)\) has a mean vector and a covariance matrix. The covariance controls the size, orientation, and shape of the search cloud. Good samples far along one direction encourage expansion there; good samples close to the center in another direction encourage contraction there.</p>
-  <p>This is why covariance-adapting optimizers can handle a rotated narrow valley: their search ellipse can align with it. They need not move only along the original coordinate axes.</p>
-  <details><summary>Matrix version: the connection to xNES</summary>
-    <p>Write \(C=AA^\top\), with \(A\) invertible, and standardize samples by \(s_i=A^{-1}(x_i-m)\). Define</p>
-    <div class="equation">\[G_m=\sum_iw_i s_i,\qquad G_C=\sum_iw_i(s_i s_i^\top-\mathrm{Id}).\]</div>
-    <p>A standard exponential-coordinate Gaussian update is</p>
-    <div class="equation">\[m_{\rm new}=m+\eta_m A G_m,\qquad A_{\rm new}=A\exp(\tfrac12\eta_C G_C).\]</div>
-    <p>The exponential here is a <em>matrix exponential</em>, not an entrywise exponential. It keeps \(C_{\rm new}=A_{\rm new}A_{\rm new}^\top\) positive definite. In one dimension, it becomes the rule we already used.</p>
-    <p>This is the structure used by <strong>xNES</strong> (exponential natural evolution strategies), with choices of rank utilities and learning rates. Gaussian IGO also recovers the <em>pure rank-μ</em> covariance update associated with CMA-ES in mean/covariance coordinates. Full CMA-ES additionally uses mechanisms such as evolution paths and step-size adaptation. These methods are related; they are not all identical algorithms.</p>
-  </details>
-  <h3>For bits, learn probabilities instead</h3>
-  <p>If candidates are bit strings, model the bits independently, with \(p_j\) the probability that bit \(j\) is 1. For this product-Bernoulli family, the natural-gradient update simplifies to</p>
-  <div class="equation">\[p_{j,\rm new}=p_j+\eta\sum_iw_i(x_{ij}-p_j).\]</div>
-  <p>For nonnegative weights summing to 1 and \(0\le\eta\le1\), this moves each probability toward the selected bits' average. If \(p_j=0.3\), the selected average is 0.8, and \(\eta=0.2\), the new probability is 0.4. This is the PBIL update: the same IGO idea without a Gaussian.</p>
-  <details><summary>Why not simply fit a new distribution to the winners?</summary>
-    <p>You can. With truncation weights, directly maximizing the selected samples' weighted log-likelihood gives a cross-entropy-method update. For a Gaussian this means fitting their weighted mean and covariance.</p>
-    <p>But fully fitting a small elite batch can rapidly lose exploration, and the fitted covariance can be singular. A smaller update blends learning with retention of the current distribution.</p>
-    <p><strong>IGO-ML</strong> formalizes a smoothed maximum-likelihood update. For exponential families in expectation parameters, it matches the corresponding IGO Euler update; a full step gives the cross-entropy update. It is not the same finite-step algorithm as the exponential scale update above.</p>
-  </details>
-  <h3>What the theory does — and does not — promise</h3>
-  <ul>
-    <li><strong>Changing cost units:</strong> strictly increasing transforms preserve ranks, so they preserve a rank-based update, including at finite sample size.</li>
-    <li><strong>Renaming distribution parameters:</strong> the ideal natural-gradient flow is invariant. Generic finite Euler steps agree only to first order.</li>
-    <li><strong>Changing search coordinates:</strong> invariance requires a family that can represent the transformed distributions. Full Gaussians can absorb invertible affine maps; diagonal Gaussians cannot absorb arbitrary rotations.</li>
-    <li><strong>Improvement:</strong> truncation-based IGO has population-level quantile-improvement results under the paper's assumptions. Finite-step IGO-ML has additional results for suitable families and step sizes. These do <em>not</em> say every random batch improves the cost.</li>
-    <li><strong>Exploration:</strong> small steps limit local distribution change. They do not guarantee a minimum variance, escape from local minima, or convergence to a global optimum.</li>
-  </ul>
-  <div class="takeaway"><strong>Keep this mental model:</strong> the distribution is the search state; ranks define which samples deserve more probability; the natural gradient tells you how to change that probability efficiently. The rest is choosing a family and a practical step size.</div>
-  <details><summary>Check your understanding</summary>
-    <ol>
-      <li><strong>Is \(\nabla f(x)\) required?</strong> No. We differentiate the known sampling density, not the black-box function.</li>
-      <li><strong>If selected samples have \(|s_i|&lt;1\), what happens to scale?</strong> Each has \(s_i^2-1&lt;0\), so the Gaussian update shrinks it.</li>
-      <li><strong>Is the Fisher matrix a Hessian of the cost?</strong> No. It measures sensitivity of the sampling distribution. Covariance adaptation can help with an ill-conditioned cost without estimating its Hessian directly.</li>
-      <li><strong>Why ascend when minimizing?</strong> We minimize cost but maximize rank-based quality: better (lower-cost) candidates get higher utility.</li>
-    </ol>
-  </details>
-  <h3>Sources for the next level</h3>
-  <p class="muted">The original paper supplies the general definitions, assumptions, and proofs; this note starts with the simplest Gaussian case.</p>
-  <ol>
-    <li>Ollivier, Arnold, Auger &amp; Hansen (2017). <a href="https://jmlr.org/papers/v18/14-467.html">Information-Geometric Optimization Algorithms: A Unifying Picture via Invariance Principles.</a> Read §2 for the construction and §5 for Gaussian and Bernoulli specializations.</li>
-    <li>Akimoto &amp; Ollivier (2013). <a href="https://arxiv.org/abs/1211.3831">Objective Improvement in Information-Geometric Optimization.</a> For the precise scope of finite-step improvement guarantees.</li>
-    <li>Glasmachers et al. (2010). <a href="https://doi.org/10.1145/1830483.1830557">Exponential Natural Evolution Strategies.</a> For the exponential Gaussian implementation.</li>
-  </ol>
+<section id="generalize">
+<div class="label">Question 4 continues · what survives generalization?</div>
+<h2>Same principle, different distributions</h2>
+
+<h3>In several dimensions, learn an ellipse</h3>
+<p>A Gaussian \(\mathcal N(m,C)\) has a mean vector and a covariance matrix. The covariance controls the size, orientation, and shape of the search cloud. Good samples far along one direction encourage expansion there; good samples close to the center in another direction encourage contraction there. This is why covariance-adapting optimizers can handle a rotated narrow valley: their search ellipse can align with it, rather than moving only along the original coordinate axes.</p>
+<svg class="fig" viewBox="0 0 720 260" style="aspect-ratio:720/260" role="img" aria-label="A rotated valley with an aligned search ellipse versus an axis-aligned search ellipse">
+  <rect x="0" y="0" width="720" height="260" rx="10" fill="#fbfcff" stroke="#dbe2ee"/>
+  <g>
+    <ellipse cx="190" cy="130" rx="135" ry="55" transform="rotate(-35 190 130)" fill="none" stroke="#c7d6f5" stroke-width="2"/>
+    <ellipse cx="190" cy="130" rx="98" ry="40" transform="rotate(-35 190 130)" fill="none" stroke="#c7d6f5" stroke-width="2"/>
+    <ellipse cx="190" cy="130" rx="62" ry="25" transform="rotate(-35 190 130)" fill="none" stroke="#c7d6f5" stroke-width="2"/>
+    <ellipse cx="190" cy="130" rx="92" ry="28" transform="rotate(-35 190 130)" fill="#0f766e" fill-opacity="0.16" stroke="#0f766e" stroke-width="2.5"/>
+    <circle cx="190" cy="130" r="4" fill="#192e36"/>
+    <text x="190" y="238" text-anchor="middle" font-size="14" font-weight="600" fill="#08685e">aligned covariance: long axis follows the valley</text>
+  </g>
+  <g transform="translate(360 0)">
+    <ellipse cx="190" cy="130" rx="135" ry="55" transform="rotate(-35 190 130)" fill="none" stroke="#c7d6f5" stroke-width="2"/>
+    <ellipse cx="190" cy="130" rx="98" ry="40" transform="rotate(-35 190 130)" fill="none" stroke="#c7d6f5" stroke-width="2"/>
+    <ellipse cx="190" cy="130" rx="62" ry="25" transform="rotate(-35 190 130)" fill="none" stroke="#c7d6f5" stroke-width="2"/>
+    <ellipse cx="190" cy="130" rx="92" ry="28" fill="none" stroke="#d97706" stroke-width="2.5" stroke-dasharray="7 5"/>
+    <circle cx="190" cy="130" r="4" fill="#192e36"/>
+    <text x="190" y="238" text-anchor="middle" font-size="14" font-weight="600" fill="#b45309">axis-aligned ellipse misses the narrow direction</text>
+  </g>
+</svg>
+<p class="figcap">Schematic contour lines of a rotated quadratic valley. A full covariance matrix can rotate the sampling ellipse; a diagonal covariance cannot.</p>
+
+<div class="def"><span class="tag">Matrix version: connection to xNES</span>
+<p>Write \(C=AA^\top\), with \(A\) invertible, and standardize samples by \(s_i=A^{-1}(x_i-m)\). Define</p>
+\[G_m=\sum_iw_i s_i,\qquad G_C=\sum_iw_i(s_i s_i^\top-\mathrm{Id}).\]
+<p>A standard exponential-coordinate Gaussian update is</p>
+\[m_{\rm new}=m+\eta_m A G_m,\qquad A_{\rm new}=A\exp(\tfrac12\eta_C G_C).\]
+<p>The exponential here is a <strong>matrix exponential</strong>, not an entrywise exponential. It keeps \(C_{\rm new}=A_{\rm new}A_{\rm new}^\top\) positive definite. In one dimension, it becomes the rule we already used.</p>
+<p>This is the structure used by xNES (exponential natural evolution strategies), with choices of rank utilities and learning rates. Gaussian IGO also recovers the pure rank-\(\mu\) covariance update associated with CMA-ES in mean/covariance coordinates. Full CMA-ES additionally uses mechanisms such as evolution paths and step-size adaptation. These methods are related; they are not all identical algorithms.</p>
+</div>
+
+<h3>For bits, learn probabilities instead</h3>
+<p>If candidates are bit strings, model the bits independently, with \(p_j\) the probability that bit \(j\) is 1. For this product-Bernoulli family, the natural-gradient update simplifies to</p>
+\[p_{j,\rm new}=p_j+\eta\sum_iw_i(x_{ij}-p_j).\]
+<p>For nonnegative weights summing to 1 and \(0\le\eta\le1\), this moves each probability toward the selected bits’ average. If \(p_j=0.3\), the selected average is \(0.8\), and \(\eta=0.2\), the new probability is \(0.3+0.2(0.8-0.3)=0.4\). This is the PBIL update: the same IGO idea without a Gaussian.</p>
+
+<h3>Why not simply fit a new distribution to the winners?</h3>
+<p>You can. With truncation weights, directly maximizing the selected samples’ weighted log-likelihood gives a cross-entropy-method update. For a Gaussian this means fitting their weighted mean and covariance.</p>
+<p>But fully fitting a small elite batch can rapidly lose exploration, and the fitted covariance can be singular. A smaller update blends learning with retention of the current distribution. IGO-ML formalizes a smoothed maximum-likelihood update. For exponential families in expectation parameters, it matches the corresponding IGO Euler update; a full step gives the cross-entropy update. It is not the same finite-step algorithm as the exponential scale update above.</p>
+
+<h3>What the theory does — and does not — promise</h3>
+<div class="table-wrap"><table>
+<thead><tr><th scope="col">Change</th><th scope="col">What is true</th></tr></thead>
+<tbody>
+<tr><td><b>Changing cost units</b></td><td>Strictly increasing transforms preserve ranks, so they preserve a rank-based update, including at finite sample size.</td></tr>
+<tr><td><b>Renaming distribution parameters</b></td><td>The ideal natural-gradient flow is invariant. Generic finite Euler steps agree only to first order.</td></tr>
+<tr><td><b>Changing search coordinates</b></td><td>Invariance requires a family that can represent the transformed distributions. Full Gaussians can absorb invertible affine maps; diagonal Gaussians cannot absorb arbitrary rotations.</td></tr>
+<tr><td><b>Improvement</b></td><td>Truncation-based IGO has population-level quantile-improvement results under the paper’s assumptions. Finite-step IGO-ML has additional results for suitable families and step sizes. These do not say every random batch improves the cost.</td></tr>
+<tr><td><b>Exploration</b></td><td>Small steps limit local distribution change. They do not guarantee a minimum variance, escape from local minima, or convergence to a global optimum.</td></tr>
+</tbody>
+</table></div>
+<div class="takeaway"><b>Keep this mental model.</b> The distribution is the search state; ranks define which samples deserve more probability; the natural gradient tells you how to change that probability efficiently. The rest is choosing a family and a practical step size.</div>
 </section>
-<footer>Information Geometry Optimization · A worked example before the general theory. The demo runs locally in your browser; equation typesetting loads MathJax from a CDN.</footer>
+
+<section id="check">
+<div class="label">Questions 5 &amp; 6 · What have we proved, and can you check it?</div>
+<h2>Check your understanding</h2>
+<p><b>What we have proved, in plain words.</b> If you draw candidates from a smooth parametric family, grade them only by relative rank, and move the parameters along the Fisher-corrected gradient of expected rank quality, then the resulting sampler follows a parameterization-invariant flow that increases the probability of good regions. With a Gaussian and log-scale updates, that flow reduces to the two explicit formulas in Experiment 2. With finite batches and finite steps, invariance and improvement become approximate statements, not automatic guarantees.</p>
+
+<div class="check">
+<p><b>1.</b> Is \(\nabla f(x)\) required anywhere in the update?</p>
+<details><summary>Reveal</summary>No. We differentiate the known sampling density, not the black-box function. The only place \(f\) appears is in ranking the evaluated samples.</details>
+</div>
+<div class="check">
+<p><b>2.</b> In the Gaussian scale update, what happens if all selected samples satisfy \(|s_i|&lt;1\)?</p>
+<details><summary>Reveal</summary>Then every \(s_i^2-1&lt;0\), so the weighted sum is negative and \(\sigma_{\rm new}&lt;\sigma\): the bell contracts. If selected samples are far from the old center, the sum is positive and it expands.</details>
+</div>
+<div class="check">
+<p><b>3.</b> Is the Fisher matrix a Hessian of the cost?</p>
+<details><summary>Reveal</summary>No. It measures sensitivity of the <em>sampling distribution</em> to its parameters. Covariance adaptation can help with an ill-conditioned cost without estimating its Hessian directly.</details>
+</div>
+<div class="check">
+<p><b>4.</b> Why maximize a utility when we are minimizing a cost?</p>
+<details><summary>Reveal</summary>We minimize cost but maximize rank-based quality: better (lower-cost) candidates get higher utility \(W_t(x)\). The two orderings agree; only the rank-based utility is differentiated against the sampler.</details>
+</div>
+<div class="check">
+<p><b>5. Drop an assumption.</b> What goes wrong if you re-rank candidates against the <em>proposed</em> distribution while optimizing it?</p>
+<details><summary>Reveal</summary>Under exact population quantiles, the average rank quality of a distribution against its own ranking is constant, so its gradient is zero and there is no preferred direction. Freezing \(W_t\) from the current distribution is what gives IGO a well-defined gradient.</details>
+</div>
+<div class="check">
+<p><b>6. Drop another assumption.</b> Why can a diagonal Gaussian not reproduce the rotation-invariance guarantee?</p>
+<details><summary>Reveal</summary>Under a 45° rotation of a rotated narrow valley, the transformed distribution is no longer axis-aligned; a diagonal family cannot represent it. Full Gaussians can absorb any invertible affine change of coordinates.</details>
+</div>
+
+<h3>Sources for the next level</h3>
+<ul class="refs">
+<li>Ollivier, Arnold, Auger &amp; Hansen (2017). <em>Information-Geometric Optimization Algorithms: A Unifying Picture via Invariance Principles.</em> Read §2 for the construction and §5 for Gaussian and Bernoulli specializations.</li>
+<li>Akimoto &amp; Ollivier (2013). <em>Objective Improvement in Information-Geometric Optimization.</em> For the precise scope of finite-step improvement guarantees.</li>
+<li>Glasmachers, Sun, Schaul, Wierstra, Schaul &amp; Schmidhuber (2010). <em>Exponential Natural Evolution Strategies.</em> For the exponential Gaussian implementation (xNES).</li>
+<li>Boyd &amp; Vandenberghe, <em>Convex Optimization</em> (2004), and Nielsen, <em>An Elementary Introduction to Information Geometry</em> (2020), for the Fisher metric and KL geometry.</li>
+</ul>
+</section>
 </main>
+<footer>
+<p><strong>Information Geometry Optimization</strong> · visual-first lesson. Runs entirely locally; equations are typeset with the local KaTeX bundle. This page replaces the earlier MathJax note and preserves its worked Gaussian update, derivation, examples, limitations, and sources.</p>
+</footer>
 <script>
-(() => {
-  'use strict';
-  const svg = document.getElementById('demo');
-  const readout = document.getElementById('readout');
-  const stepButton = document.getElementById('step');
-  const selection = document.getElementById('selection');
-  const ns = 'http://www.w3.org/2000/svg';
-  let m, sigma, previous, batch, generation, seed;
-  function random() {
-    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
-    return (seed + 0.5) / 4294967296;
+window.addEventListener("DOMContentLoaded", function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var fmt = L.fmt;
+
+  function pdf(x, m, s) { return Math.exp(-0.5 * Math.pow((x - m) / s, 2)) / (s * Math.sqrt(2 * Math.PI)); }
+  function pathFrom(pts) { return L.poly(pts); }
+  function el(tag, attrs, text) {
+    return "<" + tag + (attrs ? " " + attrs : "") + ">" + (text || "") + "</" + tag + ">";
   }
-  function normal() {
-    return Math.sqrt(-2 * Math.log(random())) * Math.cos(2 * Math.PI * random());
-  }
-  function element(tag, attrs, label) {
-    const node = document.createElementNS(ns, tag);
-    for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
-    if (label !== undefined) node.textContent = label;
-    svg.appendChild(node);
-    return node;
-  }
-  function render() {
-    svg.querySelectorAll(':scope > :not(title):not(desc)').forEach(node => node.remove());
-    const left = Math.min(-6, m - 3 * sigma, previous.m - 3 * previous.sigma, ...batch.map(p => p.x));
-    const right = Math.max(8, m + 3 * sigma, previous.m + 3 * previous.sigma, ...batch.map(p => p.x));
-    const peak = 1 / (Math.min(sigma, previous.sigma) * Math.sqrt(2 * Math.PI));
-    const sx = x => 50 + (x - left) / (right - left) * 720;
-    const sy = y => 235 - y / peak * 190;
-    element('line', {x1:50, y1:235, x2:770, y2:235, stroke:'#9eacc1'});
-    element('line', {x1:sx(3), y1:20, x2:sx(3), y2:240, stroke:'#8b6416', 'stroke-dasharray':'5 5'});
-    element('text', {x:Math.min(700, sx(3) + 8), y:25, fill:'#805b12', 'font-size':13}, 'optimum: 3');
-    for (let i = 0; i <= 6; i++) {
-      const x = left + (right - left) * i / 6;
-      element('text', {x:sx(x), y:278, fill:'#5a6a84', 'font-size':13, 'text-anchor':'middle'}, x.toFixed(1));
+
+  /* ---------- Lab 1: search cloud ---------- */
+  var cloudM = $("cloudM"), cloudS = $("cloudS");
+  if (cloudM) {
+    function drawCloud() {
+      var m = Number(cloudM.value), s = Number(cloudS.value);
+      $("cloudMVal").textContent = fmt(m, 2);
+      $("cloudSVal").textContent = fmt(s, 2);
+      var xmin = -6, xmax = 9;
+      function X(x) { return 58 + (x - xmin) / (xmax - xmin) * 642; }
+      function Yc(f) { return 168 - Math.min(f, 81) / 81 * 132; }
+      function Yd(d) { var pk = 1 / (s * Math.sqrt(2 * Math.PI)); return 336 - (d / pk) * 112; }
+      var out = '<rect x="58" y="26" width="642" height="142" fill="#fff" stroke="#d7ded9"/>';
+      out += '<rect x="58" y="194" width="642" height="140" fill="#fff" stroke="#d7ded9"/>';
+      for (var gx = -6; gx <= 9; gx += 3) {
+        out += '<line x1="' + X(gx) + '" x2="' + X(gx) + '" y1="26" y2="168" stroke="#eef2ef"/>';
+        out += '<line x1="' + X(gx) + '" x2="' + X(gx) + '" y1="194" y2="334" stroke="#eef2ef"/>';
+        out += '<text x="' + X(gx) + '" y="352" text-anchor="middle">' + gx + "</text>";
+      }
+      out += '<line x1="' + X(3) + '" x2="' + X(3) + '" y1="30" y2="330" stroke="#c0392b" stroke-dasharray="6 4"/>';
+      out += '<text x="' + (X(3) + 6) + '" y="42" fill="#c0392b">optimum x = 3</text>';
+      var costPts = [];
+      for (var i = 0; i <= 240; i++) {
+        var x = xmin + (xmax - xmin) * i / 240;
+        costPts.push([X(x), Yc((x - 3) * (x - 3))]);
+      }
+      out += '<path d="' + pathFrom(costPts) + '" fill="none" stroke="#1f6fb2" stroke-width="2.4"/>';
+      out += '<text x="66" y="42">cost f(x) = (x − 3)²</text>';
+      var bellPts = [];
+      for (var j = 0; j <= 480; j++) {
+        var xx = xmin + (xmax - xmin) * j / 480;
+        bellPts.push([X(xx), Yd(pdf(xx, m, s))]);
+      }
+      out += '<path d="' + pathFrom(bellPts) + '" fill="rgba(15,118,110,.12)" stroke="#0f766e" stroke-width="2.4"/>';
+      out += '<line x1="' + X(m) + '" x2="' + X(m) + '" y1="200" y2="336" stroke="#0f766e" stroke-width="1.5"/>';
+      out += '<line x1="' + X(m - s) + '" x2="' + X(m + s) + '" y1="326" y2="326" stroke="#0f766e" stroke-width="2"/>';
+      out += '<line x1="' + X(m - s) + '" x2="' + X(m - s) + '" y1="320" y2="332" stroke="#0f766e"/>';
+      out += '<line x1="' + X(m + s) + '" x2="' + X(m + s) + '" y1="320" y2="332" stroke="#0f766e"/>';
+      out += '<text x="' + X(m) + '" y="316" text-anchor="middle" fill="#0f766e">m ± σ</text>';
+      out += '<text x="66" y="210">sampling density N(m, σ²) (normalized height)</text>';
+      $("cloudPlot").innerHTML = out;
+      $("cloudOut").textContent =
+        "m = " + fmt(m, 2) + ", σ = " + fmt(s, 2) +
+        " | E[f(X)] = (m−3)² + σ² = " + fmt((m - 3) * (m - 3) + s * s, 3) +
+        " | 1σ interval = [" + fmt(m - s, 2) + ", " + fmt(m + s, 2) + "]";
     }
-    element('text', {x:770, y:296, fill:'#5a6a84', 'font-size':12, 'text-anchor':'end'}, 'candidate x');
-    element('text', {x:50, y:22, fill:'#5a6a84', 'font-size':12}, 'probability density');
-    for (const [state, color] of [[previous, '#2b5ad8'], [{m, sigma}, '#0b786e']]) {
-      // Sample around each bell, rather than across the whole axis, so narrow bells remain visible.
-      const points = Array.from({length:241}, (_, i) => {
-        const z = -4 + i / 30;
-        const x = state.m + state.sigma * z;
-        const y = Math.exp(-z * z / 2) / (state.sigma * Math.sqrt(2 * Math.PI));
-        return `${i ? 'L' : 'M'}${sx(x).toFixed(2)},${sy(y).toFixed(2)}`;
+    cloudM.addEventListener("input", drawCloud);
+    cloudS.addEventListener("input", drawCloud);
+    $("resetCloud").addEventListener("click", function () { cloudM.value = 0; cloudS.value = 2; drawCloud(); });
+    drawCloud();
+  }
+
+  /* ---------- Lab 2: one hand update ---------- */
+  var oneEta = $("oneEta");
+  if (oneEta) {
+    function drawOne() {
+      var eta = Number(oneEta.value);
+      $("oneEtaVal").textContent = fmt(eta, 2);
+      var m0 = 0, s0 = 2, msig = 1.5, ssig = 1.5;
+      var m1 = m0 + eta * s0 * msig;
+      var s1 = s0 * Math.exp(eta * ssig / 2);
+      var xmin = -5, xmax = 8;
+      function X(x) { return 58 + (x - xmin) / (xmax - xmin) * 642; }
+      function Y(d) { return 310 - (d / 0.26) * 122; }
+      var out = '<rect x="58" y="34" width="642" height="276" fill="#fff" stroke="#d7ded9"/>';
+      for (var gx = -4; gx <= 8; gx += 2) {
+        out += '<line x1="' + X(gx) + '" x2="' + X(gx) + '" y1="34" y2="310" stroke="#eef2ef"/>';
+        out += '<text x="' + X(gx) + '" y="326" text-anchor="middle">' + gx + "</text>";
+      }
+      out += '<line x1="' + X(3) + '" x2="' + X(3) + '" y1="40" y2="308" stroke="#c0392b" stroke-dasharray="6 4"/>';
+      out += '<text x="' + (X(3) + 6) + '" y="52" fill="#c0392b">optimum 3</text>';
+      var pts0 = [], pts1 = [];
+      for (var i = 0; i <= 360; i++) {
+        var x = xmin + (xmax - xmin) * i / 360;
+        pts0.push([X(x), Y(pdf(x, m0, s0))]);
+        pts1.push([X(x), Y(pdf(x, m1, s1))]);
+      }
+      out += '<path d="' + pathFrom(pts0) + '" fill="none" stroke="#1f6fb2" stroke-width="2.2" stroke-dasharray="7 5"/>';
+      out += '<path d="' + pathFrom(pts1) + '" fill="rgba(15,118,110,.12)" stroke="#0f766e" stroke-width="2.6"/>';
+      [2, 4].forEach(function (x) {
+        out += '<circle cx="' + X(x) + '" cy="332" r="5" fill="#08685e"/>';
       });
-      element('path', {d:points.join(' '), fill:'none', stroke:color, 'stroke-width':3});
+      [-2, 0].forEach(function (x) {
+        out += '<circle cx="' + X(x) + '" cy="332" r="5" fill="#fff" stroke="#64748b" stroke-width="1.6"/>';
+      });
+      out += '<text x="66" y="48">old N(0, 2²) dashed · new N(' + fmt(m1, 2) + ", " + fmt(s1, 2) + "²) solid</text>";
+      $("onePlot").innerHTML = out;
+      $("oneOut").textContent =
+        "η = " + fmt(eta, 2) + " | Σ wᵢ sᵢ = 1.5,  Σ wᵢ(sᵢ²−1) = 1.5" +
+        " | m_new = 0 + η·2·1.5 = " + fmt(m1, 4) +
+        " | σ_new = 2·exp(η·1.5/2) = " + fmt(s1, 4);
     }
-    for (const p of batch) {
-      element('circle', {cx:sx(p.x), cy:p.weight > 0 ? 246 : 255, r:3.5, fill:p.weight > 0 ? '#0b786e' : 'white', stroke:p.weight > 0 ? '#0b786e' : '#8c9bb2'});
-    }
-    readout.textContent = generation === 0
-      ? 'Step 0 · mean m = 0.000 · spread σ = 2.000. The curves overlap. Click “Take one step” to evaluate a batch.'
-      : `Step ${generation} · mean: ${previous.m.toFixed(3)} → ${m.toFixed(3)} · spread: ${previous.sigma.toFixed(3)} → ${sigma.toFixed(3)} · cost at mean: ${((m - 3) ** 2).toFixed(6)}. ${generation === 60 ? 'Teaching limit reached; reset to try again.' : 'Dots are the samples used for this step.'}`;
-    stepButton.disabled = generation >= 60;
+    oneEta.addEventListener("input", drawOne);
+    $("resetOne").addEventListener("click", function () { oneEta.value = 0.2; drawOne(); });
+    drawOne();
   }
-  function reset() {
-    m = 0; sigma = 2; previous = {m, sigma}; batch = []; generation = 0; seed = 20240903;
-    render();
-  }
-  stepButton.addEventListener('click', () => {
-    if (generation >= 60) return;
-    previous = {m, sigma};
-    batch = Array.from({length:40}, () => {
-      const s = normal(), x = m + sigma * s;
-      return {s, x, cost:(x - 3) ** 2, weight:0};
-    }).sort((a, b) => a.cost - b.cost);
-    const keep = Number(selection.value);
-    // Average the occupied rank weights if a tie straddles the selection boundary.
-    for (let start = 0; start < batch.length;) {
-      let end = start + 1;
-      while (end < batch.length && batch[end].cost === batch[start].cost) end++;
-      const weight = Math.max(0, Math.min(end, keep) - start) / (keep * (end - start));
-      for (let i = start; i < end; i++) batch[i].weight = weight;
-      start = end;
+
+  /* ---------- Lab 3: KL ruler ---------- */
+  var klDm = $("klDm"), klS = $("klS");
+  if (klDm) {
+    function sci(v) {
+      if (v >= 1e-3 && v < 1e4) return fmt(v, 4);
+      return v.toExponential(3);
     }
-    const meanSignal = batch.reduce((sum, p) => sum + p.weight * p.s, 0);
-    const scaleSignal = batch.reduce((sum, p) => sum + p.weight * (p.s * p.s - 1), 0);
-    m += 0.2 * sigma * meanSignal;
-    sigma *= Math.exp(0.1 * scaleSignal);
-    generation++;
-    render();
-  });
-  document.getElementById('reset').addEventListener('click', reset);
-  selection.addEventListener('change', reset);
-  reset();
-})();
+    function drawKL() {
+      var dm = Number(klDm.value), s = Math.pow(10, Number(klS.value));
+      $("klDmVal").textContent = fmt(dm, 2);
+      $("klSVal").textContent = sci(s);
+      var kl = dm * dm / (2 * s * s), sep = dm / s;
+      var xl = -4.3 * s, xr = dm + 4.3 * s;
+      function X(x) { return 58 + (x - xl) / (xr - xl) * 642; }
+      function Y(d) { var pk = 1 / (s * Math.sqrt(2 * Math.PI)); return 268 - (d / pk) * 205; }
+      var out = '<rect x="58" y="34" width="642" height="234" fill="#fff" stroke="#d7ded9"/>';
+      out += '<line x1="58" x2="700" y1="268" y2="268" stroke="#9fb3ad"/>';
+      var p0 = [], p1 = [];
+      for (var i = 0; i <= 320; i++) {
+        var x = xl + (xr - xl) * i / 320;
+        p0.push([X(x), Y(pdf(x, 0, s))]);
+        p1.push([X(x), Y(pdf(x, dm, s))]);
+      }
+      out += '<path d="' + pathFrom(p0) + '" fill="rgba(31,111,178,.10)" stroke="#1f6fb2" stroke-width="2.2"/>';
+      out += '<path d="' + pathFrom(p1) + '" fill="rgba(217,119,6,.10)" stroke="#d97706" stroke-width="2.2"/>';
+      out += '<line x1="' + X(0) + '" x2="' + X(0) + '" y1="52" y2="268" stroke="#1f6fb2" stroke-dasharray="5 4"/>';
+      out += '<line x1="' + X(dm) + '" x2="' + X(dm) + '" y1="52" y2="268" stroke="#d97706" stroke-dasharray="5 4"/>';
+      out += '<text x="' + (X(0) - 4) + '" y="46" text-anchor="end" fill="#1f6fb2">m</text>';
+      out += '<text x="' + (X(dm) + 4) + '" y="46" fill="#d97706">m + Δm</text>';
+      out += '<text x="66" y="50">both bells have width σ = ' + sci(s) + "</text>";
+      $("klPlot").innerHTML = out;
+      $("klOut").textContent =
+        "Δm = " + fmt(dm, 2) + ", σ = " + sci(s) +
+        " | separation Δm/σ = " + fmt(sep, 3) +
+        " | D_KL = (Δm)²/(2σ²) = " + sci(kl);
+    }
+    klDm.addEventListener("input", drawKL);
+    klS.addEventListener("input", drawKL);
+    $("resetKL").addEventListener("click", function () { klDm.value = 0.1; klS.value = -2; drawKL(); });
+    drawKL();
+  }
+
+  /* ---------- Lab 4: full IGO loop ---------- */
+  var igoStepBtn = $("igoStep");
+  if (igoStepBtn) {
+    function mulberry32(a) {
+      return function () {
+        a |= 0; a = (a + 0x6D2B79F5) | 0;
+        var t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+    function gaussFactory(rng) {
+      var spare = null;
+      return function () {
+        if (spare !== null) { var sv = spare; spare = null; return sv; }
+        var u1 = rng(), u2 = rng();
+        if (u1 < 1e-12) u1 = 1e-12;
+        var r = Math.sqrt(-2 * Math.log(u1)), th = 2 * Math.PI * u2;
+        spare = r * Math.sin(th);
+        return r * Math.cos(th);
+      };
+    }
+    var SEED = 20260905;
+    var rng, gauss, m, s, k, prevM, prevS, batch, keptFlags, lastSignals, bestCost;
+    function resetIgo() {
+      rng = mulberry32(SEED); gauss = gaussFactory(rng);
+      m = 0; s = 2; prevM = 0; prevS = 2; k = 0;
+      batch = []; keptFlags = []; lastSignals = { a: 0, b: 0 }; bestCost = NaN;
+      igoStepBtn.disabled = false;
+      drawIgo(true);
+    }
+    function drawIgo(initial) {
+      var keepFrac = Number($("igoKeep").value);
+      var eta = Number($("igoEta").value);
+      $("igoEtaVal").textContent = fmt(eta, 2);
+      var center = (m + prevM) / 2;
+      var half = Math.max(4.2 * Math.max(s, prevS), 2.2);
+      var xl = center - half, xr = center + half;
+      function X(x) { return 58 + (x - xl) / (xr - xl) * 642; }
+      var pk = Math.max(1 / (s * Math.sqrt(2 * Math.PI)), 1 / (prevS * Math.sqrt(2 * Math.PI)));
+      function Y(d) { return 304 - (d / pk) * 122; }
+      var out = '<rect x="58" y="30" width="642" height="274" fill="#fff" stroke="#d7ded9"/>';
+      for (var t = 0; t <= 4; t++) {
+        var gx = xl + (xr - xl) * t / 4;
+        out += '<line x1="' + X(gx) + '" x2="' + X(gx) + '" y1="30" y2="304" stroke="#eef2ef"/>';
+        out += '<text x="' + X(gx) + '" y="322" text-anchor="middle">' + fmt(gx, 2) + "</text>";
+      }
+      if (3 >= xl && 3 <= xr) {
+        out += '<line x1="' + X(3) + '" x2="' + X(3) + '" y1="34" y2="302" stroke="#c0392b" stroke-dasharray="6 4"/>';
+        out += '<text x="' + (X(3) + 5) + '" y="46" fill="#c0392b">optimum 3</text>';
+      }
+      var pb = [], pa = [];
+      for (var i = 0; i <= 360; i++) {
+        var x = xl + (xr - xl) * i / 360;
+        pb.push([X(x), Y(pdf(x, prevM, prevS))]);
+        pa.push([X(x), Y(pdf(x, m, s))]);
+      }
+      out += '<path d="' + pathFrom(pb) + '" fill="none" stroke="#1f6fb2" stroke-width="2.1" stroke-dasharray="7 5"/>';
+      out += '<path d="' + pathFrom(pa) + '" fill="rgba(15,118,110,.10)" stroke="#0f766e" stroke-width="2.6"/>';
+      for (var b = 0; b < batch.length; b++) {
+        var bx = batch[b];
+        if (bx < xl || bx > xr) continue;
+        out += '<circle cx="' + X(bx) + '" cy="334" r="4" fill="' + (keptFlags[b] ? "#08685e" : "#fff") + '" stroke="' + (keptFlags[b] ? "#08685e" : "#94a3b8") + '" stroke-width="1.4"/>';
+      }
+      $("igoPlot").innerHTML = out;
+      if (initial) {
+        $("igoOut").textContent =
+          "step 0/60 | " + (keepFrac * 100).toFixed(0) + "% kept | m = " + fmt(m, 3) +
+          ", σ = " + fmt(s, 3) + " | f(m) = " + fmt((m - 3) * (m - 3), 3) +
+          " | ready — press “Take one step”";
+      } else {
+        var reach = k >= 60 ? " | teaching limit 60 reached — Reset to continue" : "";
+        $("igoOut").textContent =
+          "step " + k + "/60 | " + (keepFrac * 100).toFixed(0) + "% kept | m = " + fmt(m, 4) +
+          ", σ = " + fmt(s, 4) + " | f(m) = " + fmt((m - 3) * (m - 3), 4) +
+          " | mean signal = " + fmt(lastSignals.a, 3) + ", scale signal = " + fmt(lastSignals.b, 3) +
+          " | best sampled cost = " + fmt(bestCost, 4) +
+          " | m: " + fmt(prevM, 3) + " → " + fmt(m, 3) + ", σ: " + fmt(prevS, 3) + " → " + fmt(s, 3) + reach;
+      }
+    }
+    function takeStep() {
+      if (k >= 60) return;
+      var eta = Number($("igoEta").value);
+      var frac = Number($("igoKeep").value);
+      var N = 40;
+      prevM = m; prevS = s;
+      var xs = [], ss = [], costs = [], idx = [];
+      for (var i = 0; i < N; i++) {
+        var z = gauss();
+        var x = m + s * z;
+        xs.push(x); ss.push(z);
+        costs.push((x - 3) * (x - 3));
+        idx.push(i);
+      }
+      idx.sort(function (a, b) { return costs[a] - costs[b] || a - b; });
+      var keep = Math.max(1, Math.round(frac * N));
+      keptFlags = xs.map(function () { return false; });
+      for (var j = 0; j < keep; j++) keptFlags[idx[j]] = true;
+      var msig = 0, ssig = 0;
+      for (var q = 0; q < N; q++) {
+        if (keptFlags[q]) {
+          var w = 1 / keep;
+          msig += w * ss[q];
+          ssig += w * (ss[q] * ss[q] - 1);
+        }
+      }
+      var mNew = m + eta * s * msig;
+      var sNew = s * Math.exp(eta * ssig / 2);
+      m = mNew; s = sNew;
+      batch = xs;
+      lastSignals = { a: msig, b: ssig };
+      bestCost = costs[idx[0]];
+      k++;
+      if (k >= 60) igoStepBtn.disabled = true;
+      drawIgo(false);
+    }
+    igoStepBtn.addEventListener("click", takeStep);
+    $("igoReset").addEventListener("click", resetIgo);
+    $("igoEta").addEventListener("input", function () { drawIgo(k === 0); });
+    $("igoKeep").addEventListener("change", function () { drawIgo(k === 0); });
+    resetIgo();
+  }
+});
 </script>
 </body>
 </html>

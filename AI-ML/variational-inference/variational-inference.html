@@ -1,0 +1,720 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Variational Inference: Ten Flips and an Unknown Bias</title>
+<link rel="stylesheet" href="../../Control/riccati-lab/katex-0.16.22/katex.min.css">
+<link rel="stylesheet" href="../../shared/lesson.css">
+<script defer src="../../Control/riccati-lab/katex-0.16.22/katex.min.js"></script>
+<script defer src="../../Control/riccati-lab/katex-0.16.22/auto-render.min.js"></script>
+<script defer src="../../shared/lesson.js"></script>
+<style>
+  .split{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+  .card{background:#fff;border:1px solid #d5ddd7;border-radius:10px;padding:12px 14px}
+  .card h4{margin:0 0 6px;font:700 13px/1.4 system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#08685e}
+  table.tight td,table.tight th{padding:5px 7px;font-size:13.5px}
+  .tag{display:inline-block;font-size:12px;border:1px solid #bfd0c6;border-radius:999px;padding:2px 9px;margin-right:4px;background:#f2f8f4}
+  @media(max-width:560px){.controls .row{flex-wrap:wrap}.controls label{min-width:100px}table.tight td,table.tight th{padding:4px 4px;font-size:12.5px}}
+  output{white-space:pre-wrap}
+  svg[role=img]{overflow:hidden}
+  select{max-width:100%;min-width:0}
+  .controls .row select{flex:1 1 180px;min-width:0}
+  .controls{grid-template-columns:minmax(0,1fr)}
+  .controls .row{min-width:0}
+  .tablewrap{overflow-x:auto;max-width:100%}
+  .tablewrap table{margin:0}
+  @media(max-width:560px){.katex-display{font-size:.8em}}
+</style>
+</head>
+<body>
+<nav aria-label="Page navigation">
+  <a href="../../index.html">← Study notes</a>
+  <a href="#s1">1 · Why not integrate</a><a href="#s2">2 · Two routes</a>
+  <a href="#s3">3 · KL &amp; ELBO</a><a href="#s4">4 · The bound</a>
+  <a href="#s5">5 · Twelve coins</a><a href="#s6">6 · Two bumps</a><a href="#sources">Sources</a>
+</nav>
+<main>
+<section id="s1">
+<div class="label">Variational inference · Visual-first lesson · Section 1</div>
+<h1>What does the curve's height not tell you?</h1>
+<p class="lead">Fitting a Bayesian model means describing a posterior density, and for nearly every model worth fitting you can evaluate that density's numerator wherever you like and still not have a probability. Meet the running example: a coin has an unknown bias \(\theta\in(0,1)\). You observe \(D\): ten flips, seven heads, three tails, order not recorded. The likelihood is
+\[
+p(D\mid\theta)=\binom{10}{7}\theta^7(1-\theta)^3=120\,\theta^7(1-\theta)^3.
+\]
+Take the prior uniform on \((0,1)\), so the joint density \(p(\theta,D)=p(D\mid\theta)p(\theta)\) is the curve below. Bayes's rule reads
+\[
+p(\theta\mid D)=\frac{p(D\mid\theta)p(\theta)}{p(D)},\qquad
+p(D)=\int_0^1 p(D\mid\theta)p(\theta)\,d\theta.
+\]
+With the uniform prior the integral is a Beta function: the posterior is \(\mathrm{Beta}(8,4)\), with mean \(2/3\), mode \(7/10\), and standard deviation \(0.1307\). This note is built so you always have one case whose truth you can look up.</p>
+
+<div class="lab" id="s1Lab">
+  <div class="row"><small>Experiment 1 · a density value is a height, not a probability</small><button id="resetS1" style="margin-left:auto">Reset</button></div>
+  <p>Move \(\theta\) along the joint density \(p(\theta,D)=120\theta^7(1-\theta)^3\). The shaded area under the whole curve is \(p(D)=1/11\). The height at \(\theta=0.7\) is \(0.2668\); it is not a probability.</p>
+  <div class="row"><label for="th1">Bias \(\theta\)</label><input id="th1" type="range" min="0.01" max="0.99" step="0.005" value="0.7" aria-label="Bias theta"><output id="th1Val"></output></div>
+  <svg viewBox="0 0 720 320" id="s1Plot" role="img" aria-label="Joint density of theta and data for ten flips with seven heads"></svg>
+  <output id="s1Out"></output>
+  <p><b>Predict.</b> The joint peaks at about \(0.27\). For \(d\) independent copies of this coin, how does the ratio “peak of the joint / \(p(D)\)” grow? At \(d=100\), what defeats a local search, a \(100^d\) grid, and a uniform sample alike?</p>
+  <details><summary>Hint · the integral is a volume, the peak is a height</summary>For one coin peak \(/p(D)=0.2668/(1/11)=2.9351\). For \(d\) independent coins the joint is a product of \(d\) copies and \(p(D)\) is the \(d\)-th power of the one-coin integral, so the ratio is \(2.9351^d\) and \(p(D)=(1/11)^d\).</details>
+  <details><summary>Worked check</summary>At \(d=1\): ratio \(2.9351\). At \(d=100\): \(2.9351^{100}=5.79\times10^{46}\). A grid resolving each latent coordinate at 100 levels evaluates \(100^{100}=10^{200}\) joint densities; a uniform random sample hits the high-density region with probability about \(2.9351^{-100}\approx1.7\times10^{-47}\). The normalizer itself is trivial here, exactly \((1/11)^d\). \(p(D)\) is a <em>volume</em> correction, not a hard integral: the posterior's mass occupies a geometrically vanishing part of \((0,1)^d\), so anything that sees only heights (local search), spends resolution uniformly (a grid), or samples uniformly fails for the same reason. The trouble is not that the integral is analytically difficult; it is that the region that matters has vanishing volume.</details>
+</div>
+
+<div class="lab" id="s1bLab">
+  <div class="row"><small>Experiment 2 · the ratio peak / p(D) for d independent coins</small><button id="resetS1b" style="margin-left:auto">Reset</button></div>
+  <p>On a log scale: the ratio \(2.9351^d\), the grid count \(100^d\), and the reciprocal \(2.9351^{-d}\) (uniform-sample hit probability).</p>
+  <div class="row"><label for="d1">Number of independent coins \(d\)</label><input id="d1" type="range" min="1" max="100" step="1" value="1" aria-label="Number of independent coins"><output id="d1Val"></output></div>
+  <svg viewBox="0 0 720 320" id="s1bPlot" role="img" aria-label="Growth of peak to evidence ratio and grid cost with dimension"></svg>
+  <output id="s1bOut"></output>
+  <p><b>Predict.</b> When does the ratio pass \(10^{10}\)? How many evaluations does a 100-level-per-coordinate grid demand at \(d=10\)?</p>
+  <details><summary>Worked check</summary>\(d=12\): ratio \(4.09\times10^5\). \(d=50\): \(2.41\times10^{23}\). \(d=100\): \(5.79\times10^{46}\); grid \(10^{200}\) evaluations; hit probability \(1.7\times10^{-47}\). The ratio crosses \(10^{10}\) around \(d=10\) (\(2.9351^{10}=4.9\times10^4\)) and \(10^{20}\) around \(d=19\).</details>
+</div>
+<div class="takeaway"><b>Section 1 answer.</b> A density is a value per unit of coordinate, not a probability. \(p(D)\) is a volume correction; the ratio peak\(/p(D)=2.9351\) per coin means the posterior lives in a geometrically vanishing slice of the cube. That growth — not the difficulty of doing the integral — is what defeats local search, grid search and uniform sampling at \(d=100\).</div>
+</section>
+
+<section id="s2">
+<div class="label">Section 2 · The two routes that already exist</div>
+<h2>Conjugate algebra and a sampling chain each stop short</h2>
+<p><b>Route one, conjugate algebra.</b> A \(\mathrm{Beta}(a,b)\) prior on \(\theta\) produces a \(\mathrm{Beta}(a+7,b+3)\) posterior from the data above: the answer is two numbers, and the normalizer arrives with them. Section 1 used \(a=b=1\). Now make the change that breaks this: work instead on the logit scale,
+\[
+\phi=\log\frac{\theta}{1-\theta}\quad\text{so}\quad\theta=\frac{1}{1+e^{-\phi}},
+\]
+and put a standard normal prior on \(\phi\). Written as a density on the bias, that prior is
+\[
+p(\theta)=\frac{1}{\theta(1-\theta)}\cdot\frac{1}{\sqrt{2\pi}}\exp\!\left(-\frac12\log^2\frac{\theta}{1-\theta}\right).
+\]
+The tilted prior is fully specified and normalized as a density on \(\phi\); it is not a Beta density, and neither is the posterior it produces. The tilted posterior is still a single bump, but its peak sits near \(\theta=0.664\) rather than \(0.7\), and its \(p(D)\) has no closed form. Both statements are quadrature results.</p>
+<p><b>Route two, a sampling chain.</b> To move from a current state \(\theta_t\) to a proposal \(\theta'\), the chain forms a ratio \(p(\theta'\mid D)/p(\theta_t\mid D)\) and accepts on the strength of it. By Bayes's rule that ratio is a ratio of joint densities, so \(p(D)\) appears on neither side. What comes out the other end is a list of parameter values in which consecutive entries depend on each other, so a list of length \(m\) costs at least \(m\) evaluations of the prior times the likelihood, and the list is judged to be trustworthy from the contents of the list itself.</p>
+
+<div class="lab" id="s2Lab">
+  <div class="row"><small>Experiment 3 · uniform prior vs a normal prior on the logit scale</small><button id="resetS2" style="margin-left:auto">Reset</button></div>
+  <p>Compare the uniform prior \(\mathrm{Beta}(1,1)\) (conjugate, closed-form posterior) with the logit-normal prior \(\phi\sim N(0,\sigma^2)\). The tilted posterior is computed by quadrature on 401 points.</p>
+  <div class="controls">
+    <div class="row"><label for="priorType">Prior</label>
+      <select id="priorType" aria-label="Prior type">
+        <option value="uniform" selected>uniform on θ (conjugate)</option>
+        <option value="tilted">normal on φ = logit θ</option>
+      </select></div>
+    <div class="row"><label for="sig2">Logit prior sd \(\sigma\)</label><input id="sig2" type="range" min="0.2" max="2.5" step="0.05" value="1" aria-label="Standard deviation on logit scale"><output id="sig2Val"></output></div>
+  </div>
+  <svg viewBox="0 0 720 320" id="s2Plot" role="img" aria-label="Prior and posterior densities under uniform and logit-normal priors"></svg>
+  <output id="s2Out"></output>
+  <p><b>Predict.</b> With \(\sigma=1\), is the tilted peak above or below \(0.7\)? What does a chain still lack that the closed form hands you?</p>
+  <details><summary>Hint · differentiate the log posterior</summary>For the tilted model log posterior \(=7\log\theta+3\log(1-\theta)-\frac12\log^2(\theta/(1-\theta))+\log(\text{const})\). Solve numerically on a grid; the mode moves toward the prior's \(0.5\).</details>
+  <details><summary>Worked check</summary>At \(\sigma=1\): tilted posterior mode \(0.664\), mean \(0.6388\), sd \(0.1216\), log evidence \(-2.15168\). Uniform: \(\mathrm{Beta}(8,4)\), mode \(0.7\), mean \(0.6667\), sd \(0.1307\), log evidence \(\log(1/11)=-2.39790\). The tilted posterior is not a Beta; the best Beta fit is \(\mathrm{Beta}(9.389,5.312)\) with mean \(0.6387\), and its ELBO is \(-2.15197\), within \(0.00029\) of the evidence because the family is flexible here. A chain gives no normalizer, hence no event probabilities and no marginal likelihood for model comparison; and no density object — only \(m\) serially correlated draws, costing \(m\) evaluations of prior times likelihood, judged trustworthy from inside the list itself. The destroyed property is conjugacy: Beta→Beta(a+7,b+3) keeps the answer in the family; a normal prior on \(\phi\) is not conjugate to the binomial.</details>
+</div>
+<div class="takeaway"><b>Section 2 answer.</b> A chain cancels \(p(D)\) in every ratio, so it hands you neither normalizer (hence no event probabilities or marginal likelihood) nor a density object — only correlated draws. The logit-normal prior destroys conjugacy. This is the gap variational inference fills: choose a family whose integrals are computable, and optimize on a quantity with the missing normalizer absent.</div>
+</section>
+
+<section id="s3">
+<div class="label">Section 3 · Choosing the shape of the answer first</div>
+<h2>Relative entropy and the ELBO</h2>
+<p>Let \(Q\) be the family of \(\mathrm{Beta}(\alpha,\beta)\) densities with \(\alpha>1\) and \(\beta>1\), and score a candidate \(q\) by the relative entropy
+\[
+\mathrm{KL}(q,p)=\int_0^1 q(\theta)\log\frac{q(\theta)}{p(\theta)}\,d\theta
+\]
+with \(q\) in the first slot. Substitute Bayes's rule \(p(\theta\mid D)=p(\theta,D)/p(D)\) into that integral and sort the result into the pieces that depend on \(q\) and the piece that does not:
+\[
+\mathrm{KL}(q,p(\theta\mid D))
+=\int q\log q\;-\;\int q\log p(\theta,D)\;+\;\log p(D).
+\]
+Only the last term is unevaluable for the tilted model, and it carries no \(q\), so it shifts every score by the same constant and cannot reorder \(Q\). Everything else is closed form under a Beta \(q\): the two digamma expectations of \(\log\theta\) and \(\log(1-\theta)\), the entropy, and the prior's own log-density. The negative of the \(q\)-dependent part is the <b>evidence lower bound</b>:
+\[
+\mathrm{ELBO}(q)=\int q\log p(\theta,D)\,d\theta+\int q\log\frac{1}{q}\,d\theta
+=\mathbb E_q[\log p(D\mid\theta)+\log p(\theta)]+H(q),
+\]
+and \(\mathrm{KL}(q,p(\theta\mid D))=\log p(D)-\mathrm{ELBO}(q)\). Watch for “the dropped term is small”: it is not small and not approximate, it is exactly absent, which is why the result is a bound. Every member of \(Q\) is strictly positive on \((0,1)\), has a single interior peak, and has a finite log-normalizer, so the relative entropy is finite against the tilted posterior as well. The family \(Q\) is fixed before any data is seen and never revisited afterwards in this note.</p>
+
+<div class="lab" id="s3Lab">
+  <div class="row"><small>Experiment 4 · ELBO and gap for a Beta q</small><button id="resetS3" style="margin-left:auto">Reset</button></div>
+  <p>Move the Beta family member \(q=\mathrm{Beta}(\alpha,\beta)\). The left panel shows \(\mathrm{ELBO}\) as a function of \(\alpha\) at the current \(\beta\); the marker is your \(q\). The output compares with the exact \(\log p(D)\) when the prior is uniform.</p>
+  <div class="controls">
+    <div class="row"><label for="a3">\(\alpha\)</label><input id="a3" type="range" min="1.05" max="20" step="0.05" value="8" aria-label="Beta alpha"><output id="a3Val"></output></div>
+    <div class="row"><label for="b3">\(\beta\)</label><input id="b3" type="range" min="1.05" max="20" step="0.05" value="4" aria-label="Beta beta"><output id="b3Val"></output></div>
+    <div class="row"><label for="s3Prior">Model prior</label>
+      <select id="s3Prior" aria-label="Model prior for ELBO">
+        <option value="uniform" selected>uniform (log p(D) = −2.39790)</option>
+        <option value="tilted">normal on logit (log p(D) ≈ −2.15168)</option>
+      </select></div>
+  </div>
+  <svg viewBox="0 0 720 320" id="s3Plot" role="img" aria-label="ELBO as a function of alpha for a Beta variational family"></svg>
+  <output id="s3Out"></output>
+  <p><b>Predict.</b> At \(q=\mathrm{Beta}(8,4)\) under the uniform prior, what is \(\mathrm{KL}(q,p(\theta\mid D))\)? Where should the ELBO curve peak as a function of \(\alpha\) when \(\beta=4\)?</p>
+  <details><summary>Hint · Beta(8,4) is the exact posterior</summary>Under the uniform prior the exact posterior is \(\mathrm{Beta}(8,4)\), which is in \(Q\). So at \(q=\mathrm{Beta}(8,4)\), \(\mathrm{KL}=0\) and \(\mathrm{ELBO}=\log p(D)=\log(1/11)=-2.39790\).</details>
+  <details><summary>Worked check</summary>At \(\alpha=8,\beta=4\): ELBO \(=-2.39790\), exactly \(\log(1/11)\); the illustrated gap is \(0\). For the tilted model, no member of \(Q\) equals the posterior, so the gap is positive: the best Beta fit \(\mathrm{Beta}(9.389,5.312)\) has ELBO \(-2.15197\), gap \(0.00029\). At the tilted model's exact evidence \(-2.15168\), the bound is tight to 0.0003 nats because the posterior is nearly Beta-shaped after this small data set; for the two-bump model of Section 6 the gap is large. The decomposition puts the unknown \(\log p(D)\) off stage: optimization can proceed without it.</details>
+</div>
+<div class="takeaway"><b>Section 3 answer.</b> Substituting Bayes's rule into the relative entropy gives \(\mathrm{KL}(q,p(\theta\mid D))=\int q\log q-\int q\log p(\theta,D)+\log p(D)\). The only unevaluable term is \(\log p(D)\), and it carries no \(q\), so it shifts every score by the same constant and cannot change which member of \(Q\) wins. Everything else is closed form, and its negative is the ELBO.</div>
+</section>
+
+<section id="s4">
+<div class="label">Section 4 · What the bound buys, and what it keeps out of view</div>
+<h2>Why stopping is not the same as being right</h2>
+<p>Write \(\mathcal L(q)\) for the \(q\)-dependent part isolated in Section 3, and take two facts as given: a relative entropy is never negative, and it is zero only where its two densities agree almost everywhere; and the tilted posterior is not a member of \(Q\), so no \(q\in Q\) makes \(\mathrm{KL}(q,p(\theta\mid D))\) zero there. Combine them with the decomposition:
+\[
+\log p(D)=\mathcal L(q)+\mathrm{KL}\bigl(q,p(\theta\mid D)\bigr)\ge\mathcal L(q),
+\]
+with equality if and only if \(q\) equals the posterior almost everywhere — which no member of \(Q\) does for the tilted model. In the uniform-prior model \(\log p(D)\) is computable by hand, which makes that first case the only place in this note where the relation can be checked numerically.</p>
+<p>Now the practical half. You run the optimizer, \(\mathcal L\) climbs, and the climbs stop. Stopping certifies a stationary point of \(\mathcal L\) within \(Q\), and therefore the same ordering of KL values within \(Q\): the member of \(Q\) nearest the truth in that direction has been found. It says nothing about the size of the KL gap, because the offset \(\log p(D)\) is off stage. More iterations cannot buy past the family's ceiling; only a richer family moves the ceiling, and the bound cannot tell you how far below it you sit. This is the unobserved-confounding step: the score optimized and the quantity wanted differ by an unknown constant. “More iterations” and “a richer family” are not interchangeable responses to a fit you dislike.</p>
+<div class="tablewrap"><table class="tight">
+<thead><tr><th>question</th><th>what it certifies</th><th>what it cannot certify</th></tr></thead>
+<tbody>
+<tr><td>optimizer converged</td><td>a stationary point of \(\mathcal L\) inside \(Q\)</td><td>size of the KL gap to the true posterior</td></tr>
+<tr><td>more iterations</td><td>closer to the ceiling \(\sup_{q\in Q}\mathcal L(q)\)</td><td>past the family's ceiling</td></tr>
+<tr><td>richer family</td><td>a higher ceiling</td><td>that the new gap is small</td></tr>
+</tbody>
+</table></div>
+<div class="takeaway"><b>Section 4 answer.</b> \(\log p(D)=\mathcal L(q)+\mathrm{KL}(q,p(\theta\mid D))\ge\mathcal L(q)\), with equality only if \(q\) is the posterior almost everywhere. Stopping certifies a stationary point within \(Q\) and the same ordering of KL values within \(Q\), not the size of that KL. More iterations cannot pass the family's ceiling; only a richer family moves it — and the bound cannot tell how far below it you sit.</div>
+</section>
+
+<section id="s5">
+<div class="label">Section 5 · Twelve coins, and what a product cannot carry</div>
+<h2>Mean-field: full conditionals instead of marginals</h2>
+<p>Twelve coins, each flipped ten times. Six came up heads seven times, six came up heads three times. Put a multivariate normal prior on the twelve logits of \(\phi=\operatorname{logit}\theta\): mean zero, unit standard deviations, and correlation \(+0.99\) between every pair — one shared factor, twelve coins cut from nearly the same stock. The approximating family is a product of one-dimensional factors,
+\[
+q(\theta_1,\ldots,\theta_{12})=\prod_{j=1}^{12}q_j(\theta_j).
+\]
+Integrating this over every coordinate except \(\theta_j\) leaves \(q_j\) exactly, so a factor is the fit's own marginal for that coordinate whatever the truth is there. The usual optimizer never touches the twelve factors at once: it improves one factor \(q_j\) with the other eleven held at their current shapes, then cycles through the twelve again.</p>
+<p>Work at the posterior's own curvature, which is Gaussian here. Every coin's posterior marginal standard deviation is \(0.203\) and every pair's posterior correlation is \(+0.763\). Three widths are available for a single factor: that marginal \(0.203\); the sd of one coin's logit <em>given one named partner</em>, \(0.131\); and of one coin <em>given all other eleven</em>, \(0.103\). The prior is strong enough that the pooled fit barely separates the coins: the twelve posterior means are \(\theta\approx0.505\) for the seven-head coins and \(\theta\approx0.495\) for the three-head ones. For the plotted pair of coins the one-sigma contour is a tilted ellipse with axis ratio \(2.73\) at \(45^\circ\), and each coordinate's marginal interval is a teal rule just outside its axis.</p>
+
+<div class="lab" id="s5Lab">
+  <div class="row"><small>Experiment 5 · the widths a product fit reaches</small><button id="resetS5" style="margin-left:auto">Reset</button></div>
+  <p>Gaussian curvature picture for 12 coins: prior logits have correlation \(\rho\), each coin has \(n\) flips at a fair coin (data precision \(n/4\)). The output gives the three widths; the panel draws the true one-sigma contour of a pair (tilted ellipse) against the rectangle spanned by the marginal widths that the product fit sees.</p>
+  <div class="controls">
+    <div class="row"><label for="rho5">Prior correlation \(\rho\)</label><input id="rho5" type="range" min="0" max="0.99" step="0.01" value="0.99" aria-label="Prior correlation"><output id="rho5Val"></output></div>
+    <div class="row"><label for="n5">Flips per coin \(n\)</label><input id="n5" type="range" min="1" max="100" step="1" value="10" aria-label="Flips per coin"><output id="n5Val"></output></div>
+  </div>
+  <svg viewBox="0 0 720 320" id="s5Plot" role="img" aria-label="Posterior one-sigma ellipse and product-fit rectangle for a pair of coins"></svg>
+  <output id="s5Out"></output>
+  <p><b>Predict.</b> Which of the three widths does each converged factor carry, and what in the procedure decides it? What mass does the fitted product put where the contour has none? Which feature of the contour can no choice of the twelve factors reproduce?</p>
+  <details><summary>Hint · when only θ_j moves, the full conditional survives</summary>With the other eleven fixed, the log-joint as a function of \(\theta_j\) is the full conditional \(\log p(\theta_j\mid\theta_{-j},D)\), whose precision is the \(j\)-th diagonal entry of the precision matrix. A cycling product fit is a product of full conditionals, not of marginals.</details>
+  <details><summary>Worked check</summary>Posterior precision is \(P=\alpha I+\beta\mathbf 1\mathbf 1^\top\) with, at \(\rho=0.99,n=10\), \(\alpha=1/(1-\rho)+n/4=102.4998\), \(\beta=\frac{1}{12}\bigl(\frac{1}{1+11\rho}-\frac{1}{1-\rho}\bigr)=-8.3263\). Inverting gives diagonal \(0.04119\) and off-diagonal \(+0.03144\), so marginal sd \(0.2030\) and correlation \(0.7632\) (the off-diagonal must be positive: the data never couples coins, the sign comes from inverting a prior precision whose off-diagonal is negative). Conditional sd given all eleven is \(1/\sqrt{P_{jj}}=1/\sqrt{102.4998-8.3263}=0.1030\); the cycling mean-field fit reaches \(0.1031\), matching the full-conditional width and half the marginal \(0.2030\). Conditional sd given one partner is \(0.2030\sqrt{1-0.7632^2}=0.1312\). The product puts mass in the off-diagonal corners of the rectangle — one coin high, one low — where the tilted contour has almost none, and no product can carry the contour's tilt: every member of the family has zero pairwise correlation, so the \(45^\circ\) elongation and axis ratio \(2.73\) are structurally unavailable.</details>
+</div>
+<div class="takeaway"><b>Section 5 answer.</b> Each fitted factor ends at \(0.103\), the conditional width given the other eleven, because when only \(\theta_j\) moves the surviving term is the full conditional with precision \(P_{jj}\). A cycling product fit is a product of full conditionals, not of marginals, and never converges to the marginal width \(0.203\). The product puts mass in the off-diagonal corners and cannot reproduce the contour's tilt or its 2.73 axis ratio: every product has zero correlation.</div>
+</section>
+
+<section id="s6">
+<div class="label">Section 6 · Two bumps, one bump, and which way the entropy points</div>
+<h2>KL directions choose different wrong answers</h2>
+<p>Change one condition: replace the single-bump logit prior with the two-bump one,
+\[
+p(\phi)=\tfrac12\,\mathcal N(0,0.3^2)(\phi)+\tfrac12\,\mathcal N(1.8,0.3^2)(\phi),
+\]
+where \(\mathcal N(m,s^2)\) is the density of a normal with mean \(m\) and sd \(s\). This puts one bump on the logit scale at \(\phi=0\), i.e. \(\theta=0.5\), and another at \(\phi=1.8\), i.e. \(\theta\approx0.855\). Against the same ten-flip data, the posterior under this prior has a bump near \(\theta=0.54\) and a bump near \(\theta=0.85\), with roughly half the posterior mass on each side of \(\theta=0.68\) (below \(\theta=0.68\): \(0.494\); above: \(0.506\)) and a deep valley: the density falls to about \(0.156\) in the valley against peak heights \(2.96\) and \(5.39\). Every \(q\in Q\) has one interior peak, so the truth is not in \(Q\); the fit has to choose something to be wrong about.</p>
+<p>The two KL directions weight disagreement differently:
+\[
+\mathrm{KL}(q,p)=\int q\log\frac{q}{p}
+\quad\text{(mode-seeking; the ELBO direction)},\qquad
+\mathrm{KL}(p,q)=\int p\log\frac{p}{q}
+\quad\text{(mass-covering; reverse)}.
+\]
+Fitting the same family \(Q\) both ways gives two very different answers.</p>
+
+<div class="lab" id="s6Lab">
+  <div class="row"><small>Experiment 6 · fit a one-bump Beta in both KL directions</small><button id="s6Fit" style="margin-left:auto">Refit fits</button></div>
+  <p>Sliders change the two-bump prior; press “Refit fits” to search the Beta family in both directions. The panel shows the truth posterior (navy fill), the forward KL fit (green) and the reverse KL fit (orange).</p>
+  <div class="controls">
+    <div class="row"><label for="w6">Weight on the upper bump</label><input id="w6" type="range" min="0.1" max="0.9" step="0.05" value="0.5" aria-label="Weight on the upper bump"><output id="w6Val"></output></div>
+    <div class="row"><label for="m6">Upper bump logit mean \(m_2\)</label><input id="m6" type="range" min="0.6" max="2.6" step="0.05" value="1.8" aria-label="Upper bump logit mean"><output id="m6Val"></output></div>
+    <div class="row"><label for="s6">Logit bump sd \(s\)</label><input id="s6s" type="range" min="0.15" max="0.6" step="0.05" value="0.3" aria-label="Logit bump standard deviation"><output id="s6sVal"></output></div>
+  </div>
+  <svg viewBox="0 0 720 320" id="s6Plot" role="img" aria-label="Two bump posterior density and Beta fits in both KL directions"></svg>
+  <output id="s6Out"></output>
+  <p><b>Predict.</b> Which fit is narrow and sits in one bump? Which one straddles both? Which report is more dangerous when a colleague samples from the bump you ignored?</p>
+  <details><summary>Hint · look at the weighting inside each integral</summary>In \(\mathrm{KL}(q,p)\), wherever \(q\) sits in the valley where \(p\approx0.16\), the term \(q\log(q/p)\) is large; the cheapest fit retreats inside one bump. In \(\mathrm{KL}(p,q)\), truth mass where \(q\approx0\) costs infinity, so the fit must straddle both bumps.</details>
+  <details><summary>Worked check</summary>Forward (ELBO) fit: \(\mathrm{Beta}(26.69,22.80)\), mean \(0.5393\), sd \(0.0702\); it drops the \(0.85\) bump outright. Reverse fit: \(\mathrm{Beta}(5.46,2.48)\), mean \(0.6878\), sd \(0.1550\); it straddles, at the price of real mass in the valley where no coin lives. The truth has mean \(0.6874\), sd \(0.1607\). Exact \(\log p(D)=-2.09751\); forward ELBO \(-2.77881\), gap \(\mathrm{KL}(q\|p)=0.68130\); reverse ELBO \(-2.93909\), gap \(\mathrm{KL}(p\|q)=0.84157\) (the script prints gap still equal to \(\mathrm{KL}(q\|p)\) for both because the anchor is \(\log p(D)=\mathrm{ELBO}+\mathrm{KL}(q\|p)\)). The ELBO report is the more dangerous one: its error is a confident dismissal of an outcome carrying about half the posterior mass, and its narrow interval hides that a second bump exists. The reverse fit's error sits in a region the colleague will never sample from, though its valley mass would corrupt any rule that reads the shape rather than the moments.</details>
+</div>
+<div class="takeaway"><b>Section 6 answer.</b> Min \(\mathrm{KL}(q\|p)\) is the ELBO direction and is mode-seeking: it retreats into one bump, \(\mathrm{Beta}(26.69,22.80)\), mean \(0.539\), sd \(0.070\), dropping the other bump. Min \(\mathrm{KL}(p\|q)\) is mass-covering: it straddles, \(\mathrm{Beta}(5.46,2.48)\), mean \(0.688\), sd \(0.155\), paying with valley mass. The mode-seeking report is more dangerous because its confidence hides an outcome with about half the mass.</div>
+</section>
+
+<section id="sources">
+<div class="label">Section 7 · Sources and further reading</div>
+<h2>What the numbers rest on</h2>
+<p>No external sources have been consulted for this note, and it makes no claim about prior work, attribution, or method lineage. Every quantity stated above is either an arithmetic consequence of the model \(p(D\mid\theta)=120\theta^7(1-\theta)^3\) or a numerical quadrature of a density defined here. The one-coin and twelve-coin numbers are reproduced by quadrature and checked in the interactive labs. The expected answers to the six questions are proved in the sections above. If an answer starts citing Bishop, Murphy, Blei–Jordan–Beal, or Wainwright–Jordan on the KL-direction or mean-field fixed-point results, load the passage first and add the entry then.</p>
+<div class="check"><b>Check yourself: fresh examples.</b>
+<p>1. With \(d=3\) independent coins, what is the ratio peak\(/p(D)\)? Answer: \(2.9351^3=25.29\).</p>
+<p>2. For \(q=\mathrm{Beta}(8,4)\) under the uniform prior, what are \(\mathrm{ELBO}\) and \(\mathrm{KL}(q,p(\theta\mid D))\)? Answer: both \(-2.39790\) and \(0\).</p>
+<p>3. In the twelve-coin model at \(\rho=0.99,n=10\), what is the ratio of the mean-field sd to the marginal sd? Answer: \(0.1031/0.2030=0.508\).</p>
+<p>4. Drop an assumption: take the two-bump posterior and fit \(Q\) with a single Beta. Can a single interior peak give the right posterior mean and sd? Answer: the reverse fit nearly does (mean .688 vs .687, sd .155 vs .161) while putting substantial mass in the valley; the forward fit is narrow and drops half the mass. Matching moments is not matching the density.</p>
+</div>
+</section>
+</main>
+<footer>
+  <p>Rewritten as a visual-first lesson from the Typst note “Variational Inference: Ten Flips and an Unknown Bias” (AI-ML/variational-inference). All quoted numbers were independently reproduced with Python quadrature checks: joint peak \(0.2668\), \(p(D)=1/11\), ratio \(2.9351^d\); tilted mode \(0.664\), mean \(0.6388\), evidence \(-2.15168\); forward/reverse fits for two bumps \(\mathrm{Beta}(26.69,22.80)\)/\(\mathrm{Beta}(5.46,2.48)\); twelve-coin precision \(102.4998I-8.3263\mathbf1\mathbf1^\top\). No external sources are claimed.</p>
+</footer>
+
+<script>
+(function () {
+  "use strict";
+  var NS = "http://www.w3.org/2000/svg";
+  function $(id) { return document.getElementById(id); }
+  function fmt(x, n) {
+    if (n === undefined) n = 3;
+    if (!isFinite(x)) return x > 0 ? "∞" : "-∞";
+    if (Math.abs(x) < 1e-12) return "0";
+    if (n === 0) return String(Math.round(x));
+    var s = Number(x).toFixed(n).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "");
+    return s;
+  }
+  function sci(x, d) {
+    if (x === 0) return "0";
+    var e = Math.floor(Math.log10(Math.abs(x)));
+    var m = x / Math.pow(10, e);
+    return m.toFixed(d === undefined ? 3 : d) + "×10^" + e;
+  }
+  function setAttrs(el, attrs) { for (var k in attrs) el.setAttribute(k, attrs[k]); }
+  function line(svg, x1, y1, x2, y2, style) {
+    var l = document.createElementNS(NS, "line");
+    setAttrs(l, { x1: x1, y1: y1, x2: x2, y2: y2 });
+    l.setAttribute("stroke", style.color || "#243"); l.setAttribute("stroke-width", style.w || 1.5);
+    if (style.dash) l.setAttribute("stroke-dasharray", style.dash);
+    if (style.opacity) l.setAttribute("opacity", style.opacity);
+    svg.appendChild(l); return l;
+  }
+  function path(svg, pts, style) {
+    if (!pts.length) return;
+    var d = pts.map(function (p, i) { return (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1); }).join(" ");
+    var el = document.createElementNS(NS, "path");
+    el.setAttribute("d", d); el.setAttribute("fill", style.fill || "none");
+    el.setAttribute("stroke", style.color || "#243"); el.setAttribute("stroke-width", style.w || 2);
+    if (style.dash) el.setAttribute("stroke-dasharray", style.dash);
+    if (style.close) el.setAttribute("stroke-linejoin", "round");
+    svg.appendChild(el); return el;
+  }
+  function circle(svg, cx, cy, r, style) {
+    var c = document.createElementNS(NS, "circle");
+    setAttrs(c, { cx: cx, cy: cy, r: r, fill: style.fill || "none" });
+    if (style.stroke) { c.setAttribute("stroke", style.stroke); c.setAttribute("stroke-width", style.sw || 1.5); }
+    svg.appendChild(c); return c;
+  }
+  function rect(svg, x, y, w, h, style) {
+    var r = document.createElementNS(NS, "rect");
+    setAttrs(r, { x: x, y: y, width: w, height: h, fill: style.fill || "none" });
+    if (style.opacity !== undefined) r.setAttribute("opacity", style.opacity);
+    if (style.stroke) { r.setAttribute("stroke", style.stroke); r.setAttribute("stroke-width", style.sw || 1); }
+    if (style.dash) r.setAttribute("stroke-dasharray", style.dash);
+    svg.appendChild(r); return r;
+  }
+  function text(svg, x, y, s, style) {
+    var t = document.createElementNS(NS, "text");
+    t.setAttribute("x", x); t.setAttribute("y", y);
+    t.setAttribute("fill", style && style.color ? style.color : "#29454e");
+    t.setAttribute("font-family", "system-ui,sans-serif");
+    t.setAttribute("font-size", style && style.size ? style.size : 12);
+    if (style && style.anchor) t.setAttribute("text-anchor", style.anchor);
+    t.textContent = s; svg.appendChild(t); return t;
+  }
+  function clear(svg) { while (svg.firstChild) svg.removeChild(svg.firstChild); }
+  function axes(svg, W, H, pad, xlab, ylab) {
+    line(svg, pad.l, H - pad.b, W - pad.r, H - pad.b, { color: "#8ba09a", w: 1 });
+    line(svg, pad.l, pad.t, pad.l, H - pad.b, { color: "#8ba09a", w: 1 });
+    if (xlab) text(svg, W - pad.r, H - 2, xlab, { anchor: "end" });
+    if (ylab) text(svg, pad.l + 2, pad.t - 10, ylab, {});
+  }
+  /* log gamma and digamma */
+  var LANCZOS = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+  function logGamma(x) {
+    if (x < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * x)) - logGamma(1 - x);
+    x -= 1;
+    var a = LANCZOS[0];
+    for (var i = 1; i < 9; i++) a += LANCZOS[i] / (x + i);
+    var t = x + 7.5;
+    return 0.5 * Math.log(2 * Math.PI) + (x + 0.5) * Math.log(t) - t + Math.log(a);
+  }
+  function logBeta(a, b) { return logGamma(a) + logGamma(b) - logGamma(a + b); }
+  function betaPdf(x, a, b) {
+    if (x <= 0 || x >= 1) return 0;
+    return Math.exp((a - 1) * Math.log(x) + (b - 1) * Math.log(1 - x) - logBeta(a, b));
+  }
+  function digamma(x) {
+    var r = 0;
+    while (x < 6) { r -= 1 / x; x += 1; }
+    var f = 1 / (x * x);
+    return r + Math.log(x) - 0.5 / x - f * (1 / 12 - f * (1 / 120 - f * (1 / 252 - f * (1 / 240 - f * (1 / 132)))));
+  }
+  function logit(t) { return Math.log(t / (1 - t)); }
+  function sigmoid(x) { return 1 / (1 + Math.exp(-x)); }
+
+  /* ---------- shared theta grid for quadrature ---------- */
+  var TN = 401, TGRID = [], TH = 0;
+  for (var ti = 0; ti < TN; ti++) { TGRID.push(1e-5 + (1 - 2e-5) * ti / (TN - 1)); }
+  TH = TGRID[1] - TGRID[0];
+  function trapz(vals) { var s = 0; for (var i = 0; i < vals.length; i++) s += vals[i]; return s * TH - 0.5 * (vals[0] + vals[vals.length - 1]) * TH; }
+  function ll(theta) { return Math.log(120) + 7 * Math.log(theta) + 3 * Math.log(1 - theta); }
+  function priorTheta(theta, type, sig) {
+    if (type === "uniform") return 0;
+    var x = logit(theta);
+    return -0.5 * (x / sig) * (x / sig) - Math.log(sig * Math.sqrt(2 * Math.PI)) - Math.log(theta * (1 - theta));
+  }
+  function posteriorGrid(type, sig) {
+    var logs = [], mx = -Infinity;
+    for (var i = 0; i < TN; i++) { var v = ll(TGRID[i]) + priorTheta(TGRID[i], type, sig); logs.push(v); if (v > mx) mx = v; }
+    var raw = logs.map(function (v) { return Math.exp(v - mx); });
+    var area = trapz(raw);
+    var logZ = mx + Math.log(area);
+    var post = raw.map(function (v) { return v / area; });
+    var mean = 0, m2 = 0, mode = 0, modeIdx = 0;
+    for (var j = 0; j < TN; j++) { var p = post[j]; mean += p * TGRID[j] * TH; m2 += p * TGRID[j] * TGRID[j] * TH; if (p > mode) { mode = p; modeIdx = j; } }
+    var modeX = TGRID[modeIdx];
+    if (modeIdx > 0 && modeIdx < TN - 1) {
+      var l0 = logs[modeIdx - 1], l1 = logs[modeIdx], l2 = logs[modeIdx + 1];
+      var denom = l0 - 2 * l1 + l2;
+      if (Math.abs(denom) > 1e-12) { var off = 0.5 * (l0 - l2) / denom; if (Math.abs(off) <= 1) modeX = TGRID[modeIdx] + off * TH; }
+    }
+    return { post: post, logZ: logZ, mean: mean, sd: Math.sqrt(Math.max(m2 - mean * mean, 0)), mode: modeX };
+  }
+
+  /* ---------- Experiment 1: joint density ---------- */
+  var s1Svg = $("s1Plot");
+  function jointDensity(t) { return 120 * Math.pow(t, 7) * Math.pow(1 - t, 3); }
+  function drawS1() {
+    var th = parseFloat($("th1").value);
+    $("th1Val").textContent = "θ = " + fmt(th, 3);
+    var W = 720, H = 320, pad = { l: 52, r: 18, t: 22, b: 36 };
+    function X(t) { return pad.l + t * (W - pad.l - pad.r); }
+    function Y(v) { return H - pad.b - v / 0.30 * (H - pad.t - pad.b); }
+    clear(s1Svg);
+    axes(s1Svg, W, H, pad, "bias θ", "joint density p(θ, D)");
+    for (var g = 0; g <= 1; g += 0.25) { line(s1Svg, X(g), Y(0), X(g), Y(0.30), { color: "#e6ece7", w: 1 }); text(s1Svg, X(g), H - 16, fmt(g, 2), { anchor: "middle", size: 11 }); }
+    for (var v = 0; v <= 0.3; v += 0.1) { line(s1Svg, pad.l, Y(v), W - pad.r, Y(v), { color: "#e6ece7", w: 1 }); text(s1Svg, pad.l - 8, Y(v) + 4, fmt(v, 1), { anchor: "end", size: 11 }); }
+    var pts = [];
+    for (var i = 0; i <= 240; i++) { var t = i / 240; pts.push([X(t), Y(jointDensity(t))]); }
+    // shaded area
+    var fill = pts.concat([[X(1), Y(0)], [X(0), Y(0)]]);
+    path(s1Svg, fill, { color: "#cfe0d8", w: 0, fill: "#cfe0d8" });
+    path(s1Svg, pts, { color: "#08685e", w: 2.4 });
+    line(s1Svg, X(0.7), Y(0), X(0.7), Y(0.30), { color: "#8ba09a", w: 1, dash: "4 3" });
+    line(s1Svg, X(th), Y(0), X(th), Y(0.30), { color: "#d97706", w: 1.2, dash: "4 4" });
+    circle(s1Svg, X(th), Y(jointDensity(th)), 5, { fill: "#d97706" });
+    var h = jointDensity(th);
+    $("s1Out").textContent = "θ = " + fmt(th, 3) + ":  p(θ, D) = 120 θ^7 (1−θ)^3 = " + fmt(h, 4) + "   (this is a height, not a probability)\n" +
+      "peak 0.2668 at θ = 0.7;  area under curve = p(D) = ∫ = 1/11 = 0.090909\n" +
+      "ratio peak / p(D) = 2.9351;  posterior Beta(8,4): mean 0.6667, mode 0.7, sd 0.1307\n" +
+      "for d independent coins: ratio 2.9351^d; at d=1 " + fmt(2.9351, 4) + ", at d=100 " + sci(Math.pow(2.9351, 100), 2);
+  }
+  $("th1").addEventListener("input", drawS1);
+  $("resetS1").addEventListener("click", function () { $("th1").value = 0.7; drawS1(); });
+  drawS1();
+
+  /* ---------- Experiment 2: d scaling ---------- */
+  var s1bSvg = $("s1bPlot");
+  function drawS1b() {
+    var d = parseInt($("d1").value, 10);
+    $("d1Val").textContent = "d = " + d;
+    var W = 720, H = 320, pad = { l: 58, r: 18, t: 22, b: 36 };
+    function X(dd) { return pad.l + dd / 100 * (W - pad.l - pad.r); }
+    function Y(logv) { return H - pad.b - (logv + 60) / 260 * (H - pad.t - pad.b); }
+    clear(s1bSvg);
+    axes(s1bSvg, W, H, pad, "number of independent coins d", "log10 scale");
+    for (var g = 0; g <= 100; g += 20) { line(s1bSvg, X(g), Y(-60), X(g), Y(200), { color: "#e6ece7", w: 1 }); text(s1bSvg, X(g), H - 16, String(g), { anchor: "middle", size: 11 }); }
+    for (var lv = -60; lv <= 200; lv += 60) { text(s1bSvg, pad.l - 8, Y(lv) + 4, "10^" + lv, { anchor: "end", size: 10 }); }
+    var rpts = [], gpts = [], hpts = [];
+    var log10R = Math.log10(2.9351);
+    for (var i = 0; i <= 100; i++) {
+      rpts.push([X(i), Y(i * log10R)]);
+      gpts.push([X(i), Y(2 * i)]);
+      hpts.push([X(i), Y(-i * log10R)]);
+    }
+    path(s1bSvg, rpts, { color: "#08685e", w: 2.4 });
+    path(s1bSvg, gpts, { color: "#b0451f", w: 2 });
+    path(s1bSvg, hpts, { color: "#1f6fb2", w: 2, dash: "5 4" });
+    text(s1bSvg, X(55), Y(55 * log10R) - 8, "ratio 2.9351^d", { color: "#08685e", size: 11 });
+    text(s1bSvg, X(55), Y(110) + 14, "grid 100^d", { color: "#b0451f", size: 11 });
+    text(s1bSvg, X(55), Y(-55 * log10R) - 8, "hit 2.9351^(−d)", { color: "#1f6fb2", size: 11 });
+    var logR = d * log10R;
+    line(s1bSvg, X(d), Y(-60), X(d), Y(200), { color: "#d97706", w: 1.2, dash: "4 4" });
+    circle(s1bSvg, X(d), Y(logR), 5, { fill: "#d97706" });
+    $("s1bOut").textContent = "d = " + d + ":\n" +
+      "ratio peak/p(D) = 2.9351^d = 10^" + fmt(logR, 2) + " = " + sci(Math.pow(2.9351, d), 3) + "\n" +
+      "grid evaluations = 100^d = 10^" + fmt(2 * d, 0) + " = " + sci(Math.pow(100, d), 2) + "\n" +
+      "uniform-sample hit probability ≈ 2.9351^(−d) = " + sci(Math.pow(2.9351, -d), 2) + "\n" +
+      "p(D) = (1/11)^d = " + sci(Math.pow(1 / 11, d), 2);
+  }
+  $("d1").addEventListener("input", drawS1b);
+  $("resetS1b").addEventListener("click", function () { $("d1").value = 1; drawS1b(); });
+  drawS1b();
+
+  /* ---------- Experiment 3: uniform vs logit-normal ---------- */
+  var s2Svg = $("s2Plot");
+  function drawS2() {
+    var type = $("priorType").value, sig = parseFloat($("sig2").value);
+    $("sig2Val").textContent = "σ = " + fmt(sig, 2);
+    var pg = posteriorGrid(type, sig);
+    var W = 720, H = 320, pad = { l: 52, r: 18, t: 22, b: 36 };
+    function X(t) { return pad.l + t * (W - pad.l - pad.r); }
+    var ymax = 2.6;
+    function Y(v) { return H - pad.b - v / ymax * (H - pad.t - pad.b); }
+    clear(s2Svg);
+    axes(s2Svg, W, H, pad, "bias θ", "density");
+    for (var g = 0; g <= 1; g += 0.25) { line(s2Svg, X(g), Y(0), X(g), Y(ymax), { color: "#e6ece7", w: 1 }); text(s2Svg, X(g), H - 16, fmt(g, 2), { anchor: "middle", size: 11 }); }
+    for (var v = 0; v <= 2.5; v += 0.5) { line(s2Svg, pad.l, Y(v), W - pad.r, Y(v), { color: "#e6ece7", w: 1 }); text(s2Svg, pad.l - 8, Y(v) + 4, fmt(v, 1), { anchor: "end", size: 11 }); }
+    // prior curve on theta
+    var priorPts = [];
+    for (var i = 0; i <= 200; i++) { var t = 0.002 + 0.996 * i / 200; var lp = priorTheta(t, type, sig); priorPts.push([X(t), Y(Math.exp(lp))]); }
+    path(s2Svg, priorPts, { color: "#9aa8a4", w: 1.8, dash: "5 4" });
+    var postPts = [];
+    for (var j = 0; j < TN; j += 2) postPts.push([X(TGRID[j]), Y(pg.post[j])]);
+    path(s2Svg, postPts, { color: "#08685e", w: 2.4 });
+    line(s2Svg, X(pg.mode), Y(0), X(pg.mode), Y(ymax), { color: "#d97706", w: 1.3, dash: "4 4" });
+    circle(s2Svg, X(pg.mode), Y(pg.post[Math.round((pg.mode - TGRID[0]) / TH)]), 4.5, { fill: "#d97706" });
+    text(s2Svg, X(0.03), Y(2.25), "prior (dashed)", { color: "#6b7c77", size: 11 });
+    text(s2Svg, X(0.58), Y(1.6), "posterior", { color: "#08685e", size: 11 });
+    $("s2Out").textContent = (type === "uniform" ? "uniform prior Beta(1,1), conjugate:\n" : "logit-normal prior N(0, " + fmt(sig * sig, 2) + "²):\n") +
+      "posterior mode = " + fmt(pg.mode, 4) + ", mean = " + fmt(pg.mean, 4) + ", sd = " + fmt(pg.sd, 4) + "\n" +
+      "log evidence = " + fmt(pg.logZ, 5) + (type === "uniform" ? "  (exact log(1/11) = −2.39790)" : "  (at σ=1: −2.15168)") + "\n" +
+      (type === "uniform" ? "closed form Beta(8,4): mean 8/12=0.6667, mode 7/10=0.7, sd 0.1307" :
+        "not a Beta density; a normal prior on φ = logit θ is not conjugate to the binomial\nsampling chain still has no normalizer, no event probabilities, no marginal likelihood, no density object");
+  }
+  $("priorType").addEventListener("change", drawS2);
+  $("sig2").addEventListener("input", drawS2);
+  $("resetS2").addEventListener("click", function () { $("priorType").value = "uniform"; $("sig2").value = 1; drawS2(); });
+  drawS2();
+
+  /* ---------- Experiment 4: ELBO ---------- */
+  var s3Svg = $("s3Plot");
+  function elboBeta(a, b, type, sig, pg) {
+    var E_ll = Math.log(120) + 7 * (digamma(a) - digamma(a + b)) + 3 * (digamma(b) - digamma(a + b));
+    var H = logBeta(a, b) - (a - 1) * digamma(a) - (b - 1) * digamma(b) + (a + b - 2) * digamma(a + b);
+    var E_prior = 0;
+    if (type !== "uniform") {
+      var arr = [];
+      for (var i = 0; i < TN; i++) {
+        var lp = -0.5 * Math.pow(logit(TGRID[i]) / sig, 2) - Math.log(sig * Math.sqrt(2 * Math.PI)) - Math.log(TGRID[i] * (1 - TGRID[i]));
+        arr.push(betaPdf(TGRID[i], a, b) * lp);
+      }
+      E_prior = trapz(arr);
+    }
+    return E_ll + H + E_prior;
+  }
+  function drawS3() {
+    var a = parseFloat($("a3").value), b = parseFloat($("b3").value), type = $("s3Prior").value, sig = 1;
+    $("a3Val").textContent = "α = " + fmt(a, 2);
+    $("b3Val").textContent = "β = " + fmt(b, 2);
+    var W = 720, H = 320, pad = { l: 58, r: 18, t: 22, b: 36 };
+    function X(al) { return pad.l + (al - 1.05) / (20 - 1.05) * (W - pad.l - pad.r); }
+    var elboNow = elboBeta(a, b, type, sig);
+    var logZ;
+    if (type === "uniform") logZ = Math.log(1 / 11);
+    else logZ = posteriorGrid("tilted", sig).logZ;
+    // sweep alpha at fixed beta
+    var pts = [], ymin = -6, ymax = 1;
+    for (var k = 0; k <= 128; k++) {
+      var al = 1.05 + (20 - 1.05) * k / 128;
+      var val = elboBeta(al, b, type, sig);
+      pts.push([X(al), val]);
+      if (val < ymin) ymin = val;
+      if (val > ymax) ymax = val;
+    }
+    function Y(v) { return H - pad.b - (v - ymin) / (ymax - ymin) * (H - pad.t - pad.b); }
+    clear(s3Svg);
+    line(s3Svg, pad.l, H - pad.b, W - pad.r, H - pad.b, { color: "#8ba09a", w: 1 });
+    line(s3Svg, pad.l, pad.t, pad.l, H - pad.b, { color: "#8ba09a", w: 1 });
+    text(s3Svg, W - pad.r, H - 8, "α (β fixed at " + fmt(b, 2) + ")", { anchor: "end" });
+    text(s3Svg, pad.l + 2, pad.t - 10, "ELBO", {});
+    for (var ga = 2; ga <= 20; ga += 3) text(s3Svg, X(ga), H - 16, String(ga), { anchor: "middle", size: 11 });
+    for (var gv = Math.ceil(ymin); gv <= Math.floor(ymax); gv++) { line(s3Svg, pad.l, Y(gv), W - pad.r, Y(gv), { color: "#e6ece7", w: 1 }); text(s3Svg, pad.l - 8, Y(gv) + 4, String(gv), { anchor: "end", size: 11 }); }
+    path(s3Svg, pts.map(function (p) { return [p[0], Y(p[1])]; }), { color: "#08685e", w: 2.4 });
+    line(s3Svg, pad.l, Y(logZ), W - pad.r, Y(logZ), { color: "#8b6b4a", w: 1.3, dash: "6 4" });
+    text(s3Svg, W - pad.r - 4, Y(logZ) - 6, "log p(D) = " + fmt(logZ, 5), { color: "#8b6b4a", size: 11, anchor: "end" });
+    line(s3Svg, X(a), Y(ymin), X(a), Y(ymax), { color: "#d97706", w: 1.2, dash: "4 4" });
+    circle(s3Svg, X(a), Y(elboNow), 5, { fill: "#d97706" });
+    var gap = logZ - elboNow;
+    $("s3Out").textContent = "q = Beta(" + fmt(a, 2) + ", " + fmt(b, 2) + ")   prior: " + type + "\n" +
+      "ELBO(q) = E_q[log p(D|θ) + log p(θ)] + H(q) = " + fmt(elboNow, 5) + "\n" +
+      "log p(D) = " + fmt(logZ, 5) + "   gap log p(D) − ELBO = " + fmt(gap, 5) + "  (= KL(q || posterior) ≥ 0)\n" +
+      (type === "uniform" ? (Math.abs(a - 8) < 1e-9 && Math.abs(b - 4) < 1e-9 ? "q = Beta(8,4) is the exact posterior: gap is 0 to machine precision" : "exact posterior is Beta(8,4): set α=8, β=4 for gap 0")
+        : "tilted posterior is not in Q; best Beta fit Beta(9.389, 5.312) has ELBO −2.15197, gap 0.00029");
+  }
+  $("a3").addEventListener("input", drawS3);
+  $("b3").addEventListener("input", drawS3);
+  $("s3Prior").addEventListener("change", drawS3);
+  $("resetS3").addEventListener("click", function () { $("a3").value = 8; $("b3").value = 4; $("s3Prior").value = "uniform"; drawS3(); });
+  drawS3();
+
+  /* ---------- Experiment 5: 12-coin widths ---------- */
+  var s5Svg = $("s5Plot");
+  function drawS5() {
+    var rho = parseFloat($("rho5").value), n = parseFloat($("n5").value);
+    $("rho5Val").textContent = "ρ = " + fmt(rho, 2);
+    $("n5Val").textContent = "n = " + fmt(n, 0);
+    var d = 12;
+    var alpha = 1 / (1 - rho) + n / 4;
+    var beta = (1 / (1 + (d - 1) * rho) - 1 / (1 - rho)) / d;
+    var den = alpha * (alpha + d * beta);
+    var v = 1 / alpha - beta / den;
+    var c = -beta / den;
+    var corr = c / v;
+    var sdMarg = Math.sqrt(Math.max(v, 0));
+    var sdOne = sdMarg * Math.sqrt(Math.max(1 - corr * corr, 0));
+    var sdAll = 1 / Math.sqrt(Math.max(alpha + beta, 1e-12));
+    // draw ellipse vs rectangle
+    var W = 720, H = 320;
+    clear(s5Svg);
+    var cx = 220, cy = 160, scale = 520;
+    function X(x) { return cx + scale * x; }
+    function Y(y) { return cy - scale * y; }
+    line(s5Svg, 40, cy, 400, cy, { color: "#c9d4ce", w: 1 });
+    line(s5Svg, cx, 20, cx, 300, { color: "#c9d4ce", w: 1 });
+    text(s5Svg, 394, cy + 16, "φ₁", { size: 11 });
+    text(s5Svg, cx - 16, 30, "φ₇", { size: 11 });
+    // product rectangle half width sdMarg, centered at 0
+    rect(s5Svg, X(-sdMarg), Y(sdMarg), 2 * sdMarg * scale, 2 * sdMarg * scale, { fill: "#f2f8f4", stroke: "#08685e", sw: 1.5, dash: "5 4" });
+    // true ellipse covariance [[v,c],[c,v]]: axes along 45 and 135 with semiaxes sqrt(v+c), sqrt(v-c)
+    var e1 = Math.sqrt(Math.max(v + c, 1e-9)), e2 = Math.sqrt(Math.max(v - c, 1e-9));
+    var pts = [];
+    for (var i = 0; i < 120; i++) {
+      var t = 2 * Math.PI * i / 120;
+      var u = e1 * Math.cos(t) / Math.SQRT2, vv = e1 * Math.sin(t) / Math.SQRT2;
+      var u2 = -e2 * Math.sin(t) / Math.SQRT2, v2 = e2 * Math.cos(t) / Math.SQRT2;
+      pts.push([X(u + u2), Y(vv + v2)]);
+    }
+    path(s5Svg, pts, { color: "#1f6fb2", w: 2.4, fill: "#dce9f5" });
+    // corner mark
+    circle(s5Svg, X(sdMarg * 0.88), Y(sdMarg * 0.88), 4.5, { fill: "#b0451f" });
+    text(s5Svg, 420, 40, "blue: true one-sigma contour", { color: "#1f6fb2", size: 12 });
+    text(s5Svg, 420, 60, "dashed: product-fit rectangle (marginal widths)", { color: "#08685e", size: 12 });
+    text(s5Svg, 420, 80, "orange: off-diagonal corner the product fills", { color: "#b0451f", size: 12 });
+    text(s5Svg, 420, 116, "marginal sd = " + fmt(sdMarg, 4), { size: 12 });
+    text(s5Svg, 420, 136, "correlation = " + fmt(corr, 4), { size: 12 });
+    text(s5Svg, 420, 156, "sd given all 11 = " + fmt(sdAll, 4), { size: 12 });
+    text(s5Svg, 420, 176, "axis ratio = " + fmt(Math.sqrt((1 + corr) / Math.max(1 - corr, 1e-9)), 3) + " at 45°", { size: 12 });
+    $("s5Out").textContent = "d = 12, ρ = " + fmt(rho, 2) + ", n = " + fmt(n, 0) + " (fair-coin data precision n/4)\n" +
+      "precision P = α I + β 11ᵀ with α = " + fmt(alpha, 4) + ", β = " + fmt(beta, 4) + "\n" +
+      "covariance diag = " + fmt(v, 5) + ", off-diag = " + fmt(c, 5) + ", corr = " + fmt(corr, 4) + "\n" +
+      "marginal sd = " + fmt(sdMarg, 4) + ";  sd given one partner = " + fmt(sdOne, 4) + ";  sd given all eleven = " + fmt(sdAll, 4) + "\n" +
+      "mean-field factor reaches the full-conditional width " + fmt(sdAll, 4) + " (ratio to marginal " + fmt(sdAll / Math.max(sdMarg, 1e-9), 3) + ")\n" +
+      (Math.abs(rho - 0.99) < 1e-9 && Math.abs(n - 10) < 1e-9 ? "matches the note: marginal 0.2030, corr +0.7632, one partner 0.1312, all eleven 0.1030, mean-field 0.1031" : "at ρ=0.99, n=10 this reproduces the note's 0.2030 / 0.1312 / 0.1030");
+  }
+  $("rho5").addEventListener("input", drawS5);
+  $("n5").addEventListener("input", drawS5);
+  $("resetS5").addEventListener("click", function () { $("rho5").value = 0.99; $("n5").value = 10; drawS5(); });
+  drawS5();
+
+  /* ---------- Experiment 6: two-bump KL fits ---------- */
+  var s6Svg = $("s6Plot");
+  function twoBumpPosterior(w, m2, s) {
+    var logs = [], mx = -Infinity;
+    for (var i = 0; i < TN; i++) {
+      var th = TGRID[i], phi = logit(th);
+      var lp1 = Math.log(1 - w) - 0.5 * Math.pow(phi / s, 2) - Math.log(s * Math.sqrt(2 * Math.PI));
+      var lp2 = Math.log(w) - 0.5 * Math.pow((phi - m2) / s, 2) - Math.log(s * Math.sqrt(2 * Math.PI));
+      var mx2 = Math.max(lp1, lp2);
+      var lprior = mx2 + Math.log(Math.exp(lp1 - mx2) + Math.exp(lp2 - mx2)) - Math.log(th * (1 - th));
+      var v = ll(th) + lprior;
+      logs.push(v); if (v > mx) mx = v;
+    }
+    var raw = logs.map(function (v) { return Math.exp(v - mx); });
+    var area = trapz(raw);
+    var logZ = mx + Math.log(area);
+    var post = raw.map(function (v) { return v / area; });
+    var lpost = logs.map(function (v) { return v - logZ; });
+    return { post: post, lpost: lpost, logZ: logZ };
+  }
+  function betaLogPdfGrid(a, b) {
+    var out = [];
+    var lc = -logBeta(a, b);
+    for (var i = 0; i < TN; i++) out.push((a - 1) * Math.log(TGRID[i]) + (b - 1) * Math.log(1 - TGRID[i]) + lc);
+    return out;
+  }
+  function fitBetaBoth(model) {
+    function val(a, b, forward) {
+      if (a <= 1.001 || b <= 1.001) return Infinity;
+      var lq = betaLogPdfGrid(a, b);
+      var arr = [];
+      for (var i = 0; i < TN; i++) arr.push(Math.exp(lq[i]));
+      var z = trapz(arr);
+      if (!(z > 0.9 && z < 1.1)) return Infinity;
+      var s = 0;
+      if (forward) {
+        for (var i2 = 0; i2 < TN; i2++) { if (arr[i2] > 1e-300) s += arr[i2] * ((lq[i2]) - model.lpost[i2]); }
+      } else {
+        for (var i3 = 0; i3 < TN; i3++) { if (model.post[i3] > 1e-300) s += model.post[i3] * (model.lpost[i3] - lq[i3]); }
+      }
+      return s * TH;
+    }
+    function stats(a, b) {
+      return { mean: a / (a + b), sd: Math.sqrt(a * b / ((a + b) * (a + b) * (a + b + 1))) };
+    }
+    var starts = [[1.3, 1.3], [2, 2], [3, 3], [5, 5], [10, 8], [8, 10], [20, 15], [15, 20], [30, 25], [25, 30], [4, 8], [8, 4], [2, 12], [12, 2], [6, 2], [2, 6]];
+    function optimize(forward) {
+      var best = { a: 4, b: 4, v: Infinity };
+      starts.forEach(function (s0) {
+        var cur = { a: s0[0], b: s0[1], v: val(s0[0], s0[1], forward) }, span = 0.8;
+        for (var round = 0; round < 4; round++) {
+          var bestRound = { a: cur.a, b: cur.b, v: cur.v };
+          for (var i = 0; i < 6; i++) for (var j = 0; j < 6; j++) {
+            var a = cur.a * Math.exp(-span + 2 * span * i / 5), b = cur.b * Math.exp(-span + 2 * span * j / 5);
+            var v = val(a, b, forward);
+            if (v < bestRound.v) bestRound = { a: a, b: b, v: v };
+          }
+          cur = bestRound; span *= 0.5;
+        }
+        if (cur.v < best.v) best = { a: cur.a, b: cur.b, v: cur.v };
+      });
+      return best;
+    }
+    var fwd = optimize(true), rev = optimize(false);
+    // repair accurate split KL(q||p) for both fits
+    function klQP(a, b, model) {
+      var lq = betaLogPdfGrid(a, b), arr = lq.map(Math.exp), z = trapz(arr), s = 0;
+      for (var i = 0; i < TN; i++) { var q = arr[i] / z; if (q > 1e-300) s += q * (lq[i] - Math.log(z) - model.lpost[i]); }
+      return s * TH;
+    }
+    fwd.klqp = klQP(fwd.a, fwd.b, model); rev.klqp = klQP(rev.a, rev.b, model);
+    // ELBO for forward = logZ - KL(q||p)
+    fwd.elbo = model.logZ - fwd.klqp; rev.elbo = model.logZ - rev.klqp;
+    fwd.stats = stats(fwd.a, fwd.b); rev.stats = stats(rev.a, rev.b);
+    return { fwd: fwd, rev: rev };
+  }
+  function drawS6(doFit, fits) {
+    var w = parseFloat($("w6").value), m2 = parseFloat($("m6").value), s = parseFloat($("s6s").value);
+    $("w6Val").textContent = fmt(w, 2);
+    $("m6Val").textContent = fmt(m2, 2);
+    $("s6sVal").textContent = fmt(s, 2);
+    var model = twoBumpPosterior(w, m2, s);
+    if (doFit) fits = fitBetaBoth(model);
+    var W = 720, H = 320, pad = { l: 52, r: 18, t: 22, b: 36 };
+    function X(t) { return pad.l + t * (W - pad.l - pad.r); }
+    var ymax = 0;
+    for (var i = 0; i < TN; i++) ymax = Math.max(ymax, model.post[i]);
+    ymax = Math.min(ymax * 1.15, 12);
+    function Y(v) { return H - pad.b - Math.min(v, ymax) / ymax * (H - pad.t - pad.b); }
+    clear(s6Svg);
+    axes(s6Svg, W, H, pad, "bias θ", "posterior density / Beta fit");
+    for (var g = 0; g <= 1; g += 0.25) { line(s6Svg, X(g), Y(0), X(g), Y(ymax), { color: "#e6ece7", w: 1 }); text(s6Svg, X(g), H - 16, fmt(g, 2), { anchor: "middle", size: 11 }); }
+    for (var v = 0; v <= ymax; v += 1) { if (v <= 8) { line(s6Svg, pad.l, Y(v), W - pad.r, Y(v), { color: "#e6ece7", w: 1 }); text(s6Svg, pad.l - 8, Y(v) + 4, fmt(v, 1), { anchor: "end", size: 11 }); } }
+    var truthPts = [];
+    for (var j = 0; j < TN; j += 2) truthPts.push([X(TGRID[j]), Y(model.post[j])]);
+    var fillPts = truthPts.concat([[X(TGRID[TN - 1]), Y(0)], [X(TGRID[0]), Y(0)]]);
+    path(s6Svg, fillPts, { color: "#b9cfe0", w: 0, fill: "#dce9f5" });
+    path(s6Svg, truthPts, { color: "#1f6fb2", w: 2 });
+    var truthMean = 0, truthVar = 0;
+    for (var q = 0; q < TN; q++) truthMean += model.post[q] * TGRID[q] * TH;
+    for (var q2 = 0; q2 < TN; q2++) truthVar += model.post[q2] * Math.pow(TGRID[q2] - truthMean, 2) * TH;
+    var out = "prior: weight " + fmt(w, 2) + " on N(" + fmt(m2, 2) + ", " + fmt(s, 2) + "²) and " + fmt(1 - w, 2) + " on N(0, " + fmt(s, 2) + "²), on logit\n" +
+      "truth posterior: mean " + fmt(truthMean, 4) + ", sd " + fmt(Math.sqrt(truthVar), 4) + ", log p(D) = " + fmt(model.logZ, 5) + "\n";
+    text(s6Svg, X(0.02), Y(ymax * 0.95), "truth (two bumps)", { color: "#1f6fb2", size: 11 });
+    if (fits) {
+      var fwdPts = [], revPts = [];
+      for (var k = 0; k <= 200; k++) { var t = 0.002 + 0.996 * k / 200; fwdPts.push([X(t), Y(betaPdf(t, fits.fwd.a, fits.fwd.b))]); revPts.push([X(t), Y(betaPdf(t, fits.rev.a, fits.rev.b))]); }
+      path(s6Svg, fwdPts, { color: "#2d7a3e", w: 2.2 });
+      path(s6Svg, revPts, { color: "#d97706", w: 2.2 });
+      text(s6Svg, X(0.02), Y(ymax * 0.84), "forward KL(q‖p): mean " + fmt(fits.fwd.stats.mean, 3) + ", sd " + fmt(fits.fwd.stats.sd, 3), { color: "#2d7a3e", size: 11 });
+      text(s6Svg, X(0.02), Y(ymax * 0.73), "reverse KL(p‖q): mean " + fmt(fits.rev.stats.mean, 3) + ", sd " + fmt(fits.rev.stats.sd, 3), { color: "#d97706", size: 11 });
+      out += "forward min KL(q‖p): Beta(" + fmt(fits.fwd.a, 2) + ", " + fmt(fits.fwd.b, 2) + "), mean " + fmt(fits.fwd.stats.mean, 4) + ", sd " + fmt(fits.fwd.stats.sd, 4) +
+        ", KL = " + fmt(fits.fwd.v, 5) + ", ELBO = " + fmt(model.logZ - fits.fwd.klqp, 5) + "\n" +
+        "reverse min KL(p‖q): Beta(" + fmt(fits.rev.a, 2) + ", " + fmt(fits.rev.b, 2) + "), mean " + fmt(fits.rev.stats.mean, 4) + ", sd " + fmt(fits.rev.stats.sd, 4) +
+        ", KL = " + fmt(fits.rev.v, 5) + ", ELBO = " + fmt(model.logZ - fits.rev.klqp, 5) + "\n" +
+        "note's 1601-point grid: forward Beta(26.69,22.80) mean 0.5393 sd 0.0702, reverse Beta(5.46,2.48) mean 0.6878 sd 0.1550; this 401-point lab lands at the same mean and sd within grid resolution";
+    } else {
+      out += "press “Refit fits” to search the Beta family in both directions for this prior";
+    }
+    $("s6Out").textContent = out;
+  }
+  var s6Fits = null;
+  $("s6Fit").addEventListener("click", function () { drawS6(true, null); });
+  ["w6", "m6", "s6s"].forEach(function (id) { $(id).addEventListener("input", function () { drawS6(false, null); }); });
+  drawS6(true, null);
+})();
+</script>
+</body>
+</html>

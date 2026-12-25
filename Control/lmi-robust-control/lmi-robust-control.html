@@ -1,0 +1,511 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Linear Matrix Inequalities for Robust Control: one certificate for a family</title>
+<link rel="stylesheet" href="../../shared/lesson.css">
+<link rel="stylesheet" href="../../Control/riccati-lab/katex-0.16.22/katex.min.css">
+<script defer src="../../Control/riccati-lab/katex-0.16.22/katex.min.js"></script>
+<script defer src="../../Control/riccati-lab/katex-0.16.22/auto-render.min.js"></script>
+<script defer src="../../shared/lesson.js"></script>
+<style>
+svg[role=img]{aspect-ratio:720/320}
+.two-col{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}
+.tiny{font-size:13px;color:#485f66}
+.flag{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700}
+.ok{background:#e0f3e7;color:#0d5c32}
+.bad{background:#fde8e2;color:#8a2a17}
+.warn{background:#fff1d6;color:#7a5200}
+</style>
+</head>
+<body>
+<nav><a href="../../index.html">← Study notes</a><a href="#family">Family</a><a href="#sampling">Sampling</a><a href="#scaling">Scaling</a><a href="#why">S-procedure</a><a href="#synthesis">Synthesis</a><a href="#structured">Structured</a><a href="#check">Check</a></nav>
+<main>
+
+<section id="family">
+<div class="label">Robust control · LMI lab · Visual-first lesson</div>
+<h1>Can one matrix certificate cover a whole family?</h1>
+<p class="lead">Take a two-state plant with a single unknown gain \(\delta\in[-1,1]\):
+\[
+\dot x=A(\delta)x,\qquad A(\delta)=A+\delta B_wC_z,
+\]
+with \(A=\operatorname{diag}(-1,-2)\), \(B_w=(1,1)^\top\), \(C_z=(0.8,0.8)\). Written out,
+\[
+A(\delta)=\begin{bmatrix}-1+0.8\delta&0.8\delta\\0.8\delta&-2+0.8\delta\end{bmatrix}.
+\]
+At \(\delta=0\) it is stable with eigenvalues \(-1\) and \(-2\). At \(\delta=1\) the determinant is \(-0.4\) and one eigenvalue is \(+0.2434\). Move the slider and find the value of \(\delta\) where stability is lost.</p>
+
+<div class="qgrid">
+<div class="q"><b>1 · What do we already know?</b>For a fixed matrix, \(V=x^TPx\) decreases when \(PA + A^TP\prec0\). One \(P\) is one energy function.</div>
+<div class="q"><b>2 · What can we solve first?</b>Plot the eigenvalues of the whole scalar family and locate the boundary member.</div>
+<div class="q"><b>3 · Smallest case</b>A scalar \(\delta\) with \(P=I\) already has an explicit determinant test and exact threshold \(\delta=5/6\).</div>
+<div class="q"><b>4 · Why does it generalise?</b>The cross term is \(G+G^T\) with \(G=PB_w\Delta C_z\); one positive scaling \(Y\) bounds it for every \(\Delta\).</div>
+<div class="q"><b>5 · What have we proved?</b>For one full block the scaled LMI is lossless; two or more blocks need block-diagonal scalings and still leave a \(\mu\)-gap.</div>
+<div class="q"><b>6 · Can you check it yourself?</b>Residual eigenvalues, scaling tightness, a state-feedback synthesis example and a two-block \(D\)-scaling example.</div>
+</div>
+
+<div class="lab" id="familyLab">
+<div class="row"><small>Experiment 1 · eigenvalues of the whole family</small><button type="button" id="resetFamily" style="margin-left:auto">Reset</button></div>
+<p>The two curves are \(\lambda_+(\delta)\) and \(\lambda_-(\delta)\). The vertical dashed line is the exact stability boundary \(\delta=5/6\). The marker is your slider value. Predict whether \(\delta=0.8\) is still stable before moving it.</p>
+<div class="controls">
+  <div class="row"><label for="delta">Uncertain \(\delta\)</label><input id="delta" type="range" min="-1" max="1" step="0.01" value="0"><output id="deltaVal"></output></div>
+</div>
+<svg id="familyPlot" viewBox="0 0 720 320" role="img" aria-label="Eigenvalues of the uncertain family versus delta"></svg>
+<output id="familyOut" aria-live="polite"></output>
+<p class="figcap">Solid curves: eigenvalues. Dotted: zero axis. The family is Hurwitz exactly for \(\delta&lt;5/6\).</p>
+<p><b>Predict.</b> At what \(\delta\) does \(\det A(\delta)\) vanish? What does \(\operatorname{tr}A(\delta)=0\) give? Set the slider to check.</p>
+<details><summary>Hint · compute determinant and trace</summary>For this family \(\det A(\delta)=2-2.4\delta\) and \(\operatorname{tr}A(\delta)=-3+1.6\delta\).</details>
+<details><summary>Worked check</summary>\(\det A(\delta)=0\) at \(\delta=2/2.4=5/6\approx0.8333\). The trace stays negative until \(\delta=1.875\), so the first loss of stability is a zero eigenvalue at \(\delta=5/6\). At \(\delta=1\): \(A(1)=\begin{bmatrix}-0.2&0.8\\0.8&-1.2\end{bmatrix}\), trace \(-1.4\), determinant \(-0.4\), eigenvalues \(0.2434\) and \(-1.6434\). At \(\delta=0.8\): determinant \(0.08\), trace \(-1.72\), eigenvalues \(-0.0478\) and \(-1.6722\), still stable but close.</details>
+</div>
+
+<h3>What do we already know?</h3>
+<p>For a single known matrix \(A\), a quadratic Lyapunov function \(V(x)=x^TPx\), \(P=P^T\succ0\), proves stability when</p>
+\[
+A^TP+PA\prec0.
+\]
+Along \(\dot x=Ax\), \(\dot V=x^T(A^TP+PA)x\) is then strictly negative for every nonzero state. For \(\delta=0\), \(P=I_2\) works because \(A^T+A=\operatorname{diag}(-2,-4)\prec0\). That is one matrix, one certificate, one member of the family.</p>
+<h3>Why does a nominal certificate fail a family?</h3>
+<p>Eliminate the uncertainty loop \(w=\Delta z\), \(z=C_zx\):</p>
+\[
+\dot x=Ax+B_w w,\quad z=C_zx,\quad w=\Delta z
+\quad\Longrightarrow\quad \dot x=(A+B_w\Delta C_z)x=A(\Delta)x,
+\]
+with the family \(\mathcal A=\{A+B_w\Delta C_z:\|\Delta\|_2\le1\}\). A common quadratic certificate must use <em>one</em> \(P\succ0\) satisfying \(A(\Delta)^TP+PA(\Delta)\prec0\) for <em>every</em> admissible \(\Delta\) at once. The nominal inequality is only the \(\Delta=0\) slice; it says nothing about the other members. Picking a different \(P\) per \(\Delta\) proves each member separately, not the family.</p>
+<div class="takeaway"><b>First answer.</b> A family needs a common energy function. For this scalar family \(P=I\) gives \(A(\delta)^T+A(\delta)=\operatorname{diag}(-2,-4)+1.6\delta\begin{bmatrix}1&1\\1&1\end{bmatrix}\), whose determinant \(8-9.6\delta\) stays positive until \(\delta=5/6\), exactly the true stability boundary. So one \(P\) can cover an interval, but not if a member is actually unstable at \(\delta=1\).</div>
+</section>
+
+<section id="sampling">
+<div class="label">Question 2 · why a finite list cannot decide the whole set</div>
+<h2>Why can no finite parameter sample decide the robust condition?</h2>
+<p>The robust condition is</p>
+\[
+A(\Delta)^TP+PA(\Delta)\prec0\qquad\text{for all}\qquad \|\Delta\|_2\le1.
+\]
+Expanding \(A(\Delta)\) gives</p>
+\[
+A(\Delta)^TP+PA(\Delta)=A^TP+PA+C_z^T\Delta^TB_w^TP+PB_w\Delta C_z.
+\]
+There are two separate obstructions:</p>
+<ol class="walk">
+<li><b>The set is a continuum, not a polytope.</b> For a matrix ball \(\{\Delta:\|\Delta\|_2\le1\}\), the extreme points are the <em>entire boundary</em>, not a finite set of corners. A finite list of constraints cannot imply the rest: every unsampled boundary direction is still untested.</li>
+<li><b>The expression is bilinear in \((P,\Delta)\).</b> The term \(PB_w\Delta C_z\) multiplies the unknown certificate \(P\) by the unknown operator \(\Delta\). The feasible set in \((P,\Delta)\) is nonconvex, so one cannot replace a maximum over \(\Delta\) by a finite vertex maximum or solve a convex problem in both at once.</li>
+</ol>
+<p>Sampling certifies only the sampled points. A grid is still useful for plotting or debugging, but it is not a proof of a "for all" statement.</p>
+
+<div class="lab" id="sampleLab">
+<div class="row"><small>Experiment 2 · sample only points, not the set</small><button type="button" id="resetSample" style="margin-left:auto">Reset</button></div>
+<p>The dots are \(N\) uniformly spaced sample values in \((-1,1)\). The curves are the true eigenvalues of the whole family. Watch the sampled maximum real part approach the true worst case without ever covering the continuum.</p>
+<div class="controls">
+  <div class="row"><label for="nsamp">Number of samples \(N\)</label><input id="nsamp" type="range" min="3" max="21" step="2" value="5"><output id="nsampVal"></output></div>
+</div>
+<svg id="samplePlot" viewBox="0 0 720 320" role="img" aria-label="Uniform samples on the family eigenvalue curves"></svg>
+<output id="sampleOut" aria-live="polite"></output>
+<p><b>Predict.</b> With \(N=5\), the sample points are \(\delta=-0.8,-0.4,0,0.4,0.8\). Every sample is stable. Is the family robustly stable on the closed interval \([-1,1]\)?</p>
+<details><summary>Hint · look at the right endpoint</summary>The closed set \([-1,1]\) contains \(\delta=1\), which is not sampled by the midpoint rule for any finite \(N\).</details>
+<details><summary>Worked check</summary>At \(N=5\), the sample maximum real part is \(-0.0478\) (at \(\delta=0.8\)), so all samples look stable. The true maximum over \([-1,1]\) is \(+0.2434\) at \(\delta=1\): the family is not robustly stable. The midpoint grid only approaches \(\delta=1\) as \(N\to\infty\), and no finite \(N\) proves the inclusion. More fundamentally, a matrix ball has boundary extreme points in every direction, so no finite sample is even a candidate certificate.</details>
+</div>
+</section>
+
+<section id="scaling">
+<div class="label">Question 3 · the extra object that makes the constraint affine</div>
+<h2>What matrix object bounds the cross term for every \(\Delta\)?</h2>
+<p>Write \(G=PB_w\Delta C_z\). The uncertain term is \(G+G^T\), symmetric. For any positive definite matrix \(Y\succ0\) and vectors \(a,b\), completing the square gives the matrix Young inequality</p>
+\[
+2a^Tb\le a^TY^{-1}a+b^TYb.
+\]
+Apply it to \(a=P B_w x\) and \(b=\Delta C_z x\):</p>
+\[
+x^T(G+G^T)x=2(B_w^TPx)^T\Delta(C_zx)
+\le (B_w^TPx)^TY^{-1}(B_w^TPx)+(C_zx)^T\Delta^TY\Delta(C_zx).
+\]
+To remove \(\Delta\) from the last term we need \(\Delta^TY\Delta\preceq Y\) whenever \(\Delta^T\Delta\preceq I\). That holds for every admissible \(\Delta\) when \(Y\) commutes with \(\Delta\); in particular any positive scalar multiple \(Y=yI\) works for a single full block, because \(\Delta^T(yI)\Delta=y\Delta^T\Delta\preceq yI\). For structured \(\Delta\), \(Y\) must have the same block-diagonal structure and commute with \(\Delta\). We will call such a \(Y\) a <b>scaling</b> (or multiplier).</p>
+<p>Then \(A(\Delta)^TP+PA(\Delta)\prec0\) for all \(\|\Delta\|_2\le1\) is implied by the single LMI</p>
+\[
+\boxed{\ A^TP+PA+PB_wY^{-1}B_w^TP+C_z^TYC_z\prec0,\qquad P\succ0,\ Y\succ0,\ }
+\]
+with \(Y\) restricted to commute with \(\Delta\). This inequality is affine in \(P\) and in \(Y\) separately; the only interplay is \(Y^{-1}\), which a Schur complement can also linearize by introducing a slack matrix \(S\succeq B_w^TPY^{-1}B_w^TP\) or equivalently \(\begin{bmatrix}S&B_w^TP\\PB_w&Y\end{bmatrix}\succeq0\).</p>
+
+<div class="lab" id="scaleLab">
+<div class="row"><small>Experiment 3 · choose the scaling, cover the uncertainty radius</small><button type="button" id="resetScale" style="margin-left:auto">Reset</button></div>
+<p>Fix \(P=I\) for the running example. With uncertainty radius \(\rho\) (replace \(\Delta\) by \(\rho\Delta\), \(\|\Delta\|\le1\)) the scaled bound gives \(c(\rho,y)=\rho^2/y+0.64y\) and \(M_{\text{bound}}=\operatorname{diag}(-2,-4)+c\begin{bmatrix}1&1\\1&1\end{bmatrix}\). The direct worst member is \(\delta=\rho\), with \(c_{\text{direct}}=1.6\rho\) and \(M(\rho)=\operatorname{diag}(-2,-4)+1.6\rho\begin{bmatrix}1&1\\1&1\end{bmatrix}\). The best scaling is \(y=\rho/0.8=1.25\rho\), where \(c=1.6\rho\) exactly. Set \(\rho=0.8\) and \(y=1\) to see the certificate work; try \(\rho=1\).</p>
+<div class="controls">
+  <div class="row"><label for="rho">Uncertainty radius \(\rho\)</label><input id="rho" type="range" min="0.2" max="1" step="0.01" value="0.8"><output id="rhoVal"></output></div>
+  <div class="row"><label for="yy">Scaling \(y\)</label><input id="yy" type="range" min="0.2" max="4" step="0.01" value="1"><output id="yyVal"></output></div>
+</div>
+<svg id="scalePlot" viewBox="0 0 720 320" role="img" aria-label="Largest eigenvalue of the scaled bound as a function of the scaling"></svg>
+<output id="scaleOut" aria-live="polite"></output>
+<p class="figcap">Curve: largest eigenvalue of \(M_{\text{bound}}(y)\). Horizontal line: direct worst member \(\delta=\rho\). A negative value means the scaled LMI certifies that radius with this \(P=I\).</p>
+<p><b>Predict.</b> For \(\rho=0.8\), what is the best \(y\), and does the bound certify the whole interval \(| \delta |\le0.8\)? For \(\rho=1\)?</p>
+<details><summary>Hint · minimize \(c=\rho^2/y+0.64y\)</summary>Set the derivative \(- \rho^2/y^2+0.64=0\), so \(y=\rho/0.8=1.25\rho\) and \(c_{\min}=1.6\rho\), identical to the exact worst cross term at \(\delta=\rho\).</details>
+<details><summary>Worked check</summary>At \(\rho=0.8\), \(y=1\): \(c=0.64+0.64=1.28\), \(M_{\text{bound}}=\begin{bmatrix}-0.72&1.28\\1.28&-2.72\end{bmatrix}\), largest eigenvalue \(-0.0957\prec0\), so the certificate holds. The direct worst member at \(\delta=0.8\) has the same matrix: the bound is tight. At \(\rho=1\), \(c_{\min}=1.6\), \(M=\begin{bmatrix}-0.4&1.6\\1.6&-2.4\end{bmatrix}\), largest eigenvalue \(+0.4868\): no scaling rescues this \(P\) because the family itself contains the unstable member \(\delta=1\). At \(\rho=0.83&lt;5/6\), \(c_{\min}=1.328\), largest eigenvalue \(-0.008\): still certified. At \(\rho=5/6\), \(c=4/3\), largest eigenvalue \(0\): boundary.</details>
+</div>
+</section>
+
+<section id="why">
+<div class="label">Question 4 · why a sufficient test can be lossless for one block</div>
+<h2>Why does one bound cover every admissible \(\Delta\), and when does it lose certificates?</h2>
+<p>A sufficient test could reject a robustly stable family by failing to find a certificate. For the uncertainty set \(\{\Delta:\|\Delta\|_2\le1\}\), which is <em>one</em> quadratic constraint, the passage from the quantified inequality to the scaled LMI is actually lossless: the S-procedure has no gap for one quadratic constraint. In plain words:</p>
+<div class="result"><b>Plain-language theorem (one full block).</b> If \(\|\Delta\|_2\le1\) is the only constraint on the uncertainty, then a common quadratic certificate \(P\succ0\) exists exactly when there is a scaling \(Y=yI\succ0\) making the scaled LMI hold. No certificate is lost by replacing "for all \(\Delta\)" with the multiplier inequality. For two or more independent quadratic constraints the converse can fail: the scaled LMI remains sufficient, not necessary.</div>
+<p>Precisely, the S-lemma says that for quadratic forms with one strict inequality, the implication \(q_0(\xi)&lt;0\) for all \(\xi\) with \(q_1(\xi)\le0\) is equivalent to the existence of a multiplier \(\lambda\ge0\) such that \(q_0(\xi)+\lambda q_1(\xi)&lt;0\) for all \(\xi\). Applied with \(\xi=(x,\operatorname{vec}\Delta)\), the multiplier is the scaling \(Y\), and the quadratic form in \(\Delta\) completes the square exactly as in the previous section. The slack in Young's inequality is a square:</p>
+\[
+\frac{\rho^2a^2}{y}+0.64yb^2-2\rho ab
+=\left(\frac{\rho a}{\sqrt y}-0.8b\sqrt y\right)^2\ge0,
+\]
+with equality at \(y=\rho a/(0.8b)\). When the uncertainty is only one block, choosing this optimal scaling removes all conservatism from the bound for each \(x\). When the admissible set is an intersection of two or more independent quadratic constraints, the matrix S-procedure can have a gap, because each constraint needs its own multiplier block and the multipliers can interact with the state in a way a single quadratic form cannot capture. We see that gap in the structured example later.</p>
+<div class="takeaway"><b>Answer.</b> For one full block the scaled LMI is both necessary and sufficient for quadratic robust stability. The word <em>sufficient</em> becomes genuinely conservative only when two or more independent uncertainty blocks create several quadratic constraints.</div>
+</section>
+
+<section id="synthesis">
+<div class="label">Question 5 · add a controller and watch what linearizes</div>
+<h2>What does a state feedback do to the problem class?</h2>
+<p>Augment the plant with a control channel</p>
+\[
+\dot x=Ax+B_2u+B_w w,\qquad z=C_zx,\qquad w=\Delta z,\qquad \|\Delta\|_2\le1.
+\]
+Look for \(u=Kx\). The closed-loop matrix is \(A+B_2K+B_w\Delta C_z\). For a <em>fixed</em> \(K\), the analysis LMI from the previous section is</p>
+\[
+(A+B_2K)^TP+P(A+B_2K)+PB_wY^{-1}B_w^TP+C_z^TYC_z\prec0,\qquad P\succ0.
+\]
+Now let \(Q=P^{-1}\succ0\) and \(Y_c=KQ\). Congruence by \(Q\) (multiply on the left and right by \(Q\)) gives</p>
+\[
+Q(A+B_2K)^T+(A+B_2K)Q+B_wY^{-1}B_w^T+QC_z^TYC_zQ\prec0.
+\]
+The controller terms become affine:</p>
+\[
+Q(A+B_2K)^T+(A+B_2K)Q
+=QA^T+AQ+Y_c^TB_2^T+B_2Y_c.
+\]
+Everything else stays coupled: \(QC_z^TYC_zQ\) contains \(Q\) twice, and \(Y\), \(Y^{-1}\) both appear. The resulting problem is a <b>bilinear matrix inequality</b> (BMI) in \((Q,Y_c,Y)\), not a plain LMI in \((P,K,Y)\). Choosing a fixed or restricted scaling \(Y\) (for example \(Y=yI\) with \(y\) fixed, or a fixed block-diagonal \(D\)) and using a Schur-complement slack for the quadratic term turns the synthesis into an LMI; otherwise one iterates between scalings and controllers (D–K or alternating-scalings iteration), which finds local solutions and needs a final stability check.</p>
+<h3>Worked synthesis for the running example</h3>
+<p>Add \(B_2=(0,1)^T\). The open-loop family is unstable at \(\delta=1\), so no state-feedback-free certificate exists. Try \(K=(-1.6,0)\), \(P=I\), \(Y=1.25I\). Then \(A+B_2K=\begin{bmatrix}-1&0\\-1.6&-2\end{bmatrix}\) and</p>
+\[
+A_K^T+A_K+\frac{1}{1.25}B_wB_w^T+0.64(1.25)C_z^TC_z
+=\begin{bmatrix}-2&-1.6\\-1.6&-4\end{bmatrix}+1.6\begin{bmatrix}1&1\\1&1\end{bmatrix}
+=\begin{bmatrix}-0.4&0\\0&-2.4\end{bmatrix}\prec0.
+\]
+So \(K=(-1.6,0)\) robustly stabilizes every \(\|\Delta\|\le1\) member. At \(\delta=1\) the closed-loop matrix is \(\begin{bmatrix}-0.2&0.8\\-0.8&-1.2\end{bmatrix}\) with eigenvalues \(-0.7\pm0.624i\).</p>
+
+<div class="lab" id="synthLab">
+<div class="row"><small>Experiment 4 · search for a robust state feedback</small><button type="button" id="resetSynth" style="margin-left:auto">Reset</button></div>
+<p>Keep \(P=I\) and check the scaled closed-loop LMI with the sliders. The output also reports the worst real part of the eigenvalues of \(A+B_2K+\delta B_wC_z\) over a \(\delta\)-grid in \([-1,1]\). Start at the default \(K=(-1.6,0)\), \(y=1.25\); predict the margin, then try \(K=(-1.6,1)\).</p>
+<div class="controls">
+  <div class="row"><label for="k1">Gain \(K_1\)</label><input id="k1" type="range" min="-3" max="0" step="0.01" value="-1.6"><output id="k1Val"></output></div>
+  <div class="row"><label for="k2">Gain \(K_2\)</label><input id="k2" type="range" min="-2" max="2" step="0.01" value="0"><output id="k2Val"></output></div>
+  <div class="row"><label for="ysyn">Scaling \(y\)</label><input id="ysyn" type="range" min="0.2" max="4" step="0.01" value="1.25"><output id="ysynVal"></output></div>
+</div>
+<svg id="synthPlot" viewBox="0 0 720 320" role="img" aria-label="Closed-loop robust LMI margin and worst eigenvalue real part"></svg>
+<output id="synthOut" aria-live="polite"></output>
+<p class="figcap">Bars show the largest eigenvalues of the scaled bound and the \(\delta\)-grid worst closed-loop real part. Negative is certifying/stable.</p>
+<details><summary>Worked check · why K=(-1.6,0) works and K=(-0.5,1) fails</summary>For \(K=(-1.6,0)\) and \(y=1.25\), \(A_K^T+A_K=\begin{bmatrix}-2&-1.6\\-1.6&-4\end{bmatrix}\) and the scaling adds \(1.6\begin{bmatrix}1&1\\1&1\end{bmatrix}\), giving \(\operatorname{diag}(-0.4,-2.4)\). For general \(K=(k_1,k_2)\) with \(P=I\) and \(y=1.25\), the scaled matrix is \(\begin{bmatrix}-0.4&k_1+1.6\\k_1+1.6&-2.4+2k_2\end{bmatrix}\); it is negative definite when \(k_2&lt;1.2-(k_1+1.6)^2/0.8\). Thus \(K=(-1.6,1)\) is still certified, while \(K=(-0.5,1)\) is not: its \(2\times2\) matrix has positive determinant sign failure, and the actual closed-loop member at \(\delta=1\) is \(\begin{bmatrix}-0.2&0.8\\0.3&-0.2\end{bmatrix}\) with determinant \(-0.2<0\), so it is genuinely unstable. The LMI, not a single nominal pole, is the robust test.</details>
+</div>
+</section>
+
+<section id="structured">
+<div class="label">Question 6 · two independent blocks and the gap</div>
+<h2>What changes when the uncertainty is structured or repeated?</h2>
+<p>Replace the single full block by two independent scalar blocks</p>
+\[
+\Delta=\begin{bmatrix}\delta_1 I_{m_1}&0\\0&\delta_2 I_{m_2}\end{bmatrix},\qquad |\delta_1|\le1,\quad |\delta_2|\le1.
+\]
+The admissible set is now the intersection of two quadratic constraints \(\delta_1^2\le1\) and \(\delta_2^2\le1\), not one quadratic form. A single scalar scaling \(Y=yI\) is generally conservative. The scaling must become block-diagonal with the same block structure, \(Y=\operatorname{diag}(Y_1,Y_2)\), commuting with \(\Delta\); for repeated scalar blocks one usually takes \(Y_i=d_iI_{m_i}\). Then the same completing-the-square argument gives the sufficient LMI</p>
+\[
+A^TP+PA+PB_wY^{-1}B_w^TP+C_z^TYC_z\prec0,
+\qquad Y=\operatorname{diag}(d_1I_{m_1},d_2I_{m_2})\succ0.
+\]
+Because there are now two independent quadratic constraints, the matrix S-procedure can have a gap: the LMI is only sufficient. It is the standard \(D\)-scaling upper bound on the structured singular value \(\mu\); better bounds come from iteration over \(D\)-scales or from exact \(\mu\)-upper-bound computations. The important discipline is: never claim the block-diagonal scaling is necessary for structured uncertainty.</p>
+<h3>A worked two-block example</h3>
+<p>Take \(A=\operatorname{diag}(-1.5,-2)\),</p>
+\[
+B_w=\begin{bmatrix}0.9&0.81\\0.9&-0.03\end{bmatrix},\qquad
+C_z=\begin{bmatrix}0.55&-0.19\\0.99&0.84\end{bmatrix},\qquad
+\Delta=\operatorname{diag}(\delta_1,\delta_2),\quad |\delta_i|\le1.
+\]
+With \(P=I\), no scalar scaling \(y\) makes the LMI negative definite: the best scalar value is \(y=1.0869\) with largest eigenvalue \(+0.5156\). A block-diagonal scaling \(Y=\operatorname{diag}(2.117,0.659)\) makes the largest eigenvalue \(-0.1793\), so the block-diagonal test certifies robust stability even though the scalar test fails. A dense grid over \((\delta_1,\delta_2)\in[-1,1]^2\) gives worst closed-loop real part \(-0.0905\) at \((1,1)\), confirming the family is indeed stable; the gap between \(-0.1793\) and \(-0.0905\) is the conservatism of this quadratic \(D\)-scaling bound.</p>
+
+<div class="lab" id="structuredLab">
+<div class="row"><small>Experiment 5 · block-diagonal D-scaling</small><button type="button" id="resetStruct" style="margin-left:auto">Reset</button></div>
+<p>Keep \(P=I\) and vary the two diagonal scales \(d_1,d_2\). The output shows the largest eigenvalue of the scaled LMI (negative means certified) and the true grid worst closed-loop real part. Default values recover the block-diagonal certificate. Set \(d_1=d_2\) to see that a scalar scaling cannot certify this example with \(P=I\).</p>
+<div class="controls">
+  <div class="row"><label for="d1">Scale \(d_1\)</label><input id="d1" type="range" min="0.2" max="4" step="0.01" value="2.117"><output id="d1Val"></output></div>
+  <div class="row"><label for="d2">Scale \(d_2\)</label><input id="d2" type="range" min="0.2" max="4" step="0.01" value="0.659"><output id="d2Val"></output></div>
+</div>
+<svg id="structPlot" viewBox="0 0 720 320" role="img" aria-label="Block scaling LMI margin versus the two scaling parameters"></svg>
+<output id="structOut" aria-live="polite"></output>
+<details><summary>Worked check · numbers for the default scales</summary>At \(d_1=2.117,d_2=0.659\), \(Y=\operatorname{diag}(d_1,d_2)\), \(PB_wY^{-1}B_w^TP+C_z^TYC_z\) is the symmetric matrix that added to \(A^T+A=\operatorname{diag}(-3,-4)\) gives largest eigenvalue \(-0.1793\); specifically the resulting matrix is \(\begin{bmatrix}-0.3356&0.6728\\0.6728&-3.0744\end{bmatrix}\) with eigenvalues \(-0.1793\) and \(-3.2307\). At \(d_1=d_2=1.0869\) the largest eigenvalue is \(+0.5156\), so the scalar test fails even though the family is stable. The grid worst is \(-0.0905\) at \((\delta_1,\delta_2)=(1,1)\).</details>
+</div>
+</section>
+
+<section id="check">
+<div class="label">Questions 5 and 6 · state it, test it, then test the assumption</div>
+<h2>What have we proved, and how would you check a returned certificate?</h2>
+<div class="result"><b>In plain words.</b> For a plant with one norm-bounded full-block uncertainty \(\dot x=(A+B_w\Delta C_z)x+B_2u\), \(\|\Delta\|_2\le1\), a single quadratic function \(V=x^TPx\) certifies every member of the family exactly when there is a positive scaling \(Y=yI\) satisfying the scaled LMI
+\[
+A^TP+PA+PB_wY^{-1}B_w^TP+C_z^TYC_z\prec0.
+\]
+With state feedback \(u=Kx\), fixing the scaling makes synthesis an LMI in \(Q=P^{-1}\) and \(Y_c=KQ\) after a Schur-complement slack; letting the scaling vary makes it a bilinear matrix inequality solved by alternating iterations. With two or more independent uncertainty blocks the scaling must be block-diagonal and the test is only sufficient—a \(D\)-scaling upper bound on \(\mu\), with a genuine S-procedure gap.</div>
+
+<h3>Check a returned certificate yourself</h3>
+<ol class="walk">
+<li><b>Check dimensions and symmetry.</b> \(P\) is symmetric positive definite; compute its eigenvalues or a Cholesky factor. A negative entry or one negative eigenvalue is rejected immediately.</li>
+<li><b>Check the scaled LMI residual.</b> Form \(M=A^TP+PA+PB_wY^{-1}B_w^TP+C_z^TYC_z\) and compute \(\lambda_{\max}(M)\). It must be negative with a resolvable margin; compare to the size of the terms so rounding does not masquerade as success.</li>
+<li><b>Check the family directly on a grid as a sanity test.</b> Compute \(\max_{\delta\text{ grid}}\max_i\operatorname{Re}\lambda_i(A(\delta))\); if this is positive, no certificate can be valid and the candidate or the uncertainty radius is wrong.</li>
+<li><b>Check the structured case separately.</b> A scalar \(Y\) certificate is not expected for structured uncertainty; verify the block structure of \(Y\) matches \(\Delta\), then still treat the result as sufficient, not necessary.</li>
+</ol>
+
+<h3>Fresh check · try it before opening the answer</h3>
+<p>Consider \(\dot x=(A+\delta B C)x\) with
+\[
+A=\begin{bmatrix}-1&0\\0&-3\end{bmatrix},\quad B=\begin{bmatrix}1\\2\end{bmatrix},\quad C=\begin{bmatrix}0.5&0.5\end{bmatrix},\quad |\delta|\le1.
+\]
+1. What is the exact stability threshold in \(\delta\)? 2. Does \(P=I\) certify the whole interval \(|\delta|\le1\)? 3. What is the largest \(\delta\) that \(P=I\) certifies?</p>
+<details><summary>Hint · compute trace, determinant and the \(P=I\) quadratic form</summary>For \(A(\delta)=\begin{bmatrix}-1+0.5\delta&0.5\delta\\ \delta&-3+\delta\end{bmatrix}\), compute \(\det\) and \(\operatorname{tr}\). For \(P=I\), \(A^T+A=\operatorname{diag}(-2,-6)\) and the cross term is \(\delta\begin{bmatrix}1&1.5\\1.5&2\end{bmatrix}\).</details>
+<details><summary>Worked answer</summary>\(\det A(\delta)=(-1+0.5\delta)(-3+\delta)-0.5\delta^2=3-2.5\delta\), zero at \(\delta=1.2\); trace \(-4+1.5\delta<0\) while \(\delta<8/3\), so the family is Hurwitz exactly for \(\delta&lt;1.2\), and in particular for all \(|\delta|\le1\). With \(P=I\), the quadratic form is \(M(\delta)=\begin{bmatrix}-2+\delta&1.5\delta\\1.5\delta&-6+2\delta\end{bmatrix}\). Its determinant is \(12-10\delta-0.25\delta^2\), which vanishes at \(\delta=(-40+\sqrt{1792})/2\approx1.166\); the trace is negative there, so \(P=I\) certifies every \(\delta&lt;1.166\), including \(|\delta|\le1\). It is conservative relative to the true threshold \(1.2\) because it is only one choice of \(P\); a different \(P\succ0\) can do at least as well, and the S-procedure guarantees a scaling certificate exists for the true threshold.</details>
+<p class="small">The original note was a source-free question map with no external citations. Standard references for the claims used here are Boyd, El Ghaoui, Feron &amp; Balakrishnan, <em>Linear Matrix Inequalities in System and Control Theory</em> (SIAM, 1994); Scherer &amp; Weiland, <em>Linear Matrix Inequalities in Control</em>; Packard &amp; Doyle on the structured singular value; and Yakubovich on the S-procedure. They were not consulted in the original note and should be checked for precise hypotheses.</p>
+</section>
+
+</main>
+<footer><a href="../../index.html">← All study notes</a> · LMI robust control · interactive SVG experiments, KaTeX, no external runtime dependencies.</footer>
+<script>
+(function(){
+  const el = id => document.getElementById(id);
+  const fmt = (x,n=4) => (Math.abs(x)<1e-12?0:x).toFixed(n).replace(/\.?0+$/,'');
+  const clamp = (x,a,b) => Math.max(a,Math.min(b,x));
+  function eig2(A){
+    const a=A[0][0], b=A[0][1], c=A[1][0], d=A[1][1];
+    const tr=a+d, det=a*d-b*c, disc=tr*tr-4*det;
+    if(disc>=0){ const s=Math.sqrt(disc); return [[(tr+s)/2,0],[(tr-s)/2,0]]; }
+    const s=Math.sqrt(-disc); return [[tr/2,s/2],[tr/2,-s/2]];
+  }
+  const maxRe = A => Math.max(...eig2(A).map(v=>v[0]));
+  function eigSym2(A){
+    const a=A[0][0], b=A[0][1], d=A[1][1];
+    const tr=a+d, disc=(a-d)*(a-d)+4*b*b;
+    return [(tr+Math.sqrt(Math.max(disc,0)))/2, (tr-Math.sqrt(Math.max(disc,0)))/2];
+  }
+  const A = [[-1,0],[0,-2]];
+  const BC = [[0.8,0.8],[0.8,0.8]];
+  function Ad(d){ return [[-1+0.8*d,0.8*d],[0.8*d,-2+0.8*d]]; }
+  function curves(d){
+    const tr=-3+1.6*d, det=2-2.4*d, disc=1+2.56*d*d, s=Math.sqrt(disc);
+    return [(tr+s)/2,(tr-s)/2];
+  }
+  const X = d => 60 + (d+1)*320; // 60..700
+  const Y = v => 220 - v*85;     // [-3.5,0.6] -> 517.5..169 (view 320? use 60..280)
+  // safer map y from [-3.5,0.8] into [285,25]
+  const Yp = v => 285 - (v+3.5)*(260/4.3);
+  const vals = d => { const c=curves(d); return [c[0],c[1]]; };
+
+  // Experiment 1
+  function drawAxes(svg){
+    let s='';
+    s+='<line x1="60" y1="'+Yp(0)+'" x2="700" y2="'+Yp(0)+'" stroke="#8aa39e" stroke-dasharray="5 5"/>';
+    s+='<line x1="380" y1="25" x2="380" y2="295" stroke="#b8c9c3"/>';
+    for(const t of [-3,-2,-1,0]){ s+='<line x1="56" y1="'+Yp(t)+'" x2="700" y2="'+Yp(t)+'" stroke="#e3e9e2"/><text x="46" y="'+(Yp(t)+4)+'" text-anchor="end">'+t+'</text>'; }
+    for(const t of [-1,-0.5,0,0.5,1]){ s+='<line x1="'+X(t)+'" y1="25" x2="'+X(t)+'" y2="295" stroke="#e3e9e2"/><text x="'+X(t)+'" y="314" text-anchor="middle">'+t+'</text>'; }
+    s+='<text x="14" y="35">Re λ</text><text x="685" y="314" text-anchor="end">δ</text>';
+    return s;
+  }
+  function family(){
+    const d = Number(el('delta').value);
+    el('deltaVal').textContent = d.toFixed(2);
+    const c = vals(d), e = eig2(Ad(d));
+    const stable = Math.max(...e.map(v=>v[0])) < 0;
+    let s = drawAxes();
+    s += '<line x1="'+X(5/6)+'" y1="25" x2="'+X(5/6)+'" y2="295" stroke="#c68130" stroke-dasharray="5 4"/><text x="'+(X(5/6)-6)+'" y="42" text-anchor="end" fill="#c68130">δ=5/6</text>';
+    let pathPlus='', pathMinus='';
+    for(let i=0;i<=200;i++){
+      const dd=-1+2*i/200, v=curves(dd);
+      pathPlus += (i?'L':'M')+X(dd).toFixed(1)+' '+Yp(v[0]).toFixed(1)+' ';
+      pathMinus += (i?'L':'M')+X(dd).toFixed(1)+' '+Yp(v[1]).toFixed(1)+' ';
+    }
+    s += '<path d="'+pathPlus+'" fill="none" stroke="#1f6fb2" stroke-width="2.5"/><path d="'+pathMinus+'" fill="none" stroke="#0f766e" stroke-width="2.5"/>';
+    const mx=X(d), y1=Yp(c[0]), y2=Yp(c[1]);
+    s += '<line x1="'+mx+'" y1="25" x2="'+mx+'" y2="295" stroke="#192e36" stroke-width="1" stroke-dasharray="3 3"/>';
+    s += '<circle cx="'+mx+'" cy="'+y1+'" r="5" fill="#1f6fb2"/><circle cx="'+mx+'" cy="'+y2+'" r="5" fill="#0f766e"/>';
+    el('familyPlot').innerHTML = s;
+    el('familyPlot').setAttribute('aria-label','Eigenvalues at delta '+d.toFixed(2)+': '+e.map(v=>v[0].toFixed(4)).join(' and ')+(stable?', stable':' unstable'));
+    const det=2-2.4*d, tr=-3+1.6*d;
+    const MPI=[[-2+1.6*d,1.6*d],[1.6*d,-4+1.6*d]];
+    const eigPI=eigSym2(MPI);
+    el('familyOut').textContent =
+      'δ = '+d.toFixed(2)+' · det A(δ) = '+fmt(det)+' · tr A(δ) = '+fmt(tr)+
+      ' · eigenvalues '+fmt(e[0][0])+', '+fmt(e[1][0])+
+      ' · max Re λ = '+fmt(Math.max(e[0][0],e[1][0]))+
+      ' · '+(stable?'STABLE':'UNSTABLE')+
+      ' · P=I quadratic form max λ = '+fmt(eigPI[0])+
+      ' · P=I certifies: '+((eigPI[0]<0)?'YES':'NO');
+  }
+  el('delta').addEventListener('input',family);
+  el('resetFamily').addEventListener('click',()=>{el('delta').value=0;family();});
+  family();
+
+  // Experiment 2 sampling
+  function sample(){
+    const N=Number(el('nsamp').value);
+    el('nsampVal').textContent='N = '+N;
+    let s=drawAxes();
+    s += '<line x1="'+X(5/6)+'" y1="25" x2="'+X(5/6)+'" y2="295" stroke="#c68130" stroke-dasharray="5 4"/>';
+    let pp='', pm='';
+    for(let i=0;i<=200;i++){ const d=-1+2*i/200, v=curves(d); pp+=(i?'L':'M')+X(d).toFixed(1)+' '+Yp(v[0]).toFixed(1)+' '; pm+=(i?'L':'M')+X(d).toFixed(1)+' '+Yp(v[1]).toFixed(1)+' '; }
+    s += '<path d="'+pp+'" fill="none" stroke="#1f6fb2" stroke-width="2.5"/><path d="'+pm+'" fill="none" stroke="#0f766e" stroke-width="2.5"/>';
+    let sampleMax=-999, sampleMaxD=0;
+    for(let i=0;i<N;i++){
+      const d=-1+(2*i+1)/N, v=curves(d)[0];
+      if(v>sampleMax){sampleMax=v;sampleMaxD=d;}
+      s += '<circle cx="'+X(d)+'" cy="'+Yp(v)+'" r="4" fill="'+(v<0?'#0d7a55':'#b4361e')+'"/>';
+    }
+    // true worst dense
+    let trueMax=-999, trueD=0;
+    for(let i=0;i<=400;i++){ const d=-1+2*i/400, v=curves(d)[0]; if(v>trueMax){trueMax=v;trueD=d;} }
+    s += '<circle cx="'+X(trueD)+'" cy="'+Yp(trueMax)+'" r="7" fill="none" stroke="#b4361e" stroke-width="2"/><text x="'+(X(trueD)-10)+'" y="'+(Yp(trueMax)-10)+'" text-anchor="end" fill="#b4361e">true worst '+trueMax.toFixed(4)+'</text>';
+    el('samplePlot').innerHTML=s;
+    el('samplePlot').setAttribute('aria-label','Sample points for N='+N+' on the eigenvalue curve; sampled maximum '+sampleMax.toFixed(4));
+    el('sampleOut').textContent =
+      'N = '+N+' sample values in (-1,1) · sampled max Re λ = '+fmt(sampleMax)+' at δ ≈ '+sampleMaxD.toFixed(3)+
+      ' · true max Re λ on [-1,1] = '+fmt(trueMax)+' at δ = '+trueD.toFixed(2)+
+      ' · all samples stable? '+(sampleMax<0?'yes':'no')+
+      ' · family robustly stable on closed interval? '+(trueMax<0?'yes':'NO');
+  }
+  el('nsamp').addEventListener('input',sample);
+  el('resetSample').addEventListener('click',()=>{el('nsamp').value=5;sample();});
+  sample();
+
+  // Experiment 3 scaling
+  function scale(){
+    const rho=Number(el('rho').value), y=Number(el('yy').value);
+    el('rhoVal').textContent='ρ = '+rho.toFixed(2);
+    el('yyVal').textContent='y = '+y.toFixed(2);
+    const c = rho*rho/y + 0.64*y;
+    const lam = c - 3 + Math.sqrt(c*c+1);
+    const cd = 1.6*rho;
+    const lamD = cd - 3 + Math.sqrt(cd*cd+1);
+    const yopt = 1.25*rho;
+    let s=drawAxes();
+    // x axis is y from 0.2..4 -> map to 60..700
+    const Xy = v => 60 + (v-0.2)*(640/3.8);
+    const Yv = v => 285 - (v+0.8)*(260/1.8); // range [-0.8,1.0]
+    s='';
+    s+='<line x1="60" y1="'+Yv(0)+'" x2="700" y2="'+Yv(0)+'" stroke="#8aa39e" stroke-dasharray="5 5"/>';
+    for(const t of [-0.8,-0.4,0,0.4,0.8]){ s+='<line x1="56" y1="'+Yv(t)+'" x2="700" y2="'+Yv(t)+'" stroke="#e3e9e2"/><text x="46" y="'+(Yv(t)+4)+'" text-anchor="end">'+t.toFixed(1)+'</text>'; }
+    for(const t of [0.2,1,2,3,4]){ s+='<line x1="'+Xy(t)+'" y1="25" x2="'+Xy(t)+'" y2="295" stroke="#e3e9e2"/><text x="'+Xy(t)+'" y="314" text-anchor="middle">'+t+'</text>'; }
+    s+='<text x="14" y="35">largest λ</text><text x="685" y="314" text-anchor="end">scaling y</text>';
+    let p='';
+    for(let i=0;i<=240;i++){
+      const yy=0.2+3.8*i/240, cc=rho*rho/yy+0.64*yy, l=cc-3+Math.sqrt(cc*cc+1);
+      p+=(i?'L':'M')+Xy(yy).toFixed(1)+' '+Yv(clamp(l,-0.8,1)).toFixed(1)+' ';
+    }
+    s+='<path d="'+p+'" fill="none" stroke="#1f6fb2" stroke-width="2.5"/>';
+    s+='<line x1="60" y1="'+Yv(lamD)+'" x2="700" y2="'+Yv(lamD)+'" stroke="#c68130" stroke-width="2" stroke-dasharray="6 4"/><text x="695" y="'+(Yv(lamD)-5)+'" text-anchor="end" fill="#c68130">direct worst δ=ρ: '+lamD.toFixed(4)+'</text>';
+    s+='<line x1="'+Xy(yopt)+'" y1="25" x2="'+Xy(yopt)+'" y2="295" stroke="#0f766e" stroke-dasharray="3 3"/><text x="'+(Xy(yopt)+5)+'" y="42" fill="#0f766e">y*=1.25ρ='+yopt.toFixed(2)+'</text>';
+    s+='<circle cx="'+Xy(y)+'" cy="'+Yv(clamp(lam,-0.8,1))+'" r="5" fill="'+(lam<0?'#0d7a55':'#b4361e')+'"/>';
+    el('scalePlot').innerHTML=s;
+    el('scalePlot').setAttribute('aria-label','Scaled LMI largest eigenvalue '+lam.toFixed(4)+' at scaling '+y.toFixed(2)+' and radius '+rho.toFixed(2));
+    const slack = rho*rho/y + 0.64*y - 1.6*rho;
+    el('scaleOut').textContent =
+      'ρ = '+rho.toFixed(2)+' · y = '+y.toFixed(2)+' · c = ρ²/y + 0.64y = '+fmt(c)+
+      ' · best y* = '+fmt(yopt)+' · largest eigenvalue = '+fmt(lam)+
+      ' · direct worst λ at δ=ρ = '+fmt(lamD)+
+      ' · Young slack = '+fmt(slack,6)+' ≥ 0'+
+      ' · certificate: '+(lam<0?'FEASIBLE':'not feasible for this P,y')+
+      ' · tight at y*? '+(Math.abs(y-yopt)<0.011?'yes':'no');
+  }
+  el('rho').addEventListener('input',scale);
+  el('yy').addEventListener('input',scale);
+  el('resetScale').addEventListener('click',()=>{el('rho').value=0.8;el('yy').value=1;scale();});
+  scale();
+
+  // Experiment 4 synthesis
+  function synth(){
+    const k1=Number(el('k1').value), k2=Number(el('k2').value), y=Number(el('ysyn').value);
+    el('k1Val').textContent='K₁ = '+k1.toFixed(2);
+    el('k2Val').textContent='K₂ = '+k2.toFixed(2);
+    el('ysynVal').textContent='y = '+y.toFixed(2);
+    // A_K = A + B2 K, B2=(0,1): rows [-1,0], [k1, -2+k2]
+    const AK=[[-1,0],[k1,-2+k2]];
+    const S=[[2*AK[0][0], AK[0][1]+AK[1][0]],[AK[0][1]+AK[1][0], 2*AK[1][1]]];
+    const c=1/y+0.64*y;
+    const M=[[S[0][0]+c, S[0][1]+c],[S[1][0]+c, S[1][1]+c]];
+    const eigM=eigSym2(M);
+    let worst=-999, worstD=0;
+    for(let i=0;i<=40;i++){
+      const d=-1+2*i/40;
+      const AdK=[[AK[0][0]+0.8*d, AK[0][1]+0.8*d],[AK[1][0]+0.8*d, AK[1][1]+0.8*d]];
+      const r=maxRe(AdK); if(r>worst){worst=r;worstD=d;}
+    }
+    // plot bars
+    const R=clamp(Math.max(Math.abs(eigM[0]),Math.abs(worst),0.5)*1.35,0.8,4);
+    let s='<line x1="60" y1="'+(160)+'" x2="700" y2="'+160+'" stroke="#8aa39e"/>';
+    const scaleBar=v=>160 - clamp(v,-R,R)*(100/R);
+    s+='<rect x="180" y="'+Math.min(160,scaleBar(eigM[0]))+'" width="110" height="'+Math.abs(scaleBar(eigM[0])-160)+'" rx="4" fill="'+(eigM[0]<0?'#1f6fb2':'#b4361e')+'"/>';
+    s+='<text x="235" y="'+(Math.min(160,scaleBar(eigM[0]))-8)+'" text-anchor="middle">LMI max λ = '+eigM[0].toFixed(3)+'</text>';
+    s+='<rect x="420" y="'+Math.min(160,scaleBar(worst))+'" width="110" height="'+Math.abs(scaleBar(worst)-160)+'" rx="4" fill="'+(worst<0?'#0f766e':'#b4361e')+'"/>';
+    s+='<text x="475" y="'+(Math.min(160,scaleBar(worst))-8)+'" text-anchor="middle">grid worst Re λ = '+worst.toFixed(3)+'</text>';
+    s+='<text x="60" y="290">Bars below the zero line mean negative eigenvalues (certifying / stable).</text>';
+    el('synthPlot').innerHTML=s;
+    el('synthPlot').setAttribute('aria-label','Synthesis LMI largest eigenvalue '+eigM[0].toFixed(3)+' and grid worst real part '+worst.toFixed(3));
+    el('synthOut').textContent =
+      'K = ('+k1.toFixed(2)+', '+k2.toFixed(2)+') · y = '+y.toFixed(2)+' · scaled LMI largest eigenvalue = '+fmt(eigM[0])+
+      ' · grid worst Re λ = '+fmt(worst)+' (at δ ≈ '+worstD.toFixed(2)+')'+
+      ' · robust certificate with this P=I: '+(eigM[0]<0?'YES':'NO')+
+      ' · grid stable: '+(worst<0?'yes':'NO');
+  }
+  ['k1','k2','ysyn'].forEach(id=>el(id).addEventListener('input',synth));
+  el('resetSynth').addEventListener('click',()=>{el('k1').value=-1.6;el('k2').value=0;el('ysyn').value=1.25;synth();});
+  synth();
+
+  // Experiment 5 structured
+  const As=[[-1.5,0],[0,-2]];
+  const Bs=[[0.9,0.81],[0.9,-0.03]];
+  const Cs=[[0.55,-0.19],[0.99,0.84]];
+  function mm2(A,B){return [[A[0][0]*B[0][0]+A[0][1]*B[1][0], A[0][0]*B[0][1]+A[0][1]*B[1][1]],[A[1][0]*B[0][0]+A[1][1]*B[1][0], A[1][0]*B[0][1]+A[1][1]*B[1][1]]];}
+  function tr2(A){return [[A[0][0],A[1][0]],[A[0][1],A[1][1]]];}
+  function add2(A,B,s=1){return [[A[0][0]+s*B[0][0],A[0][1]+s*B[0][1]],[A[1][0]+s*B[1][0],A[1][1]+s*B[1][1]]];}
+  function structMat(d1,d2){
+    const Yinv=[[1/d1,0],[0,1/d2]], Y=[[d1,0],[0,d2]];
+    let M=add2(tr2(As),As);
+    M=add2(M,mm2(Bs,mm2(Yinv,tr2(Bs))));
+    M=add2(M,mm2(tr2(Cs),mm2(Y,Cs)));
+    return M;
+  }
+  let structWorst=null;
+  function structured(){
+    const d1=Number(el('d1').value), d2=Number(el('d2').value);
+    el('d1Val').textContent='d₁ = '+d1.toFixed(3);
+    el('d2Val').textContent='d₂ = '+d2.toFixed(3);
+    const M=structMat(d1,d2), eigM=eigSym2(M);
+    let worst=-999, wd=null;
+    for(let i=0;i<=12;i++) for(let j=0;j<=12;j++){
+      const D=[[ -1+2*i/12, 0],[0, -1+2*j/12]];
+      const Ad=add2(As,mm2(Bs,mm2(D,Cs)));
+      const r=maxRe(Ad);
+      if(r>worst){worst=r; wd=[-1+2*i/12,-1+2*j/12];}
+    }
+    const scalarBest = 0.5156;
+    const Rs=clamp(Math.max(Math.abs(eigM[0]),Math.abs(worst),0.25)*1.35,0.35,2.5);
+    let s='<line x1="60" y1="150" x2="700" y2="150" stroke="#8aa39e"/>';
+    const bar = v => 150 - clamp(v,-Rs,Rs)*(100/Rs);
+    s+='<rect x="170" y="'+Math.min(150,bar(eigM[0]))+'" width="120" height="'+Math.abs(bar(eigM[0])-150)+'" rx="4" fill="'+(eigM[0]<0?'#1f6fb2':'#b4361e')+'"/>';
+    s+='<text x="230" y="'+(Math.min(150,bar(eigM[0]))-8)+'" text-anchor="middle">block-D LMI λmax = '+eigM[0].toFixed(3)+'</text>';
+    s+='<rect x="430" y="'+Math.min(150,bar(worst))+'" width="120" height="'+Math.abs(bar(worst)-150)+'" rx="4" fill="'+(worst<0?'#0f766e':'#b4361e')+'"/>';
+    s+='<text x="490" y="'+(Math.min(150,bar(worst))-8)+'" text-anchor="middle">true grid worst = '+worst.toFixed(3)+'</text>';
+    s+='<text x="60" y="290">Bars below the zero line are negative (certifying / stable). The scalar best for this P=I is +0.516 (infeasible).</text>';
+    el('structPlot').innerHTML=s;
+    el('structPlot').setAttribute('aria-label','Block diagonal scaling LMI largest eigenvalue '+eigM[0].toFixed(3)+' and true grid worst '+worst.toFixed(3));
+    const scalarHere = eigSym2(structMat(d1, d1))[0];
+    el('structOut').textContent =
+      'd = ('+d1.toFixed(3)+', '+d2.toFixed(3)+') · block-D LMI largest eigenvalue = '+fmt(eigM[0])+
+      ' · symmetric matrix entries ['+fmt(M[0][0])+', '+fmt(M[0][1])+'; '+fmt(M[1][0])+', '+fmt(M[1][1])+']'+
+      ' · true grid worst Re λ = '+fmt(worst)+' at ('+wd[0].toFixed(2)+', '+wd[1].toFixed(2)+')'+
+      ' · scalar test at y=d₁ gives λmax = '+fmt(scalarHere)+' (best scalar over all y is +0.5156)'+
+      ' · block-D certifies: '+(eigM[0]<0?'YES (sufficient)':'NO')+
+      ' · family stable on grid: '+(worst<0?'yes':'NO');
+  }
+  el('d1').addEventListener('input',structured);
+  el('d2').addEventListener('input',structured);
+  el('resetStruct').addEventListener('click',()=>{el('d1').value=2.117;el('d2').value=0.659;structured();});
+  structured();
+})();
+</script>
+</body>
+</html>

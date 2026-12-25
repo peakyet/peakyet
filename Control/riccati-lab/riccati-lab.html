@@ -4,28 +4,33 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Which Riccati solution stabilizes the system? · QZ and SDA</title>
-<link rel="stylesheet" href="katex-0.16.22/katex.min.css">
-<script defer src="katex-0.16.22/katex.min.js"></script>
-<script defer src="katex-0.16.22/auto-render.min.js"></script>
+<link rel="stylesheet" href="../../shared/lesson.css">
+<link rel="stylesheet" href="../../Control/riccati-lab/katex-0.16.22/katex.min.css">
+<script defer src="../../Control/riccati-lab/katex-0.16.22/katex.min.js"></script>
+<script defer src="../../Control/riccati-lab/katex-0.16.22/auto-render.min.js"></script>
+<script defer src="../../shared/lesson.js"></script>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#f7f6ef;color:#192e36;font:17px/1.65 system-ui,sans-serif}
-main,nav{width:min(100% - 36px,780px);margin:auto}nav,.row{display:flex;align-items:center;flex-wrap:wrap;gap:10px}nav{padding:20px 0;border-bottom:1px solid #c9cec5;font-size:14px}nav a:first-child{margin-right:auto}
-a{color:#05695e;text-underline-offset:3px}h1,h2{font:normal clamp(36px,6vw,58px)/1.06 Georgia,serif;letter-spacing:-.035em;margin:12px 0 20px}h2{font-size:clamp(30px,5vw,41px)}h3{font-size:21px;line-height:1.35;margin:30px 0 8px}p{margin:12px 0}section{padding:42px 0 18px;border-bottom:1px solid #c9cec5;scroll-margin:10px}section:last-child{padding-bottom:90px}
-.label,small{font:bold 12px/1.5 system-ui;letter-spacing:.13em;text-transform:uppercase;color:#08685e}.lead{font:21px/1.5 Georgia,serif}.lab{background:white;border:1px solid #cbd5cd;border-radius:15px;padding:clamp(14px,3vw,26px);margin:24px 0;box-shadow:0 5px 0 #e7e9df}.lab p,.note,details,table{font-size:15px}button,select{font:600 14px system-ui;padding:10px 14px;border-radius:7px;background:white;border:1px solid #90aaa6;color:#164343;cursor:pointer}button[aria-pressed=true],.next{background:#08685e;color:white;border-color:#08685e}button:disabled{opacity:.48;cursor:default}button:hover:enabled,select:hover{box-shadow:0 0 0 2px #77c4b2}svg{width:100%;display:block;margin:14px 0}output,.numbers,pre{font:15px/1.6 ui-monospace,monospace;font-variant-numeric:tabular-nums}output{display:block;padding:12px;background:#eef6f2;border-radius:7px;overflow-wrap:anywhere}details{border-left:3px solid #a1c2b9;padding:5px 14px;margin:10px 0}summary{font-weight:650;color:#106358;cursor:pointer}.result{border-left:4px solid #c68130;padding:7px 18px;background:#fff6e4;margin:22px 0}.katex{font-size:1.05em}.katex-display,pre,.scroll{overflow:auto;padding:6px 0}pre{background:#192e36;color:#f4f6ed;padding:18px;border-radius:10px}table{border-collapse:collapse;width:100%;text-align:left}td,th{padding:8px 6px;border-bottom:1px solid #d9e1dc}th{color:#06675d}tr:last-child td{border:0}.lab td{font:14px monospace}.lab tr:last-child{background:#edf7f2}input{accent-color:#08685e;flex:1;min-width:80px}li{margin:9px 0}ol,ul{padding-left:23px}.note{color:#485f66}
-@media(max-width:560px){body{font-size:16px}nav{gap:8px;font-size:13px}.katex-display{font-size:.88em}.lab td,.lab th{font-size:12px;padding:6px 3px}button,select{padding:10px}.lead{font-size:19px}section{padding-top:30px}}
-.route{background:#e6f1eb;border-radius:10px;padding:16px 20px;margin:24px 0;font-size:16px}.route a{font-weight:650}
-.walk{counter-reset:step;list-style:none;padding:0}.walk>li{counter-increment:step;padding:8px 0 12px 42px;position:relative;border-bottom:1px solid #d6dfd9}.walk>li:before{content:counter(step);position:absolute;left:0;top:8px;background:#146b60;color:white;text-align:center;width:30px;line-height:30px;border-radius:50%;font-size:15px}.walk>li:last-child{border:0}
-section[id],h3[id]{scroll-margin-top:24px}.walk .katex-display{margin:8px 0}details[open]{background:#fff;padding-bottom:12px}summary{padding:5px 0}
-@media(max-width:560px){.walk>li{padding-left:0}.walk>li:before{position:static;display:inline-block;margin-right:8px}.walk .katex-display{font-size:.9em}}
+svg[role=img]{aspect-ratio:auto}
+#trace text{font-size:19px}
+#graph text,#bars text{font-size:14px}
+.scroll{overflow-x:auto}
 </style>
 </head>
 <body>
-<nav><a href="../../index.html">← Study notes</a><a href="#cost">Cost</a><a href="#qz">QZ</a><a href="#sda">SDA</a><a href="#check">Checks</a></nav>
+<nav><a href="../../index.html">← Study notes</a><a href="#cost">Cost</a><a href="#matrix">Matrices</a><a href="#qz">QZ</a><a href="#sda">SDA</a><a href="#check">Checks</a></nav>
 <main>
 <section id="start">
 <div class="label">Control theory &nbsp; / &nbsp; Numerical lab</div>
 <h1>Which Riccati solution<br>stabilizes the system?</h1>
 <p class="lead">A cart stops one metre off target. Each second, a move \(u\) changes its error from \(x\) to \(x+u\). That second costs \(x^2+u^2\). Would you cancel the entire error in one move?</p>
+<div class="qgrid">
+<div class="q"><b>1 · What do we already know?</b>A fixed gain \(k\) gives a geometric error sequence; when \(|1-k|&lt;1\) its infinite bill is finite. Try it below.</div>
+<div class="q"><b>2 · What can we solve first?</b>Two moves by completing the square give both the best move and a new price \(p=1.5\).</div>
+<div class="q"><b>3 · Smallest case</b>One cart, one price coordinate \(y=px\): the Riccati equation becomes two linear rules and a line that must map to itself.</div>
+<div class="q"><b>4 · Why does it generalise?</b>Matrix prices, the DARE/CARE, and the Hamiltonian pencil \(M-\lambda N\) whose stable graph is the answer.</div>
+<div class="q"><b>5 · What have we proved?</b>A symmetric stabilizing solution is the unique optimal price; QZ and SDA both recover it.</div>
+<div class="q"><b>6 · Can you check it yourself?</b>Residual, symmetry, positivity and pole tests; reproduce both routes in Python or in the labs.</div>
+</div>
 <div class="lab" id="cart">
 <div class="row"><small>01 / Feedback trial</small><button id="resetCart" style="margin-left:auto">Reset</button></div>
 <p>Apply the same fraction of correction each time: \(u=-kx\). Predict the cheaper gain before moving the slider from 1 to 0.6.</p>
@@ -429,7 +434,6 @@ for flow in (False, True):
 <h3>Next stop</h3><p>Read <a href="https://underactuated.mit.edu/lqr.html#dt_riccati">Tedrake’s Discrete-time Riccati Equations</a>. Start the cart with terminal price 10 instead of zero. Recompute the first few backward prices and explain why the monotone-increasing argument no longer applies.</p></section>
 </main>
 <script>
-document.addEventListener('DOMContentLoaded', () => renderMathInElement(document.body));
 const el = id => document.getElementById(id);
 const teal = '#087569', orange = '#ad5316';
 function draw(id, description, marks) {

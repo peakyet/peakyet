@@ -1,0 +1,559 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Control as Inference: path weights, Girsanov, and the log transform</title>
+<link rel="stylesheet" href="../../shared/lesson.css">
+<link rel="stylesheet" href="../../Control/riccati-lab/katex-0.16.22/katex.min.css">
+<script defer src="../../Control/riccati-lab/katex-0.16.22/katex.min.js"></script>
+<script defer src="../../Control/riccati-lab/katex-0.16.22/auto-render.min.js"></script>
+<script defer src="../../shared/lesson.js"></script>
+<style>
+svg[role=img]{aspect-ratio:720/320}
+.two-col{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px}
+.tiny{font-size:13px;color:#485f66}
+.okflag{background:#e0f3e7;color:#0d5c32;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700}
+.badflag{background:#fde8e2;color:#8a2a17;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700}
+</style>
+</head>
+<body>
+<nav><a href="../../index.html">← Study notes</a><a href="#paths">Paths</a><a href="#tilt">Tilt</a><a href="#normalize">Normalize</a><a href="#hjb">HJB</a><a href="#estimate">Estimate</a><a href="#limits">Limits</a><a href="#check">Check</a></nav>
+<main>
+
+<section id="paths">
+<div class="label">Stochastic control · Path-integral lab · Visual-first lesson</div>
+<h1>What does a single minimizing trajectory miss?</h1>
+<p class="lead">A controlled diffusion is a probability distribution over trajectories, not one path. With noise strength \(\varepsilon>0\),
+\[ \mathrm{d}x_t=(f(x_t)+G u_t)\,\mathrm{d}t+\sqrt{\varepsilon}\,\mathrm{d}W_t,\]
+with finite-horizon cost
+\[
+\begin{aligned}
+J(u)=\mathbb E_u\!\Bigl[\int_0^T\bigl(\ell(x_t)+\tfrac12 u_t^\top R u_t\bigr)\,\mathrm{d}t\\
++\Phi(x_T)\Bigr].
+\end{aligned}
+\]
+Look at the two bundles below. Both feedback laws have the <em>same</em> nominal path \(x_t=0.5\) when noise is switched off, yet they spread the paths differently and have different expected cost. Move the feedback gain and watch the expected cost change even though the nominal path never moves.</p>
+
+<div class="qgrid">
+<div class="q"><b>1 · What do we already know?</b>A control changes the path measure, so cost is an average over trajectories, not a bill on the nominal path.</div>
+<div class="q"><b>2 · What can we solve first?</b>Tilt the cost by \(\exp(-J/\varepsilon)\) and compare with the Girsanov derivative.</div>
+<div class="q"><b>3 · Smallest case</b>In the matched case \(R=G^\top G\), the control quadratic cancels and only a noise integral remains; five paths can show the normalization.</div>
+<div class="q"><b>4 · Why does it generalise?</b>The HJB equation becomes linear under \(v=-\varepsilon\log\psi\); \(\psi\) is a Feynman–Kac integral and \(u^\star\) is a gradient of \(\log\psi\).</div>
+<div class="q"><b>5 · What have we proved?</b>\(\psi=\mathbb E_0[e^{-J_0/\varepsilon}]\), \(v=-\varepsilon\log\psi\), and the optimal control is \(\varepsilon R^{-1}G^\top\nabla\log\psi\).</div>
+<div class="q"><b>6 · Can you check it yourself?</b>Importance sampling variance, the matched cancellation, and the two failures at \(R\ne G^\top G\) and \(\varepsilon\to0\).</div>
+</div>
+
+<div class="lab" id="pathLab">
+<div class="row"><small>Experiment 1 · same nominal path, different distributions</small><button type="button" id="resetPath" style="margin-left:auto">Reset</button></div>
+<p>Discrete bridge: \(x_{k+1}=x_k+\Delta t\,[-k_f(x_k-0.5)]+\sqrt{\varepsilon\Delta t}\,\xi_k\), with \(\Delta t=0.05\), \(\varepsilon=1\), \(x_0=0.5\), and cost \(J=\sum_k\Delta t(\tfrac{x_k^2}{2}+\tfrac{u_k^2}{2})+\tfrac{x_T^2}{2}\) over \(T=1\). At \(k_f=0\) there is no control; at any \(k_f\), the noise-free path stays at \(0.5\). Predict whether feedback lowers the expected cost below the uncontrolled value \(0.9875\).</p>
+<div class="controls">
+  <div class="row"><label for="kf">Feedback gain \(k_f\)</label><input id="kf" type="range" min="0" max="3" step="0.05" value="0"><output id="kfVal"></output></div>
+</div>
+<svg id="pathPlot" viewBox="0 0 720 320" role="img" aria-label="Sample path bundles for the two feedback laws"></svg>
+<output id="pathOut" aria-live="polite"></output>
+<p class="figcap">Thin lines: simulated paths (same random draws for every slider value). Dashed: nominal path \(x_t=0.5\) (identical for both controls).</p>
+<details><summary>Hint · propagate mean and variance</summary>For linear feedback \(u=-k_f(x-0.5)\), the mean obeys \(m_{k+1}=(1-\Delta tk_f)m_k+\Delta tk_f\cdot0.5\) and the variance obeys \(v_{k+1}=(1-\Delta tk_f)^2v_k+\varepsilon\Delta t\). Starting at \(m_0=0.5,v_0=0\), the mean stays \(0.5\), but the variance and the expected cost change.</details>
+<details><summary>Worked check · expected costs</summary>Exact recursion gives \(J(0)=0.9875\), \(J(0.5)=0.7972\), \(J(1)=0.7571\), \(J(1.5)=0.7920\), \(J(2)=0.8670\), \(J(3)=1.0788\). Some feedback lowers the expected cost by about \(23\%\) at \(k_f=1\), but too much gain spends control effort and raises it again. The nominal path is the same \(0.5\) at every \(k_f\): a deterministic planner looking only at that path cannot see the difference.</details>
+</div>
+
+<h3>What do we already know?</h3>
+<p>For a deterministic ODE \(\dot x=f(x)+Gu\), a control picks a curve. For a diffusion, the noise makes the state a random trajectory, and the expectation in \(J(u)\) is over the <em>path measure</em> generated by \(u\), not over a single path. Two controls can agree on the noise-free nominal path while disagreeing off it: a feedback that vanishes on the nominal curve but reacts to deviations changes the distribution of trajectories and therefore the expected cost, even though the nominal path is unchanged.</p>
+<p>The discrete bridge used for sampling is</p>
+\[
+x_{k+1}=x_k+\Delta t(f_k+Gu_k)+\sqrt{\varepsilon\Delta t}\,\xi_k,
+\]
+with \(\xi_k\sim\mathcal N(0,1)\), and setting the noise term to zero gives the nominal path. The noise is additive: changing \(u\) changes the drift, not the diffusion coefficient.</p>
+</section>
+
+<section id="tilt">
+<div class="label">Question 2 · exponential tilt and the Radon–Nikodym derivative</div>
+<h2>What tilt of the path cost interacts with the change of measure?</h2>
+<p>Let \(\mathbb P_0\) be the path measure of the uncontrolled dynamics \(\mathrm d x_t=f(x_t)\mathrm dt+\sqrt\varepsilon\,\mathrm dW_t\), and \(\mathbb P_u\) the measure of the controlled dynamics. For additive noise, the Radon–Nikodym derivative is the Girsanov exponential</p>
+\[
+\frac{\mathrm d\mathbb P_u}{\mathrm d\mathbb P_0}(\omega)
+=\exp\!\left(\int_0^T\frac{(Gu_t)^\top}{\sqrt\varepsilon}\,\mathrm dW_t
+-\frac{1}{2}\int_0^T\frac{\|Gu_t\|^2}{\varepsilon}\,\mathrm dt\right).
+\]
+Now tilt the path cost by the exponential weight \(\exp(-J(u)/\varepsilon)\). Along a path generated by the controlled measure, the log of the tilt inside the RN derivative contains the running control cost
+\[
+-\frac{1}{\varepsilon}\int_0^T\tfrac12 u_t^\top R u_t\,\mathrm dt
+\]
+while the Girsanov quadratic term is \(-\frac{1}{2\varepsilon}\int\|Gu_t\|^2\mathrm dt\) when expressed in the reference Brownian motion. The two quadratic control terms cancel precisely when</p>
+\[
+\boxed{\ R=G^\top G.\ }
+\]
+In that matched case, the remaining control-dependent part of the weight is only a stochastic integral \(\int (Gu_t)^\top\varepsilon^{-1/2}\mathrm dW_t\), a “noise-only” factor. If \(R\ne G^\top G\), the residual quadratic
+\[
+\frac{1}{2\varepsilon}\int_0^T u_t^\top\bigl(G^\top G-R\bigr)u_t\,\mathrm dt
+\]
+remains in the weight, so the control policy still appears quadratically even after the tilt.</p>
+
+<div class="lab" id="tiltLab">
+<div class="row"><small>Experiment 2 · watch the quadratic control terms cancel</small><button type="button" id="resetTilt" style="margin-left:auto">Reset</button></div>
+<p>The two bars are the quadratic coefficients in the log path weight: the tilt contributes \(-R/(2\varepsilon)\int u^2\), and the forward Girsanov quadratic contributes \(+G^2/(2\varepsilon)\int u^2\) in the matched orientation. Their sum is \((G^2-R)/(2\varepsilon)\). Set \(R=G^2\) to make the residual vanish.</p>
+<div class="controls">
+  <div class="row"><label for="Rg">Control weight \(R\)</label><input id="Rg" type="range" min="0.2" max="3" step="0.01" value="1"><output id="RgVal"></output></div>
+  <div class="row"><label for="Gg">Input direction \(G\)</label><input id="Gg" type="range" min="0.5" max="2" step="0.01" value="1"><output id="GgVal"></output></div>
+  <div class="row"><label for="epsT">Noise strength \(\varepsilon\)</label><input id="epsT" type="range" min="0.2" max="2" step="0.01" value="1"><output id="epsTVal"></output></div>
+</div>
+<svg id="tiltPlot" viewBox="0 0 720 320" role="img" aria-label="Quadratic control coefficients of the tilt and Girsanov terms"></svg>
+<output id="tiltOut" aria-live="polite"></output>
+<details><summary>Hint · what is the coefficient of u²?</summary>Collect \(-\tfrac12 u^\top Ru/\varepsilon\) from the tilt and \(+\tfrac12\|Gu\|^2/\varepsilon\) from the forward RN derivative; the residual is \(\tfrac12(G^\top G-R)u^\top u/\varepsilon\).</details>
+<details><summary>Worked check · numbers at G=1</summary>At \(R=1,G=1\) the residual is \(0\) for every \(\varepsilon\): the control cost is exactly the quadratic Girsanov cost. At \(R=2,G=1,\varepsilon=1\), the residual is \((1-2)/2=-0.5\): a control-dependent quadratic term of size \(-0.5\int u^2\) remains. In the HJB transform below, the same mismatch leaves the nonlinear term \((1-G^2/R)\tfrac{\varepsilon^2}{2}\|\nabla\psi\|^2/\psi^2\), so the log transform does not linearize the equation.</details>
+</div>
+</section>
+
+<section id="normalize">
+<div class="label">Question 3 · from positive weights to a probability</div>
+<h2>What must be normalized, and what is the normalizer?</h2>
+<p>A positive path weight \(w(\omega)>0\) assigns a number to every trajectory. Dividing by a single constant \(Z>0\) turns it into a probability density over paths:</p>
+\[
+p(\omega)=\frac{w(\omega)}{Z},\qquad Z=\int w(\omega)\,D\omega.
+\]
+For a control cost, \(Z\) is the <b>partition function</b> (or free-energy normalizer), not a per-path quantity. In the path-integral construction with \(w=\exp(-J(u)/\varepsilon)\), the normalized measure \(p\) favours trajectories with lower cost. Its normalizer satisfies</p>
+\[
+-\varepsilon\log Z=V(0,x_0),
+\]
+the optimal control value (the minimum expected cost) when the matched HJB solution is used. Equivalently, minimizing the KL-regularized objective
+\[
+\mathbb E_q[J]+\varepsilon\,\mathrm{KL}(q\|\mathbb P_0)
+\]
+over path measures \(q\) gives \(q^\star(\omega)\propto e^{-J(\omega)/\varepsilon}\mathbb P_0(\mathrm d\omega)\), and the minimum value is \(-\varepsilon\log Z\).</p>
+
+<div class="lab" id="normLab">
+<div class="row"><small>Experiment 3 · normalize five path weights</small><button type="button" id="resetNorm" style="margin-left:auto">Reset</button></div>
+<p>Five example paths have costs \(c=(0.2,0.7,1.2,1.7,2.2)\). Their weights are \(w_i=e^{-c_i/\varepsilon}\). Move \(\varepsilon\): as it shrinks, the lowest-cost path takes almost all the mass; \(Z=\sum_i w_i\) and the free energy \(-\varepsilon\log Z\) stay finite but the distribution becomes concentrated. Predict the direction of the entropy change.</p>
+<div class="controls">
+  <div class="row"><label for="epsN">Noise strength \(\varepsilon\)</label><input id="epsN" type="range" min="0.2" max="2" step="0.01" value="1"><output id="epsNVal"></output></div>
+</div>
+<svg id="normPlot" viewBox="0 0 720 320" role="img" aria-label="Path weights and normalized path probabilities"></svg>
+<output id="normOut" aria-live="polite"></output>
+<p class="figcap">Blue: weights \(w_i\) (scaled). Orange: normalized probabilities \(p_i=w_i/Z\); they sum to one.</p>
+<details><summary>Worked check · at ε=1</summary>\(w=(e^{-0.2},e^{-0.7},e^{-1.2},e^{-1.7},e^{-2.2})=(0.8187,0.4966,0.3010,0.1827,0.1108)\), \(Z=1.9098\). Normalized \(p=(0.4287,0.2600,0.1576,0.0957,0.0580)\), summing to \(1\). The free energy is \(-\log Z=-0.6466\), and the entropy is \(-\sum p_i\log p_i\approx1.404\). Dividing by \(Z\) is what turns an arbitrary positive score into a distribution; without it the “probabilities” do not add to one.</details>
+</div>
+</section>
+
+<section id="hjb">
+<div class="label">Question 4 · the log transform linearizes HJB</div>
+<h2>What change of variable removes the quadratic gradient?</h2>
+<p>The value function \(v(t,x)\) for the cost on \([t,T]\) satisfies the Hamilton–Jacobi–Bellman equation</p>
+\[
+\begin{aligned}
+-\partial_t v(t,x)=\min_u\Big\{&\ell(x)+\tfrac12 u^\top Ru\\
+&+(f(x)+Gu)^\top\nabla v(t,x)+\tfrac\varepsilon2\Delta v(t,x)\Big\},
+\end{aligned}
+\]
+with \(v(T,x)=\Phi(x)\). The minimizer is found by differentiating in \(u\): \(Ru+G^\top\nabla v=0\), so</p>
+\[
+u^\star=-R^{-1}G^\top\nabla v.
+\]
+<p>Substituting it gives the nonlinear term \(-\tfrac12\nabla v^\top G R^{-1}G^\top\nabla v\). For scalar control/state with \(R=G^\top G\), \(GR^{-1}G^\top=1\), so the equation becomes</p>
+\[
+-\partial_t v=\ell+f^\top\nabla v-\tfrac12\|\nabla v\|^2+\tfrac\varepsilon2\Delta v.
+\]
+Now set \(v=-\varepsilon\log\psi\). Compute \(\nabla v=-\varepsilon\nabla\psi/\psi\), \(\partial_tv=-\varepsilon\psi_t/\psi\), and
+\[
+\Delta v=-\varepsilon\frac{\Delta\psi}{\psi}+\varepsilon\frac{\|\nabla\psi\|^2}{\psi^2}.
+\]
+The two gradient-square terms cancel exactly:
+\[
+-\tfrac12\|\nabla v\|^2+\tfrac\varepsilon2\Delta v
+=-\tfrac{\varepsilon^2}{2}\frac{\|\nabla\psi\|^2}{\psi^2}
+-\tfrac{\varepsilon^2}{2}\frac{\Delta\psi}{\psi}
++\tfrac{\varepsilon^2}{2}\frac{\|\nabla\psi\|^2}{\psi^2}
+=-\tfrac{\varepsilon^2}{2}\frac{\Delta\psi}{\psi}.
+\]
+Substituting into \(-\partial_t v=\ell+f^\top\nabla v-\tfrac12\|\nabla v\|^2+\tfrac\varepsilon2\Delta v\), multiplying by \(\psi/\varepsilon\), and rearranging gives a linear equation for \(\psi\):</p>
+\[
+\partial_t\psi+f^\top\nabla\psi+\tfrac\varepsilon2\Delta\psi-\frac{\ell}{\varepsilon}\psi=0,
+\qquad \psi(T,x)=e^{-\Phi(x)/\varepsilon}.
+\]
+By the Feynman–Kac formula, its solution is the path integral
+\[
+\psi(t,x)=\mathbb E_0\!\left[\exp\!\left(-\frac{1}{\varepsilon}\Bigl[\int_t^T\ell(x_s)\,\mathrm ds+\Phi(x_T)\Bigr]\right)\middle|x_t=x\right],
+\]
+and the optimal feedback is recovered from the gradient of the log transform:</p>
+\[
+u^\star(t,x)=-R^{-1}G^\top\nabla v=\varepsilon R^{-1}G^\top\nabla\log\psi(t,x).
+\]
+For the scalar matched case \(G=R=1\), this is \(u^\star=\varepsilon\,\partial_x\log\psi\). This is the path-integral control law. When \(R\ne G^\top G\), the residual coefficient \(1-G^2/R\) multiplies \(\|\nabla\psi\|^2/\psi^2\), so the equation stays nonlinear; the transform is a construction-level tool, not a trick that works for arbitrary weights.</p>
+
+<div class="lab" id="hjbLab">
+<div class="row"><small>Experiment 4 · the linear-quadratic worked solution</small><button type="button" id="resetHjb" style="margin-left:auto">Reset</button></div>
+<p>Take \(f=0\), \(G=R=1\), \(\ell(x)=\tfrac12x^2\), \(\Phi(x)=\tfrac12x^2\). Then \(p(t)=1\) solves the scalar Riccati equation, and the value is \(v(t,x)=\tfrac12x^2+\tfrac\varepsilon2(T-t)\), with \(\psi=e^{-v/\varepsilon}=e^{-x^2/(2\varepsilon)- (T-t)/2}\). Check the identity \(v=-\varepsilon\log\psi\) and \(u^\star=\varepsilon\partial_x\log\psi=-x\) for every slider value; the HJB residual is zero analytically.</p>
+<div class="controls">
+  <div class="row"><label for="xh">State \(x\)</label><input id="xh" type="range" min="-2" max="2" step="0.01" value="0.5"><output id="xhVal"></output></div>
+  <div class="row"><label for="epsH">Noise \(\varepsilon\)</label><input id="epsH" type="range" min="0.2" max="2" step="0.01" value="1"><output id="epsHVal"></output></div>
+  <div class="row"><label for="Tau">Remaining time \(T-t\)</label><input id="Tau" type="range" min="0.2" max="3" step="0.01" value="1"><output id="TauVal"></output></div>
+</div>
+<svg id="hjbPlot" viewBox="0 0 720 320" role="img" aria-label="Value function and transformed function versus state"></svg>
+<output id="hjbOut" aria-live="polite"></output>
+<details><summary>Worked check · at x=0, ε=1, τ=1</summary>\(\psi=e^{-0-1/2}=0.606531\), \(v=-\log\psi=0.5\). And \(u^\star=\varepsilon\partial_x\log\psi=-x=0\). At \(x=1\) and the same \(\varepsilon,\tau\): \(v=0.5+0.5=1\), \(\psi=e^{-1}=0.367879\), \(u^\star=-1\). The check of the Riccati ODE \(p'=q-p^2\) with \(q=1,p=1\) gives \(p'=0\): the constant solution is correct.</details>
+</div>
+</section>
+
+<section id="estimate">
+<div class="label">Question 5 · estimating a path integral without enumerating paths</div>
+<h2>Which reference drift makes the weights computable, and what controls variance?</h2>
+<p>Suppose a simulator can draw paths from the reference process</p>
+\[
+\mathrm dx_t=b(x_t)\,\mathrm dt+\sqrt\varepsilon\,\mathrm dW_t
+\]
+for a chosen drift \(b\). Then an expectation under \(\mathbb P_0\) can be rewritten under \(\mathbb P_b\):
+\[
+\psi=\mathbb E_0[e^{-J_0/\varepsilon}]
+=\mathbb E_b\!\left[e^{-J_0/\varepsilon}\frac{\mathrm d\mathbb P_0}{\mathrm d\mathbb P_b}\right],
+\]
+where \(J_0=\int_0^T\ell(x_t)\mathrm dt+\Phi(x_T)\) is the state cost, and for \(b\) the Girsanov weight is
+\[
+\log\frac{\mathrm d\mathbb P_0}{\mathrm d\mathbb P_b}
+=\int_0^T\frac{(0-b(x_t))^\top}{\sqrt\varepsilon}\,\mathrm dW_t^b
+-\frac{1}{2\varepsilon}\int_0^T\|b(x_t)\|^2\,\mathrm dt.
+\]
+The weights are computable pathwise from the simulated increments. The choice of \(b\) is an importance-sampling choice: \(b=0\) uses the uncontrolled diffusion and weights \(e^{-J_0/\varepsilon}\); \(b\) close to the optimal feedback \(u^\star\) makes the weight much less variable. Monte Carlo error from \(N\) paths still decreases like \(1/\sqrt N\), but the constant depends on the variance of the weights—which can grow dramatically with the horizon. The variance is governed by the spread of the <em>log-weight</em> (the action plus the stochastic integral), not only by the number of paths.</p>
+
+<div class="lab" id="mcLab">
+<div class="row"><small>Experiment 5 · importance sampling for the linear-quadratic example</small><button type="button" id="resetMc" style="margin-left:auto">Reset</button></div>
+<p>Simulate \(N=300\) paths with \(\Delta t=0.02\) from drift \(b(x)=k_bx\), for the same example \(q=s=1\), \(\varepsilon=1\), \(x_0=0\), with \(J_0=\int\tfrac12x^2\mathrm dt+\tfrac12x_T^2\). The exact target is \(\psi=e^{-T/2}\) and \(v=-\log\psi=T/2\). The optimal feedback is \(k_b=-1\); set \(k_b=-1\) and compare the effective sample size with \(k_b=0\).</p>
+<div class="controls">
+  <div class="row"><label for="kb">Reference drift \(b(x)=k_b x\)</label><input id="kb" type="range" min="-2" max="0" step="0.05" value="0"><output id="kbVal"></output></div>
+  <div class="row"><label for="Tm">Horizon \(T\)</label><input id="Tm" type="range" min="0.5" max="3" step="0.1" value="1"><output id="TmVal"></output></div>
+</div>
+<svg id="mcPlot" viewBox="0 0 720 320" role="img" aria-label="Histogram of log weights from importance sampling"></svg>
+<output id="mcOut" aria-live="polite"></output>
+<p class="figcap">Histogram of the simulated log weights. A narrow distribution gives high effective sample size; a wide one means a few paths dominate the estimate.</p>
+<details><summary>Worked check · variance trend from a seeded run</summary>With \(\varepsilon=1,N=2000,\Delta t=0.01\) (a longer verification run than the browser lab), at \(T=1\), \(k_b=0\): \(\hat v=0.5052\), effective sample size \(\mathrm{ESS}\approx1619\) out of 2000, log-weight standard deviation \(0.979\). With \(k_b=-1\): \(\hat v=0.5010\), \(\mathrm{ESS}\approx1990\), log-weight standard deviation \(0.073\). At \(T=4\), \(k_b=0\): log-weight standard deviation \(7.90\) and \(\mathrm{ESS}\approx663\), while \(k_b=-1\) gives standard deviation \(0.142\) and \(\mathrm{ESS}\approx1961\). The exact target \(\hat v=T/2\) is recovered in both cases, but the uncontrolled reference becomes much noisier as the horizon grows.</details>
+</div>
+</section>
+
+<section id="limits">
+<div class="label">Question 6 · what breaks when matching fails or noise vanishes</div>
+<h2>Which failure is construction-level and which is estimator-level?</h2>
+<p>Two perturbations separate the mechanisms:</p>
+<ul>
+<li><b>Mismatched weights \(R\ne G^\top G\), \(\varepsilon>0\).</b> The path-weight construction no longer cancels the quadratic control term: the log weight retains \(\frac{1}{2\varepsilon}\int u^\top(G^\top G-R)u\,\mathrm dt\). In the HJB equation the log transform leaves the nonlinear term \((1-G^2/R)\frac{\varepsilon^2}{2}\|\nabla\psi\|^2/\psi^2\). This is a <b>construction-level</b> failure: the matched linear PDE and the clean noise-only weight are special to \(R=G^\top G\). The path integral is still defined, but the clean cancellation and linearization are lost.</li>
+<li><b>Vanishing noise \(\varepsilon\to0\) with \(R=G^\top G\).</b> The Girsanov factors contain \(1/\sqrt\varepsilon\) and \(1/\varepsilon\); the controlled and uncontrolled path measures become singular as the noise disappears, and the weights \(e^{-J/\varepsilon}\) concentrate on the single deterministic minimizer. The normalized path measure degenerates to a point mass. This is a <b>construction-level</b> limit issue (the measures/weights degenerate), and separately an <b>estimator-level</b> issue: Monte Carlo weights have enormous variance, effective sample size collapses to one, and \(N\) finite samples cannot resolve the Laplace limit without special asymptotic methods.</li>
+</ul>
+<p>Equivalently, the deterministic limit \(\varepsilon\to0\) tends (by Laplace's method) to the deterministic optimal control problem, but the Monte Carlo estimator of the path integral does not converge uniformly in \(\varepsilon\): the weight distribution becomes arbitrarily skewed and the variance grows like \(1/\varepsilon\) or faster.</p>
+
+<div class="lab" id="limitLab">
+<div class="row"><small>Experiment 6 · mismatch residual and small-noise degeneracy</small><button type="button" id="resetLimit" style="margin-left:auto">Reset</button></div>
+<p>Top bars: the leftover log-weight quadratic coefficient \((1-R)/(2\varepsilon)\) and HJB nonlinear coefficient \(1-1/R\) (with \(G=1\)). Bottom bars: normalized weights of three paths with costs \(c=(0.4,0.8,1.2)\) as \(\varepsilon\) varies. Predict which quantity survives as \(\varepsilon\to0\).</p>
+<div class="controls">
+  <div class="row"><label for="Rl">Weight \(R\) (matched at 1)</label><input id="Rl" type="range" min="0.2" max="3" step="0.01" value="1"><output id="RlVal"></output></div>
+  <div class="row"><label for="epsL">Noise \(\varepsilon\)</label><input id="epsL" type="range" min="0.05" max="2" step="0.01" value="1"><output id="epsLVal"></output></div>
+</div>
+<svg id="limitPlot" viewBox="0 0 720 320" role="img" aria-label="Mismatch residual and path weight degeneracy as noise vanishes"></svg>
+<output id="limitOut" aria-live="polite"></output>
+<details><summary>Worked check · numbers</summary>At \(R=1\) both mismatch quantities are \(0\) for every \(\varepsilon\). At \(R=2,\varepsilon=1\), the leftover log-weight coefficient is \((1-2)/2=-0.5\), while the HJB nonlinear coefficient is \(1-1/2=0.5\). At \(\varepsilon=0.1\), the leftover coefficient becomes \(-5\); it blows up like \(1/\varepsilon\). For the three paths at \(\varepsilon=0.1\), \(w=(e^{-4},e^{-8},e^{-12})=(0.0183,0.000335,0.00000614)\), so \(p=(0.982,0.018,0.0003)\): one path carries almost all the mass. At \(\varepsilon=1\), \(p=(0.471,0.309,0.220)\), much more balanced. The construction-level mismatch and the estimator-level degeneracy both worsen, but they are different failures.</details>
+</div>
+</section>
+
+<section id="check">
+<div class="label">Questions 5 and 6 · state the theorem, then test it</div>
+<h2>What have we proved, and how do you check a path calculation?</h2>
+<div class="result"><b>In plain words.</b> Stochastic optimal control is inference over paths. Tilt the uncontrolled path measure by the cost \(e^{-J/\varepsilon}\) and normalize; the normalizer \(Z\) is a partition function whose log gives the value. In the matched case \(R=G^\top G\) and for one scalar diffusion, the logarithmic transform \(v=-\varepsilon\log\psi\) turns the nonlinear HJB equation into a linear backward equation, and the optimal control is the gradient of the log transform. The path integral can be estimated by Monte Carlo from any reference drift, but the weight variance grows with horizon and the construction collapses as the noise vanishes or matching fails.</div>
+<div class="result"><b>Precise statement (matched scalar diffusion).</b> Let \(\mathrm dx_t=(f(x_t)+Gu_t)\mathrm dt+\sqrt\varepsilon\mathrm dW_t\), and let \(\ell,\Phi,R,G\) be smooth with \(R=G^\top G>0\) and \(\varepsilon>0\). Then the value \(v(t,x)\) of the finite-horizon cost satisfies
+\[
+v(t,x)=-\varepsilon\log\mathbb E_0\!\left[e^{-\frac1\varepsilon\left(\int_t^T\ell(x_s)\mathrm ds+\Phi(x_T)\right)}\middle|x_t=x\right],
+\]
+and the optimal control is \(u^\star(t,x)=\varepsilon R^{-1}G^\top\nabla\log\psi(t,x)\), where \(\psi\) solves the linear PDE \(\partial_t\psi+f^\top\nabla\psi+\tfrac\varepsilon2\Delta\psi-\frac{\ell}{\varepsilon}\psi=0\) with \(\psi(T,x)=e^{-\Phi(x)/\varepsilon}\). For \(R\ne G^\top G\), or when \(\varepsilon\to0\), the clean linearization and the path-weight cancellation fail; the former is a construction failure, the latter also makes the Monte Carlo weights degenerate.</div>
+
+<h3>Fresh check · try it before opening the answer</h3>
+<p>For the scalar matched example \(f=0,G=R=1,\ell(x)=\tfrac12x^2,\Phi(x)=\tfrac12x^2\), take \(T=2\), \(\varepsilon=0.5\), \(x_0=1\).
+1. What is \(v(0,1)\)? 2. What is the optimal control at \(t=0,x=1\)? 3. As \(\varepsilon\to0\) with \(T=2,x_0=0\), what does \(-\varepsilon\log\psi\) tend to?</p>
+<details><summary>Hint · the constant Riccati solution is p=1</summary>\(v=\tfrac12x^2+\tfrac\varepsilon2T\) for this data; differentiating gives \(u^\star=-x\). The partition function at \(x=0\) is \(\psi=e^{-T/2}=\mathbb E_0[e^{-J_0/\varepsilon}]\).</details>
+<details><summary>Worked answer</summary>\(v(0,1)=\tfrac12\cdot1+\tfrac{0.5}{2}\cdot2=0.5+0.5=1\). \(u^\star(0,1)=-1\). At \(x_0=0\), \(\psi=e^{-T/2}=e^{-1}\) independent of \(\varepsilon\), so \(v=-\varepsilon\log\psi=\varepsilon\to0\): the deterministic minimum cost is zero (the controlled deterministic system can stay at zero with \(u=0\)). The path measure degenerates to the single optimal path; Monte Carlo weights for \(\varepsilon>0\) collapse to one path.</details>
+
+<h3>What to check in any implementation</h3>
+<ol class="walk">
+<li><b>Check the matched relation first.</b> Verify \(R=G^\top G\) (or report the residual). If it is not matched, do not use the scalar log-transform formula without the nonlinear gradient term.</li>
+<li><b>Check normalization.</b> Weights are not probabilities until divided by \(Z\); verify \(\sum p_i=1\) and \(-\varepsilon\log Z\) matches the Riccati/Feynman–Kac value on a solvable case.</li>
+<li><b>Check the simulator.</b> With the reference drift \(b\), the Girsanov sign must be consistent with the simulated Brownian increments; a sign error can make weights blow up. Compare a small \(T\) with the analytic value before trusting long-horizon estimates.</li>
+<li><b>Check variance, not just the mean.</b> Report effective sample size and log-weight spread. A finite Monte Carlo mean can look accurate while the next run changes the answer.</li>
+</ol>
+<p class="small">The original note was a source-free question map and made no external claims. Standard entry points for further reading are M. Kappen, “Path integrals and symmetry breaking for optimal control theory” (J. Stat. Mech., 2005); E. Todorov, “Efficient computation of optimal actions” (PNAS, 2009); W. Fleming &amp; H. Soner, <em>Controlled Markov Processes and Viscosity Solutions</em>; and the Cole–Hopf transformation literature for the log transform of HJB. These were not consulted in the original note; verify exact hypotheses before relying on them.</p>
+</section>
+
+</main>
+<footer><a href="../../index.html">← All study notes</a> · Control as inference · interactive SVG experiments, KaTeX, no external runtime dependencies.</footer>
+<script>
+(function(){
+  const el=id=>document.getElementById(id);
+  const fmt=(x,n=4)=>(Math.abs(x)<1e-12?0:x).toFixed(n).replace(/\.?0+$/,'');
+  const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+  function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+  function gaussGen(seed){
+    const r=mulberry32(seed); let spare=null;
+    return function(){
+      if(spare!==null){const s=spare;spare=null;return s;}
+      let u=0,v=0; while(u===0)u=r(); v=r();
+      const mag=Math.sqrt(-2*Math.log(u));
+      spare=mag*Math.sin(2*Math.PI*v);
+      return mag*Math.cos(2*Math.PI*v);
+    };
+  }
+
+  // Experiment 1: same nominal path, different bundles
+  const dt1=0.05, T1=1, steps1=20, x0_1=0.5, xn_1=0.5, eps1=1;
+  function pathCost(k){
+    let m=x0_1, v=0, J=0;
+    for(let i=0;i<steps1;i++){
+      J+=dt1*(0.5*(m*m+v)+0.5*k*k*((m-xn_1)*(m-xn_1)+v));
+      const a=1-dt1*k; m=a*m+dt1*k*xn_1; v=a*a*v+eps1*dt1;
+    }
+    J+=0.5*(m*m+v);
+    return {J:J,m:m,v:v};
+  }
+  // pre-generate random path noise for 40 paths so slider changes only control
+  const pathNoise=[];
+  {
+    const g=gaussGen(12345);
+    for(let p=0;p<40;p++){ const arr=[]; for(let i=0;i<steps1;i++) arr.push(g()); pathNoise.push(arr); }
+  }
+  function paths(){
+    const k=Number(el('kf').value);
+    el('kfVal').textContent='k_f = '+k.toFixed(2);
+    const res=pathCost(k), base=pathCost(0);
+    const X=t=>60+(640)*t/T1;
+    const Y=v=>290-(v+2)*(265)/(5.0);
+    let s='<line x1="60" y1="'+Y(0)+'" x2="700" y2="'+Y(0)+'" stroke="#b8c9c3"/>';
+    for(const t of [0,0.25,0.5,0.75,1]) s+='<line x1="'+X(t)+'" y1="25" x2="'+X(t)+'" y2="295" stroke="#e3e9e2"/><text x="'+X(t)+'" y="314" text-anchor="middle">'+t+'</text>';
+    s+='<text x="14" y="32">state x</text><text x="685" y="314" text-anchor="end">time t</text>';
+    s+='<line x1="'+X(0)+'" y1="'+Y(xn_1)+'" x2="'+X(T1)+'" y2="'+Y(xn_1)+'" stroke="#192e36" stroke-dasharray="6 4"/><text x="'+(X(0.05))+'" y="'+(Y(xn_1)-8)+'">nominal path x=0.5 (same for all k_f)</text>';
+    const colors=['rgba(31,111,178,.35)','rgba(15,118,110,.35)'];
+    for(let p=0;p<40;p++){
+      let x=x0_1; let d='M'+X(0).toFixed(1)+' '+Y(x).toFixed(1)+' ';
+      for(let i=0;i<steps1;i++){
+        const u=-k*(x-xn_1);
+        x=x+dt1*u+Math.sqrt(eps1*dt1)*pathNoise[p][i];
+        d+='L'+X((i+1)*dt1).toFixed(1)+' '+Y(x).toFixed(1)+' ';
+      }
+      s+='<path d="'+d+'" fill="none" stroke="'+(p===0?colors[1]:colors[0])+'" stroke-width="1.1"/>';
+    }
+    el('pathPlot').innerHTML=s;
+    el('pathPlot').setAttribute('aria-label','40 simulated paths at feedback gain '+k.toFixed(2)+', expected cost '+res.J.toFixed(4));
+    el('pathOut').textContent =
+      'k_f = '+k.toFixed(2)+' · nominal path = 0.5 at all times'+
+      ' · exact expected cost J = '+fmt(res.J)+' (uncontrolled '+fmt(base.J)+')'+
+      ' · terminal variance = '+fmt(res.v)+
+      ' · better than no feedback? '+(res.J<base.J?'YES':'no')+
+      ' · path spread at T shown in the bundle';
+  }
+  el('kf').addEventListener('input',paths);
+  el('resetPath').addEventListener('click',()=>{el('kf').value=0;paths();});
+  paths();
+
+  // Experiment 2 tilt
+  function tilt(){
+    const R=Number(el('Rg').value), G=Number(el('Gg').value), eps=Number(el('epsT').value);
+    el('RgVal').textContent='R = '+R.toFixed(2);
+    el('GgVal').textContent='G = '+G.toFixed(2);
+    el('epsTVal').textContent='ε = '+eps.toFixed(2);
+    const tiltC=-R/(2*eps), rnC=G*G/(2*eps), res=tiltC+rnC;
+    const matched=Math.abs(G*G-R)<1e-9;
+    const maxC=Math.max(0.5, Math.abs(tiltC), Math.abs(rnC), Math.abs(res));
+    const scale=180/maxC;
+    let s='<line x1="360" y1="25" x2="360" y2="295" stroke="#192e36"/>';
+    s+='<text x="360" y="314" text-anchor="middle">0</text>';
+    function bar(x,v,color,label){
+      const h=Math.abs(v)*scale; const y=v>=0?180-h:180;
+      return '<rect x="'+(x-55)+'" y="'+y+'" width="110" height="'+h+'" rx="4" fill="'+color+'"/><text x="'+x+'" y="'+(y-7)+'" text-anchor="middle">'+label+'</text><text x="'+x+'" y="'+(y+h+16)+'" text-anchor="middle">'+v.toFixed(3)+'</text>';
+    }
+    s+=bar(160,tiltC,'#1f6fb2','tilt −R/(2ε)');
+    s+=bar(360,rnC,'#0f766e','Girsanov +G²/(2ε)');
+    s+=bar(560,res,matched?'#0d7a55':'#b4361e','residual');
+    s+='<text x="60" y="300">Coefficient of ∫u² in the log path weight.</text>';
+    el('tiltPlot').innerHTML=s;
+    el('tiltPlot').setAttribute('aria-label','Tilt coefficient '+tiltC.toFixed(3)+', Girsanov coefficient '+rnC.toFixed(3)+', residual '+res.toFixed(3)+(matched?', matched':''));
+    el('tiltOut').textContent =
+      'R = '+R.toFixed(2)+', G = '+G.toFixed(2)+', G² = '+fmt(G*G)+', ε = '+eps.toFixed(2)+
+      ' · tilt coeff = '+fmt(tiltC)+' · Girsanov coeff = '+fmt(rnC)+
+      ' · residual (G²−R)/(2ε) = '+fmt(res,6)+
+      ' · MATCHED (R=G²)? '+(matched?'YES':'NO')+
+      ' · HJB nonlinear coefficient 1−G²/R = '+fmt(1-G*G/R);
+  }
+  ['Rg','Gg','epsT'].forEach(id=>el(id).addEventListener('input',tilt));
+  el('resetTilt').addEventListener('click',()=>{el('Rg').value=1;el('Gg').value=1;el('epsT').value=1;tilt();});
+  tilt();
+
+  // Experiment 3 normalize
+  const costs=[0.2,0.7,1.2,1.7,2.2];
+  function norm(){
+    const eps=Number(el('epsN').value);
+    el('epsNVal').textContent='ε = '+eps.toFixed(2);
+    const w=costs.map(c=>Math.exp(-c/eps));
+    const Z=w.reduce((a,b)=>a+b,0);
+    const p=w.map(x=>x/Z);
+    const ent=-p.reduce((a,x)=>a+(x>0?x*Math.log(x):0),0);
+    const free=-eps*Math.log(Z);
+    const maxW=Math.max(...w);
+    let s='<line x1="60" y1="270" x2="700" y2="270" stroke="#8aa39e"/>';
+    for(let i=0;i<5;i++){
+      const x=110+i*125;
+      const hW=180*w[i]/maxW, hP=180*p[i];
+      s+='<rect x="'+x+'" y="'+(270-hW)+'" width="38" height="'+hW+'" rx="3" fill="#1f6fb2" opacity=".55"/>';
+      s+='<rect x="'+(x+40)+'" y="'+(270-hP)+'" width="38" height="'+hP+'" rx="3" fill="#c68130"/>';
+      s+='<text x="'+(x+40)+'" y="300" text-anchor="middle">path '+(i+1)+'</text>';
+      s+='<text x="'+(x+19)+'" y="'+(270-hW-5)+'" text-anchor="middle">'+w[i].toFixed(2)+'</text>';
+      s+='<text x="'+(x+59)+'" y="'+(270-hP-5)+'" text-anchor="middle">'+p[i].toFixed(3)+'</text>';
+    }
+    s+='<text x="60" y="30">Blue: weight w_i (scaled to max)   Orange: normalized p_i = w_i/Z</text><text x="60" y="50">Σp_i = '+p.reduce((a,b)=>a+b,0).toFixed(6)+' · Z = '+Z.toFixed(4)+' · −ε log Z = '+free.toFixed(4)+'</text>';
+    el('normPlot').innerHTML=s;
+    el('normPlot').setAttribute('aria-label','Normalized path weights with Z '+Z.toFixed(4));
+    el('normOut').textContent =
+      'ε = '+eps.toFixed(2)+' · weights = ['+w.map(x=>x.toFixed(4)).join(', ')+']'+
+      ' · Z = '+fmt(Z)+' · p = ['+p.map(x=>x.toFixed(4)).join(', ')+']'+
+      ' · Σp = '+fmt(p.reduce((a,b)=>a+b,0),6)+
+      ' · −ε log Z = '+fmt(free)+' · entropy = '+fmt(ent)+
+      ' · max p = '+fmt(Math.max(...p));
+  }
+  el('epsN').addEventListener('input',norm);
+  el('resetNorm').addEventListener('click',()=>{el('epsN').value=1;norm();});
+  norm();
+
+  // Experiment 4 HJB
+  function hjb(){
+    const x=Number(el('xh').value), eps=Number(el('epsH').value), tau=Number(el('Tau').value);
+    el('xhVal').textContent='x = '+x.toFixed(2);
+    el('epsHVal').textContent='ε = '+eps.toFixed(2);
+    el('TauVal').textContent='τ = '+tau.toFixed(2);
+    const psi=Math.exp(-x*x/(2*eps)-tau/2);
+    const v=0.5*x*x+eps*tau/2;
+    const idV=-eps*Math.log(psi);
+    const u=-x;
+    const uFromGrad=eps*(-x/eps);
+    const X=xx=>60+(640)*(xx+2)/4;
+    const Y=v=>270-v*(250/6.2);
+    let s='<line x1="60" y1="'+Y(0)+'" x2="700" y2="'+Y(0)+'" stroke="#b8c9c3"/>';
+    for(const t of [-2,-1,0,1,2]) s+='<line x1="'+X(t)+'" y1="25" x2="'+X(t)+'" y2="295" stroke="#e3e9e2"/><text x="'+X(t)+'" y="314" text-anchor="middle">'+t+'</text>';
+    s+='<text x="14" y="30">value / psi</text><text x="685" y="314" text-anchor="end">state x</text>';
+    let pv='',pp='';
+    for(let i=0;i<=160;i++){
+      const xx=-2+4*i/160;
+      const vv=0.5*xx*xx+eps*tau/2;
+      const ps=Math.exp(-xx*xx/(2*eps)-tau/2);
+      pv+=(i?'L':'M')+X(xx).toFixed(1)+' '+Y(vv).toFixed(1)+' ';
+      pp+=(i?'L':'M')+X(xx).toFixed(1)+' '+Y(ps).toFixed(1)+' ';
+    }
+    s+='<path d="'+pv+'" fill="none" stroke="#1f6fb2" stroke-width="2.5"/><path d="'+pp+'" fill="none" stroke="#c68130" stroke-width="2.5" stroke-dasharray="6 4"/>';
+    s+='<circle cx="'+X(x)+'" cy="'+Y(v)+'" r="5" fill="#1f6fb2"/><circle cx="'+X(x)+'" cy="'+Y(psi)+'" r="4" fill="#c68130"/>';
+    s+='<text x="500" y="45" fill="#1f6fb2">v(t,x)</text><text x="500" y="65" fill="#c68130">ψ(t,x)</text>';
+    el('hjbPlot').innerHTML=s;
+    el('hjbPlot').setAttribute('aria-label','Value v and transformed psi versus state at x '+x.toFixed(2));
+    el('hjbOut').textContent =
+      'x = '+x.toFixed(2)+', ε = '+eps.toFixed(2)+', τ = T−t = '+tau.toFixed(2)+
+      ' · ψ = '+fmt(psi,6)+' · v = ½x²+ετ/2 = '+fmt(v,6)+
+      ' · −ε log ψ = '+fmt(idV,6)+' (matches v? '+(Math.abs(idV-v)<1e-9?'YES':'NO')+')'+
+      ' · u* = −x = '+fmt(u)+' · ε ∂x log ψ = '+fmt(uFromGrad)+
+      ' · HJB residual = 0 (analytic)';
+  }
+  ['xh','epsH','Tau'].forEach(id=>el(id).addEventListener('input',hjb));
+  el('resetHjb').addEventListener('click',()=>{el('xh').value=0.5;el('epsH').value=1;el('Tau').value=1;hjb();});
+  hjb();
+
+  // Experiment 5 Monte Carlo importance sampling
+  function mc(){
+    const kb=Number(el('kb').value), T=Number(el('Tm').value);
+    el('kbVal').textContent='k_b = '+kb.toFixed(2);
+    el('TmVal').textContent='T = '+T.toFixed(1);
+    const eps=1, dt=0.02, N=300, steps=Math.round(T/dt);
+    const g=gaussGen(777);
+    const logw=[];
+    const sqrtEpsDt=Math.sqrt(eps*dt), sqrtDt=Math.sqrt(dt);
+    for(let p=0;p<N;p++){
+      let x=0, J=0, logRN=0;
+      for(let n=0;n<steps;n++){
+        const b=kb*x;
+        const theta=-b/Math.sqrt(eps);
+        const z=g();
+        logRN+=theta*sqrtDt*z-0.5*theta*theta*dt;
+        J+=0.5*x*x*dt;
+        x+=b*dt+sqrtEpsDt*z;
+      }
+      J+=0.5*x*x;
+      logw.push(-J/eps+logRN);
+    }
+    let m=-Infinity; for(const l of logw) if(l>m)m=l;
+    let sw=0, sw2=0;
+    for(const l of logw){
+      const w=Math.exp(l-m); sw+=w; sw2+=w*w;
+    }
+    const logZ=m+Math.log(sw/N);
+    const vhat=-eps*logZ;
+    const exactV=eps*T/2;
+    const exactPsi=Math.exp(-T/2);
+    const ess=sw*sw/sw2;
+    let meanLW=0, varLW=0;
+    for(const l of logw) meanLW+=l; meanLW/=N;
+    for(const l of logw) varLW+=(l-meanLW)*(l-meanLW); varLW/=N;
+    const sdLW=Math.sqrt(varLW);
+    // histogram
+    let lo=Math.min(...logw), hi=Math.max(...logw);
+    if(hi-lo<1e-9){hi=lo+1;}
+    const bins=28, counts=new Array(bins).fill(0);
+    for(const l of logw){ let b=Math.floor((l-lo)/(hi-lo)*bins); if(b>=bins)b=bins-1; counts[b]++; }
+    const maxC=Math.max(...counts);
+    let s='<line x1="60" y1="270" x2="700" y2="270" stroke="#8aa39e"/>';
+    for(let i=0;i<bins;i++){
+      const h=210*counts[i]/maxC; const x=60+i*(640/bins);
+      s+='<rect x="'+(x+1)+'" y="'+(270-h)+'" width="'+(640/bins-2)+'" height="'+h+'" fill="'+(kb<=-0.8?'#0f766e':'#1f6fb2')+'" opacity=".8"/>';
+    }
+    s+='<text x="60" y="30">Histogram of log weights (N=300, dt=0.02)</text>';
+    s+='<text x="60" y="50">range ['+lo.toFixed(2)+', '+hi.toFixed(2)+'] · sd '+sdLW.toFixed(3)+' · ESS '+ess.toFixed(1)+'</text>';
+    el('mcPlot').innerHTML=s;
+    el('mcPlot').setAttribute('aria-label','Log weight histogram with effective sample size '+ess.toFixed(1));
+    el('mcOut').textContent =
+      'k_b = '+kb.toFixed(2)+', T = '+T.toFixed(1)+', ε = 1, N = 300'+
+      ' · exact v = '+fmt(exactV,4)+', exact ψ = '+fmt(exactPsi,6)+
+      ' · v̂ = '+fmt(vhat,4)+' · log ψ̂ = '+fmt(logZ,4)+
+      ' · ESS = '+fmt(ess,1)+' / 300 · sd log w = '+fmt(sdLW)+' · mean log w = '+fmt(meanLW)+
+      ' · reference near optimal? '+(Math.abs(kb+1)<0.11?'yes':'no');
+  }
+  el('kb').addEventListener('input',mc);
+  el('Tm').addEventListener('input',mc);
+  el('resetMc').addEventListener('click',()=>{el('kb').value=0;el('Tm').value=1;mc();});
+  mc();
+
+  // Experiment 6 limits
+  function lim(){
+    const R=Number(el('Rl').value), eps=Number(el('epsL').value);
+    el('RlVal').textContent='R = '+R.toFixed(2);
+    el('epsLVal').textContent='ε = '+eps.toFixed(2);
+    const residual=(1-R)/(2*eps), hjb=1-1/R;
+    const cs=[0.4,0.8,1.2];
+    const ws=cs.map(c=>Math.exp(-c/eps));
+    const Z=ws.reduce((a,b)=>a+b,0);
+    const p=ws.map(w=>w/Z);
+    let s='<line x1="360" y1="25" x2="360" y2="155" stroke="#192e36"/><text x="360" y="170" text-anchor="middle">0</text>';
+    const scale=45/Math.max(0.5,Math.abs(residual),Math.abs(hjb));
+    function bar(x,v,color,label){
+      const h=Math.abs(v)*scale, y=v>=0?90-h:90;
+      return '<rect x="'+(x-50)+'" y="'+y+'" width="100" height="'+h+'" rx="4" fill="'+color+'"/><text x="'+x+'" y="'+(y-6)+'" text-anchor="middle">'+label+'</text><text x="'+x+'" y="'+(y+h+15)+'" text-anchor="middle">'+v.toFixed(3)+'</text>';
+    }
+    s+=bar(170,residual,Math.abs(R-1)<1e-9?'#0d7a55':'#b4361e','log-weight coeff');
+    s+=bar(540,hjb,Math.abs(R-1)<1e-9?'#0d7a55':'#b4361e','HJB nonlinear coeff');
+    s+='<text x="60" y="210">Normalized path weights for costs (0.4, 0.8, 1.2):</text>';
+    for(let i=0;i<3;i++){
+      const x=160+i*150, h=85*p[i];
+      s+='<rect x="'+x+'" y="'+(300-h)+'" width="60" height="'+h+'" rx="4" fill="#c68130"/><text x="'+(x+30)+'" y="'+(300-h-6)+'" text-anchor="middle">p'+(i+1)+' = '+p[i].toFixed(3)+'</text><text x="'+(x+30)+'" y="314" text-anchor="middle">c='+cs[i]+'</text>';
+    }
+    el('limitPlot').innerHTML=s;
+    el('limitPlot').setAttribute('aria-label','Mismatch residual '+residual.toFixed(3)+' and path weight concentration '+Math.max(...p).toFixed(3));
+    el('limitOut').textContent =
+      'R = '+R.toFixed(2)+', ε = '+eps.toFixed(2)+
+      ' · log-weight leftover (1−R)/(2ε) = '+fmt(residual)+
+      ' · HJB nonlinear leftover 1−1/R = '+fmt(hjb)+
+      ' · matched? '+(Math.abs(R-1)<1e-9?'YES':'NO (construction-level failure)')+
+      ' · p = ['+p.map(v=>v.toFixed(3)).join(', ')+'] · max p = '+fmt(Math.max(...p))+
+      ' · entropy = '+fmt(-p.reduce((a,v)=>a+(v>0?v*Math.log(v):0),0))+
+      ' · ε→0 degeneracy? '+(Math.max(...p)>0.95?'YES (estimator-level too)':'not yet');
+  }
+  ['Rl','epsL'].forEach(id=>el(id).addEventListener('input',lim));
+  el('resetLimit').addEventListener('click',()=>{el('Rl').value=1;el('epsL').value=1;lim();});
+  lim();
+})();
+</script>
+</body>
+</html>
