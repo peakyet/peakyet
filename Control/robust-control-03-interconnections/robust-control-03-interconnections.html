@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Interconnections: signals before fractions</title>
+<link rel="stylesheet" href="../riccati-lab/katex-0.16.22/katex.min.css">
+<link rel="stylesheet" href="../robust-control-shared/lesson.css">
+<script defer src="../riccati-lab/katex-0.16.22/katex.min.js"></script>
+<script defer src="../riccati-lab/katex-0.16.22/auto-render.min.js"></script>
+<script defer src="../robust-control-shared/lesson.js"></script>
+</head>
+<body>
+<nav><a href="../../index.html">← Study notes</a><a href="#ports">Ports</a><a href="#wellposed">Well posed</a><a href="#lft">LFT</a><a href="#internal">Internal stability</a><a href="#hidden">Hidden modes</a><a href="#gp">Generalized plant</a><a href="#exercises">Exercises</a><span class="spacer"></span><a href="../robust-control-02-siso/robust-control-02-siso.html">← Prev</a><a href="../robust-control-04-robust-stability/robust-control-04-robust-stability.html">Next →</a></nav>
+<main>
+<section id="ports">
+<div class="label">Robust control · Chapter 3 · Visual-first lesson</div>
+<h1>Cut the controller out and let the signals speak</h1>
+<p class="lead">A block diagram with a loop is not a recipe for multiplying transfers around a circle. It is a set of simultaneous equations. Cut the controller out, decide which signal is a cause and which is a consequence, and the matrix called \(P\) writes itself.</p>
+
+<h3>What do we already know?</h3>
+<p>Start from the ordinary tracking loop with plant \(G\), controller \(K\), output disturbance \(d\), and measurement noise \(n\). Let the physical output be \(y_p=Gu+d\), and let the controller see the measurement
+\[y=r-y_p-n=r-Gu-d-n,\qquad u=Ky.\]
+This is the book's <em>positive interconnection</em> convention: the corrective sign is already inside the equation for \(y\). The performance error is \(z=e=y_p-r=Gu+d-r\), output minus reference, not the measured error \(r-y\).</p>
+<ol class="walk">
+<li><b>Assign four kinds of port.</b> <em>External causes</em> \(w=(d,n,r)\) cannot be chosen by the controller. <em>Commands</em> \(u\) are the controller outputs, treated as free inputs while the loop is cut. <em>Measurements</em> \(y\) are what the controller can use. <em>Performance variables</em> \(z=e\) define success but are not automatically measured.</li>
+<li><b>Write the equations with the controller removed.</b> From \(z=Gu+d-r\) and \(y=-Gu-d-n+r\),
+\[\begin{bmatrix}z\\y\end{bmatrix}
+=\begin{bmatrix}0&amp;0&amp;-I&amp;G\\-I&amp;-I&amp;I&amp;-G\end{bmatrix}
+\begin{bmatrix}d\\n\\r\\u\end{bmatrix}.\]
+So \(P_{11}=[\,0\;\;0\;\;-I\,]\), \(P_{12}=G\), \(P_{21}=[\,-I\;\;-I\;\;I\,]\), \(P_{22}=-G\).</li>
+<li><b>Close \(u=Ky\) and simplify.</b> Since \(y=-Gu-d-n+r\), we get \(u=-KGu-Kd-Kn+Kr\), or \((I+GK)u=K(r-d-n)\). With \(S=(I+GK)^{-1}\) and \(T=GK(I+GK)^{-1}\),
+\[z=Gu+d-r=-Tr+Sd+Tn-Sr=Sd-Tn-Sr.\]
+The familiar lower LFT emerged from elimination, not from a formula we memorized.</li>
+<li><b>Check the sign.</b> Ordinary negative tracking feedback appears as \(P_{22}=-G\), so the closed-loop denominator is \(I+GK\). Do not add a second minus sign at the interconnection. The convention is \(u=Ky\) everywhere in the book.</li>
+</ol>
+<div class="takeaway"><b>First answer.</b> “Open loop” means open at the chosen controller ports. It can contain sensors, weights, summing junctions, and fixed feedback paths; what matters is that every signal has an owner and the fixed internal equations are already well posed.</div>
+</section>
+
+<section id="wellposed">
+<div class="label">Question 2 · the smallest solvable question</div>
+<h2>Can the instantaneous equations be solved at all?</h2>
+<p>Let the generalized plant have a stabilizable and detectable realization
+\[\dot x=Ax+B_1w+B_2u,\quad z=C_1x+D_{11}w+D_{12}u,\quad y=C_2x+D_{21}w+D_{22}u,\]
+and let the controller be a proper system with matrices \((A_K,B_K,C_K,D_K)\). At one instant the states are already known. Only the direct feedthrough terms are algebraic.</p>
+<ol class="walk">
+<li><b>Isolate the unknowns.</b> Write \(u_0=C_Kx_K\) and \(y_0=C_2x+D_{21}w\). Then
+\[u=u_0+D_Ky,\qquad y=y_0+D_{22}u.\]
+</li>
+<li><b>Put them in one matrix equation.</b> \[\begin{bmatrix}I&amp;-D_K\\-D_{22}&amp;I\end{bmatrix}\begin{bmatrix}u\\y\end{bmatrix}=\begin{bmatrix}u_0\\y_0\end{bmatrix}.\]
+The loop is <em>algebraically well posed</em> iff
+\[M:=\begin{bmatrix}I&amp;-D_K\\-D_{22}&amp;I\end{bmatrix}\text{ is nonsingular},\]
+equivalently \(I-D_{22}D_K\) is nonsingular (Schur complement). For proper rational \(P,K\), this is equivalent to having a proper rational inverse of \(I-P_{22}K\).</li>
+<li><b>Contrast two failures.</b> If \(y=w+2u\) and \(u=y/2\), substituting gives \(y=w+y\): no solution for \(w\ne0\), infinitely many for \(w=0\). That is not instability; it is not a causal system at all. If instead \(\dot x=x+u\), \(y=x\), \(u=0\), then \(D_{22}=0\), so the loop is perfectly well posed, yet \(x(t)=e^tx(0)\) grows. Well-posedness and stability are different questions.</li>
+</ol>
+
+<div class="lab">
+<div class="row"><small>Experiment 1 · one scalar channel, two measurements</small><button id="resetPort" style="margin-left:auto">Reset</button></div>
+<p>Take \(z=w+2u\) and \(y=\begin{bmatrix}3\\5\end{bmatrix}w+\begin{bmatrix}1\\2\end{bmatrix}u\), with row controller \(K=[k_1\;\;k_2]\). The feedback scalar is \(KP_{22}=k_1+2k_2\). Move the gains toward the singularity.</p>
+<div class="controls">
+<div class="row"><label for="k1">\(k_1\)</label><input id="k1" type="range" min="0" max="0.5" step="0.005" value="0.1"><output id="k1Val"></output></div>
+<div class="row"><label for="k2">\(k_2\)</label><input id="k2" type="range" min="0" max="0.5" step="0.005" value="0.2"><output id="k2Val"></output></div>
+</div>
+<svg viewBox="0 0 720 320" id="portPlot" role="img" aria-label="Closed-loop gain versus k2 with a well-posedness singularity"></svg>
+<output id="portOut"></output>
+<p class="figcap">For fixed \(k_1\), \(u\) and \(z\) versus \(k_2\). The dashed vertical line is \(1-(k_1+2k_2)=0\).</p>
+<p><b>Predict.</b> At \(k_1=0.1\), \(k_2=0.2\), what are \(u/w\) and \(z/w\)? What happens as \(k_1+2k_2\to1\)?</p>
+<details><summary>Hint · matrix order matters</summary>\(P_{22}K\) is \(2\times2\) while \(KP_{22}\) is scalar \(0.5\). Both inverse forms agree, but only if you keep the factors in order.</details>
+<details><summary>Worked check</summary>\(u=Ky=K(\begin{bmatrix}3\\5\end{bmatrix}w+\begin{bmatrix}1\\2\end{bmatrix}u)=(1.3w+0.5u)\), so \(u=2.6w\). Then \(z=w+2u=6.2w\). At \(k_1+2k_2=1\) the instantaneous loop has no unique solution. In general
+\[u=K(I-P_{22}K)^{-1}P_{21}w=(I-KP_{22})^{-1}KP_{21}w.\]
+Use the push-through identity, not commutation.</details>
+</div>
+</section>
+
+<section id="lft">
+<div class="label">Question 3 · eliminate signals, then name</div>
+<h2>The lower LFT is just substitution with a new name</h2>
+<p>Start with zero initial state and the cut equations
+\[z=P_{11}w+P_{12}u,\quad y=P_{21}w+P_{22}u,\quad u=Ky.\]</p>
+<ol class="walk">
+<li><b>Eliminate \(u\) into the measurement equation.</b> \(y=P_{21}w+P_{22}Ky\), so
+\[(I-P_{22}K)y=P_{21}w,\qquad y=(I-P_{22}K)^{-1}P_{21}w.\]
+Therefore \(u=K(I-P_{22}K)^{-1}P_{21}w\).</li>
+<li><b>Substitute into the performance output.</b> \[z=\bigl(P_{11}+P_{12}K(I-P_{22}K)^{-1}P_{21}\bigr)w.\]
+Only now name the bracket the <em>lower linear fractional transformation</em>
+\[P\star K:=P_{11}+P_{12}K(I-P_{22}K)^{-1}P_{21}.\]
+It is compact notation for signal elimination, not a new physical operation.</li>
+<li><b>Close the other ports when uncertainty appears.</b> Closing the upper ports gives the <em>upper</em> LFT
+\[\Delta\star P:=P_{22}+P_{21}\Delta(I-P_{11}\Delta)^{-1}P_{12}.\]
+Chapters 4–8 use this to put uncertainty around the known loop.</li>
+<li><b>Check dimensions on an asymmetric scalar case.</b> Take scalar \(w,z,u\), two-component \(y\), \(z=w+2u\), \(y=[3;5]w+[1;2]u\), \(K=[1/10\;\;1/5]\). Then \(u=1.3w+0.5u\), so \(u=2.6w\), \(z=6.2w\). Here \(P_{22}K\) is \(2\times2\) and \(KP_{22}\) is scalar \(0.5\); the identity \(K(I-P_{22}K)^{-1}=(I-KP_{22})^{-1}K\) lets either order work.</li>
+</ol>
+<div class="takeaway"><b>Answer.</b> You never need to guess a block-diagram formula. Assign ports, write the linear equations with the controller cut out, solve for \(y\) and \(u\), then substitute. The resulting transfer is \(P\star K\) by definition.</div>
+</section>
+
+<section id="internal">
+<div class="label">Question 4 · what stabilizes the whole system?</div>
+<h2>Internal stability lives in the joint state matrix</h2>
+<p>Define
+\[\mathcal A:=\begin{bmatrix}A&amp;0\\0&amp;A_K\end{bmatrix}
++\begin{bmatrix}B_2&amp;0\\0&amp;B_K\end{bmatrix}
+\begin{bmatrix}I&amp;-D_K\\-D_{22}&amp;I\end{bmatrix}^{-1}
+\begin{bmatrix}0&amp;C_K\\C_2&amp;0\end{bmatrix}.\]
+Then \(K\) stabilizes \(P\) iff the algebraic loop is well posed and \(\mathcal A\) is Hurwitz. With \(w=0\), every plant and controller initial state must decay exponentially. When \(D_{22}=0\),
+\[\mathcal A=\begin{bmatrix}A+B_2D_KC_2&amp;B_2C_K\\B_KC_2&amp;A_K\end{bmatrix}.\]
+</p>
+<ol class="walk">
+<li><b>Why a stable transfer is not enough.</b> Transfer matrices describe zero-initial-state responses. A pole cancelled between plant and controller disappears from one channel, but the stored state that produced it still evolves.</li>
+<li><b>Inject independent test signals at both controller ports.</b> Let \(u=Kv+v_1\) and \(v=y+v_2\), with \(S_y=(I-P_{22}K)^{-1}\) and \(S_u=(I-KP_{22})^{-1}\). Then
+\[v=S_yP_{21}w+S_yP_{22}v_1+S_yv_2,\qquad
+u=KS_yP_{21}w+S_uv_1+KS_yv_2.\]
+These probes are not extra controller information; they expose every internal channel.</li>
+<li><b>Collect all nine maps.</b> Using \(z=P_{11}w+P_{12}u\) gives the indexed theorem:
+\[\begin{bmatrix}z\\u\\v\end{bmatrix}=
+\begin{bmatrix}
+P\star K &amp; P_{12}(I-KP_{22})^{-1} &amp; P_{12}K(I-P_{22}K)^{-1}\\
+K(I-P_{22}K)^{-1}P_{21} &amp; (I-KP_{22})^{-1} &amp; K(I-P_{22}K)^{-1}\\
+(I-P_{22}K)^{-1}P_{21} &amp; (I-P_{22}K)^{-1}P_{22} &amp; (I-P_{22}K)^{-1}
+\end{bmatrix}
+\begin{bmatrix}w\\v_1\\v_2\end{bmatrix}.\]
+<em>Theorem 3.5/Corollary 3.6:</em> \(K\) stabilizes \(P\) iff \(I-P_{22}K\) has a proper stable inverse and all nine blocks are stable. The realization of this map has state matrix \(\mathcal A\) and is stabilizable/detectable when both \(P\) and \(K\) are, so stability of the transfer map forces \(\mathcal A\) to be Hurwitz. The Hautus step is a proof outline; the elimination above is direct.</li>
+<li><b>Recognize the gang of four.</b> For the tracking loop, the lower-right \(2\times2\) block contains \((I+KG)^{-1}\), \(K(I+GK)^{-1}\), \(-(I+GK)^{-1}G\), \((I+GK)^{-1}\). Stability of \(S\) alone does not cover the other three.</li>
+</ol>
+</section>
+
+<section id="hidden">
+<div class="label">Question 3 · the smallest counterexample</div>
+<h2>A zero transfer can hide two growing states</h2>
+<p>Consider \(\dot x_1=x_1+w,\;\dot x_2=x_2+2w,\;z=2x_1-x_2\). With zero initial state, \(x_1(t)=e^t-1\) and \(x_2(t)=2e^t-2\), so \(z(t)=2(e^t-1)-(2e^t-2)=0\). The transfer \(w\mapsto z\) is identically zero, yet both states grow.</p>
+
+<div class="lab">
+<div class="row"><small>Experiment 2 · transfer invisible, states alive</small><button id="resetHidden" style="margin-left:auto">Reset</button></div>
+<p>Set initial states \(x_1(0)\) and \(x_2(0)\) and a constant input \(w\). Only the combination \(2x_1(0)-x_2(0)\) appears in \(z(t)\); the state norm always grows unless everything is zero.</p>
+<div class="controls">
+<div class="row"><label for="x10">\(x_1(0)\)</label><input id="x10" type="range" min="-1" max="1" step="0.05" value="0"><output id="x10Val"></output></div>
+<div class="row"><label for="x20">\(x_2(0)\)</label><input id="x20" type="range" min="-2" max="2" step="0.05" value="0"><output id="x20Val"></output></div>
+<div class="row"><label for="wIn">input \(w\)</label><input id="wIn" type="range" min="0" max="1" step="0.05" value="1"><output id="wInVal"></output></div>
+</div>
+<svg viewBox="0 0 720 320" id="hiddenPlot" role="img" aria-label="Output and state norm when the transfer is zero"></svg>
+<div class="legend"><span><i style="background:#1f6fb2"></i>z(t) = 2x1 − x2</span><span><i style="background:#d97706"></i>||x(t)||</span></div>
+<output id="hiddenOut"></output>
+<p class="figcap">Time runs from 0 to 3. Even with zero output, the state norm can grow exponentially.</p>
+<p><b>Predict.</b> Set \(x_1(0)=1\), \(x_2(0)=2\), \(w=0\). Is \(z(t)\) zero? Does the state decay?</p>
+<details><summary>Worked check</summary>For \(w=0\), \(x_1(t)=x_1(0)e^t\), \(x_2(t)=x_2(0)e^t\), so \(z=(2x_1(0)-x_2(0))e^t\) and \(\|x\|=\sqrt{x_1(0)^2+x_2(0)^2}\,e^t\). With \((1,2)\), \(z\equiv0\) but \(\|x\|=\sqrt5\,e^t\). With any nonzero \(w\), \(z\) still has no zero-state contribution from \(w\), while the states grow like \(e^t\).</details>
+</div>
+<p>The lesson for \(P\star K\) is sharp: a stable \(w\to z\) channel does not imply \(\mathcal A\) is Hurwitz unless the closed-loop realization is stabilizable and detectable. The open-loop realizations in Theorem 3.5 satisfy those assumptions; the closed-loop performance channel need not.</p>
+</section>
+
+<section id="gp">
+<div class="label">Question 4 · when does a stabilizer exist?</div>
+<h2>Generalized plants: can \(P\) be stabilized by any controller?</h2>
+<p>Not every \(P\) admits a stabilizing \(K\). In the book's Example 3.8, \(P=\begin{bmatrix}1&amp;1/s\\1&amp;1/(s+1)\end{bmatrix}\): the integrator is in \(P_{12}\) but not in \(P_{22}\), so feedback from \(y\) never sees it. Every candidate controller leaves a pole at zero.</p>
+<ol class="walk">
+<li><b>Definition.</b> \(P\) is a <em>generalized plant</em> if at least one proper controller \(K\) stabilizes it.</li>
+<li><b>State-space test (Theorem 3.10).</b> Assume \((A,B_1)\) and \((C_1,A)\) are stabilizable/detectable as needed for \(P\). Then \(P\) is a generalized plant iff \((A,B_2)\) is stabilizable and \((A,C_2)\) is detectable.</li>
+<li><b>Construct a stabilizer.</b> Pick \(F,L\) such that \(A+B_2F\) and \(A+LC_2\) are Hurwitz. The observer-based controller is
+\[\dot x_K=(A+B_2F+LC_2+LD_{22}F)x_K-Ly,\qquad u=Fx_K.\]
+With \(e=x-x_K\), direct subtraction gives
+\[\dot x=(A+B_2F)x-B_2Fe,\qquad \dot e=(A+LC_2)e.\]</li>
+<li><b>Why the sign is \(-B_2F\).</b> From \(x_K=x-e\), substitute into \(\dot x=A x+B_2F x_K\): the term is \(-B_2F e\). The joint state matrix is triangular with diagonal blocks \(A+B_2F\) and \(A+LC_2\); its off-diagonal sign does not change the eigenvalues.</li>
+<li><b>Necessity in one line.</b> If \(Ax=\lambda x\) and \(C_2x=0\), then \(\mathcal A[x;0]=\lambda[x;0]\); Hurwitzness forces \(\operatorname{Re}\lambda&lt;0\). Similarly, using a left eigenvector with \(x^*B_2=0\) shows every uncontrollable mode of \((A,B_2)\) must be stable. Together these prove the “only if”.</li>
+<li><b>Input-output test (Theorem 3.12).</b> Let \(K\) be any controller that stabilizes the minimal realization of \(P_{22}\). Then \(P\) is a generalized plant iff that same \(K\) stabilizes \(P\), meaning all nine maps are stable. “Stabilizes \(P_{22}\)” must refer to a minimal or stabilizable/detectable realization, not a possibly nonminimal one inherited from \(P\).</li>
+<li><b>Tracking loop revisited.</b> With a minimal realization of \(G\), \(A=A_G\), \(B_2=B_G\), \(C_2=-C_G\); observability and controllability of \(G\) make it a generalized plant. In transfer form, any \(K\) stabilizing \(-G\) renders all nine blocks stable because \(P_{11},P_{21}\) are constant and \(P_{12}=G\) appears only in \(G(I+KG)^{-1}\) and \(GK(I+GK)^{-1}=I-(I+GK)^{-1}\).</li>
+</ol>
+<div class="takeaway"><b>Answer.</b> Existence of an unrestricted dynamic output-feedback stabilizer is exactly stabilizability from \(B_2\) and detectability through \(C_2\). It does <em>not</em> promise a decentralized, static, low-order, or internally stable controller; those structural restrictions need extra work.</div>
+</section>
+
+<section id="exercises">
+<div class="label">Question 5 and 6 · state it, check it, extend it</div>
+<h2>What have we proved, and what do the three exercises add?</h2>
+<div class="result"><b>In plain words.</b> A feedback interconnection is well posed when its instantaneous equations have a unique solution, and internally stable when every joint plant–controller state decays. The lower LFT is the transfer obtained by solving the equations at zero initial state. If the plant's state can be driven by \(B_2\) and its relevant states can be sensed through \(C_2\), then a stabilizing controller exists; one can be built from a state-feedback gain and an observer.
+<br><br><b>Precise statement.</b> With the realization \((A,\dots,C_2,\dots)\) stabilizable/detectable, \(P\) admits a stabilizing proper controller iff \(M=\begin{bmatrix}I&amp;-D_K\\-D_{22}&amp;I\end{bmatrix}\) is nonsingular and \(\mathcal A\) is Hurwitz. Equivalently, a controller exists iff \((A,B_2)\) is stabilizable and \((A,C_2)\) is detectable. \(K\) stabilizes \(P\) iff \(I-P_{22}K\) has a proper stable inverse and all nine blocks of the internal map are stable.</div>
+
+<h3>Exercise 1 · stable \(P\) and the Youla parameter</h3>
+<ol class="walk">
+<li><b>Reduce the nine maps.</b> For stable \(P\) and \(Q:=K(I-P_{22}K)^{-1}\), solving for \(K\) gives \(K=Q(I+P_{22}Q)^{-1}\). The nine blocks collapse to functions of \(P_{ij}\) and \(Q\), all affine in \(Q\).</li>
+<li><b>Include the well-posedness qualification.</b> The book's “free \(Q\)” needs \(\det(I+D_{22}Q(\infty))\ne0\) when \(P_{22}\) has direct feedthrough. A static counterexample shows why: otherwise the recovered controller or loop has an algebraic singularity. If \(P_{22}\) is strictly proper, every stable proper \(Q\) is admissible.</li>
+<li><b>Both directions.</b> Every stabilizing controller produces a stable proper \(Q=K(I-P_{22}K)^{-1}\); conversely every admissible stable \(Q\) gives a stabilizing \(K\). Testing \(S\) alone is not enough.</li>
+</ol>
+
+<h3>Exercise 2 · which plants are generalized plants?</h3>
+<p>Apply the state-space pair test to four candidate \(P\)'s. Three pass; one fails because an integrator appears in \(P_{12}\) but not in \(P_{22}\). Merely listing poles is insufficient: a rank-two residue of the integrator creates an uncontrollable-from-\(B_2\) direction.</p>
+
+<h3>Exercise 3 · the interconnection of Figure 23, with a decentralized controller</h3>
+<ol class="walk">
+<li><b>Derive the open interconnection without dropping matrix order.</b> Write each signal equation first, stack the outputs as \((z,y_1,y_2)\) and inputs as \((w,u_1,u_2)\), and eliminate only fixed internal feedback paths. The resulting \(P\) is MIMO even when each physical block is scalar.</li>
+<li><b>Keep the diagonal information structure.</b> A decentralized controller has \(u_1=K_1y_1\), \(u_2=K_2y_2\). The unrestricted state-space theorem produces an observer controller, not automatically a diagonal one. Set \(K_2=1\) and design \(K_1\) as a sixth-order observer stabilizing the remaining loop; both diagonal entries together genuinely satisfy the required information pattern.</li>
+<li><b>Correct the observer sign.</b> For \(e=x-x_K\), the upper-right block is \(-B_2F\), not \(+B_2F\). The printed plus sign does not change the eigenvalue conclusion, but it is inconsistent with those coordinates.</li>
+<li><b>Check physical closure.</b> Build the joint state matrix from the actual wiring and compare with \(\mathcal A\); verify all nine maps by injecting independent signals at the ports rather than trusting a cancelled transfer. For the worked numerical design the closed-loop spectral abscissa is \(-0.1902\), the Bode peak is \(27.84\) dB at \(1.2535\) rad/s, and the DC performance gain is zero to numerical precision.</li>
+</ol>
+
+<h3>Check yourself · drop detectability</h3>
+<p>Take \(P\) with \(A=\operatorname{diag}(1,-1)\), \(B_2=[0;1]\), \(C_2=[0\;\;0]\), \(D_{22}=0\). Is \(P\) a generalized plant? What if \(C_2=[1\;\;0]\) instead?</p>
+<details><summary>Answer</summary>In the first case the unstable state \(x_1\) is neither driven by \(u\) nor seen by \(y\). Any controller leaves \(x_1(t)=e^tx_1(0)\), so no stabilizer exists. With \(C_2=[1\;\;0]\), the unstable state is measured; choose \(u=-2x_1\) (or an observer-based form) and the unstable block is stabilized, so the pair is detectable and a stabilizer exists. This is the content of the \((A,B_2),(A,C_2)\) state-space test.</details>
+
+<h3>What we used, and why</h3>
+<ul>
+<li><b>Signal ownership</b> gave the cut plant \(P\) without guessing signs.</li>
+<li><b>The feedthrough matrix \(M\)</b> separated algebraic well-posedness from dynamic stability.</li>
+<li><b>Elimination</b> produced the lower and upper LFTs and explained matrix order.</li>
+<li><b>The joint state matrix \(\mathcal A\)</b> defined internal stability and exposed why a transfer test alone is insufficient.</li>
+<li><b>Port injections</b> generated the nine internal maps and the gang of four.</li>
+<li><b>Stabilizability/detectability</b> gave existence of a controller and the observer construction, with the decentralized exercise showing a structural restriction beyond existence.</li>
+</ul>
+<p class="route"><b>Next stop:</b> <a href="../robust-control-04-robust-stability/robust-control-04-robust-stability.html">Robust stability — extract uncertainty ports, prove the imaginary-axis homotopy, and meet the structured singular value.</a></p>
+</section>
+</main>
+<footer>Source: C. Scherer, <em>Theory of Robust Control</em>, chapter 3; rewritten visual-first from the project note <a href="robust-control-03-interconnections.pdf">PDF</a>.</footer>
+
+<script>
+window.addEventListener("DOMContentLoaded", function () {
+  const $ = L.el, fmt = L.fmt;
+
+  /* port lab */
+  const k1 = $("k1"), k2 = $("k2");
+  if (k1) {
+    const q1 = L.q("k1"), q2 = L.q("k2");
+    if (q1 !== null) k1.value = q1;
+    if (q2 !== null) k2.value = q2;
+    function drawPort() {
+      const a = Number(k1.value), b = Number(k2.value);
+      $("k1Val").textContent = fmt(a, 3);
+      $("k2Val").textContent = fmt(b, 3);
+      const alpha = a + 2 * b;
+      const den = 1 - alpha;
+      const xmin = 0, xmax = 0.5, ymin = -8, ymax = 8;
+      const X = v => 60 + (v - xmin) / (xmax - xmin) * 630;
+      const Y = v => 275 - (L.clamp(v, ymin, ymax) - ymin) / (ymax - ymin) * 240;
+      let s = '<rect x="60" y="35" width="630" height="240" fill="#fff" stroke="#d7ded9"/>';
+      s += '<line x1="60" x2="690" y1="' + Y(0) + '" y2="' + Y(0) + '" stroke="#b9c6bf"/>';
+      [-8, -4, 0, 4, 8].forEach(v => {
+        s += '<line x1="60" x2="690" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="#eef2ee"/>';
+        s += '<text x="52" y="' + (Y(v) + 4) + '" text-anchor="end">' + v + "</text>";
+      });
+      for (let bv = 0; bv <= 0.5; bv += 0.1) {
+        s += '<line x1="' + X(bv) + '" x2="' + X(bv) + '" y1="35" y2="275" stroke="#eef2ee"/>';
+        s += '<text x="' + X(bv) + '" y="292" text-anchor="middle">' + fmt(bv, 1) + "</text>";
+      }
+      s += '<text x="375" y="312" text-anchor="middle">k2</text>';
+      const pole = (1 - a) / 2;
+      if (pole >= 0 && pole <= 0.5) {
+        s += '<line x1="' + X(pole) + '" x2="' + X(pole) + '" y1="35" y2="275" stroke="#c0392b" stroke-dasharray="5 4"/>';
+        s += '<text x="' + (X(pole) + 5) + '" y="50" fill="#c0392b">singular</text>';
+      }
+      function curve(which) {
+        const pts = [];
+        for (let i = 0; i <= 300; i++) {
+          const bv = i / 300 * 0.5;
+          const d = 1 - (a + 2 * bv);
+          const uval = (3 * a + 5 * bv) / d;
+          const val = which === "u" ? uval : 1 + 2 * uval;
+          const clipped = Math.abs(d) < 1e-4 ? (d >= 0 ? 1e6 : -1e6) : val;
+          pts.push([X(bv), Y(clipped)]);
+        }
+        return L.poly(pts);
+      }
+      s += '<path d="' + curve("u") + '" fill="none" stroke="#1f6fb2" stroke-width="2.2"/>';
+      s += '<path d="' + curve("z") + '" fill="none" stroke="#d97706" stroke-width="2.2"/>';
+      s += '<circle cx="' + X(b) + '" cy="' + Y(Math.abs(den) < 1e-4 ? 0 : (3 * a + 5 * b) / den) + '" r="5" fill="#1f6fb2"/>';
+      $("portPlot").innerHTML = s;
+      const u = Math.abs(den) < 1e-4 ? NaN : (3 * a + 5 * b) / den;
+      const z = Math.abs(den) < 1e-4 ? NaN : 1 + 2 * u;
+      $("portOut").textContent =
+        "u/w = " + fmt(u, 4) + ",  z/w = " + fmt(z, 4) + "   (1 - (k1+2k2) = " + fmt(den, 4) + ")" +
+        (Math.abs(den) < 1e-4 ? "  -> algebraic singularity: not well posed" : "");
+    }
+    k1.addEventListener("input", drawPort); k2.addEventListener("input", drawPort);
+    $("resetPort").addEventListener("click", function () { k1.value = 0.1; k2.value = 0.2; drawPort(); });
+    drawPort();
+  }
+
+  /* hidden mode lab */
+  const x10 = $("x10"), x20 = $("x20"), wIn = $("wIn");
+  if (x10) {
+    const q10 = L.q("x10"), q20 = L.q("x20"), qw = L.q("w");
+    if (q10 !== null) x10.value = q10;
+    if (q20 !== null) x20.value = q20;
+    if (qw !== null) wIn.value = qw;
+    function drawHidden() {
+      const a = Number(x10.value), b = Number(x20.value), w = Number(wIn.value);
+      $("x10Val").textContent = fmt(a, 2);
+      $("x20Val").textContent = fmt(b, 2);
+      $("wInVal").textContent = fmt(w, 2);
+      const ts = [];
+      for (let i = 0; i <= 200; i++) ts.push(3 * i / 200);
+      function zt(t) { return (2 * a - b) * Math.exp(t); }
+      function nt(t) {
+        const x1 = (a + w) * Math.exp(t) - w;
+        const x2 = (b + 2 * w) * Math.exp(t) - 2 * w;
+        return Math.hypot(x1, x2);
+      }
+      let zmax = 0, nmax = 0;
+      ts.forEach(t => { zmax = Math.max(zmax, Math.abs(zt(t))); nmax = Math.max(nmax, nt(t)); });
+      const xmax = 3, ymin = -Math.max(1, zmax * 1.05), ymax = Math.max(1, nmax * 1.05);
+      const half = Math.max(Math.abs(ymin), ymax);
+      const X = t => 60 + t / xmax * 630;
+      const Y = v => 155 - v / half * 110;
+      let s = '<rect x="60" y="35" width="630" height="240" fill="#fff" stroke="#d7ded9"/>';
+      s += '<line x1="60" x2="690" y1="' + Y(0) + '" y2="' + Y(0) + '" stroke="#b9c6bf"/>';
+      s += '<line x1="60" x2="60" y1="35" y2="275" stroke="#b9c6bf"/>';
+      [-1, -0.5, 0, 0.5, 1].forEach(v => {
+        const yy = Y(v * half);
+        s += '<text x="52" y="' + (yy + 4) + '" text-anchor="end">' + fmt(v * half, 1) + "</text>";
+      });
+      [0, 1, 2, 3].forEach(t => {
+        s += '<text x="' + X(t) + '" y="292" text-anchor="middle">' + t + "</text>";
+      });
+      s += '<text x="375" y="312" text-anchor="middle">time t</text>';
+      const pz = ts.map(t => [X(t), Y(zt(t))]);
+      const pn = ts.map(t => [X(t), Y(nt(t))]);
+      s += '<path d="' + L.poly(pz) + '" fill="none" stroke="#1f6fb2" stroke-width="2.4"/>';
+      s += '<path d="' + L.poly(pn) + '" fill="none" stroke="#d97706" stroke-width="2.4"/>';
+      $("hiddenPlot").innerHTML = s;
+      $("hiddenOut").textContent =
+        "w->z transfer = 0; z(t) = (2 x1(0) - x2(0)) e^t,  ||x(t)|| grows with e^t whenever (x1(0),x2(0),w) != 0" +
+        "\nz(3) = " + fmt(zt(3), 3) + ",  ||x(3)|| = " + fmt(nt(3), 3) +
+        (Math.abs(2 * a - b) < 1e-9 && (Math.abs(a) + Math.abs(b) + Math.abs(w) > 1e-9) ?
+          "  -> output is zero but the state is unstable" : "");
+    }
+    x10.addEventListener("input", drawHidden);
+    x20.addEventListener("input", drawHidden);
+    wIn.addEventListener("input", drawHidden);
+    $("resetHidden").addEventListener("click", function () {
+      x10.value = 0; x20.value = 0; wIn.value = 1; drawHidden();
+    });
+    drawHidden();
+  }
+});
+</script>
+</body>
+</html>

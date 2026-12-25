@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Youla Parametrization: design the closed loop first</title>
+<link rel="stylesheet" href="../riccati-lab/katex-0.16.22/katex.min.css">
+<link rel="stylesheet" href="../robust-control-shared/lesson.css">
+<script defer src="../riccati-lab/katex-0.16.22/katex.min.js"></script>
+<script defer src="../riccati-lab/katex-0.16.22/auto-render.min.js"></script>
+<script defer src="../robust-control-shared/lesson.js"></script>
+</head>
+<body>
+<nav><a href="../../index.html">← Study notes</a><a href="#stable">Stable plant</a><a href="#matching">Model matching</a><a href="#factors">Coprime factors</a><a href="#unstable">Unstable plant</a><a href="#matrix">Matrix convention</a><a href="#observer">Observer construction</a><a href="#exercises">Exercises</a><a href="#check">Check</a><span class="spacer"></span><a href="../robust-control-08-robust-performance-synthesis/robust-control-08-robust-performance-synthesis.html">← Prev</a><a href="../robust-control-10-outlook/robust-control-10-outlook.html">Next →</a></nav>
+<main>
+<section id="stable">
+<div class="label">Robust control · Chapter 9 · Visual-first lesson</div>
+<h1>Choose the closed loop; recover the controller second</h1>
+<p class="lead">Tuning controller coefficients has an awkward side effect: a small change can move a closed-loop pole into the right half-plane. What if we choose a <em>stable transfer function</em> instead, and let the controller follow automatically? For a stable scalar plant, that stable transfer is the reference-to-control map \(Q\).</p>
+
+<h3>What do we already know?</h3>
+<p>Let \(g\) be proper and stable. Use ordinary negative-feedback tracking:
+\[e=r-y,\qquad u=ke,\qquad y=gu.\]
+Lower-case symbols are scalar transfer functions. A transfer is in \(\mathcal{RH}_\infty\) when it is real-rational, proper, and has all poles strictly in the open left half-plane. “Stable” always has that strict meaning here.</p>
+<ol class="walk">
+<li><b>Solve the loop for the physical map \(Q\).</b> Eliminating signals,
+\[u=k(r-gu)\quad\Longrightarrow\quad u=\frac{k}{1+gk}r.\]
+Give the closed-loop reference-to-control map a name:
+\[Q:=\frac{k}{1+gk}=T_{ur}.\]
+Internal stability requires this map to be stable. Now solve for \(k\) instead of guessing it:
+\[Q(1+gk)=k\quad\Longrightarrow\quad k=\frac{Q}{1-gQ}.\]
+This is the stable-plant Youla formula. It is not a trick: we chose the desired reference-to-control map and solved the feedback equations backward.</li>
+<li><b>Check every internal map.</b> Substituting \(k=Q/(1-gQ)\) gives
+\[S:=\frac1{1+gk}=1-gQ,\qquad T:=\frac{gk}{1+gk}=gQ,\qquad kS=Q,\qquad gS=g(1-gQ).\]
+All four are proper and stable because \(g\) and \(Q\) are. The possibly unstable denominator \(1-gQ\) of the controller disappears from the closed-loop maps.</li>
+<li><b>Why four maps, not one?</b> Internal stability must survive independent disturbances at the plant input and measurement:
+\[y=g(u+d_u),\qquad u=k(r-y-d_y).\]
+Elimination gives \(u=Q(r-d_y)-gQd_u\) and \(y=gQ(r-d_y)+g(1-gQ)d_u\). Disturbances cannot expose a hidden unstable input-output mode. Conversely, every proper internally stabilizing controller yields a stable \(Q=k/(1+gk)\) and the algebra recovers the same \(k\). That is why the formula describes <em>all</em> stabilizing controllers, not a clever subfamily.</li>
+<li><b>Check realizability and well-posedness.</b> If \(g\) is strictly proper, every proper stable \(Q\) gives proper \(k\) because \(1-g(\infty)Q(\infty)=1\). If \(g\) has direct feedthrough, require
+\[1-g(\infty)Q(\infty)\ne0.\]
+This keeps the controller inverse proper and the feedback loop free of an algebraic singularity. Do <em>not</em> require \(1-gQ\) to have a stable inverse: that would wrongly exclude stabilizing controllers that are themselves unstable. Example: \(g=1/(s+1)\), \(Q=2\) gives
+\[k=\frac{2(s+1)}{s-1},\qquad S=\frac{s-1}{s+1},\qquad kS=2.\]
+The controller has an unstable pole at \(+1\), but all four internal closed-loop maps are stable. Stabilization concerns the interconnection, not whether the disconnected controller is stable; requiring the controller itself stable is the separate <em>strong stabilization</em> problem.</li>
+</ol>
+<div class="takeaway"><b>First answer.</b> “Free stable \(Q\)” means stability is built into the design coordinates. It does not mean the resulting controller is stable, low order, small gain, or well performing.</div>
+</section>
+
+<section id="matching">
+<div class="label">Question 3 · the running example</div>
+<h2>One parameter, many stable responses</h2>
+<p>Let \(g(s)=1/(s+1)\) and choose
+\[Q_a(s)=\frac{a}{s+a},\qquad a&gt;0.\]
+This is a stable reference-to-control map with DC gain one. The Youla formula gives
+\[k_a(s)=\frac{a(s+1)}{s(s+a+1)},\]
+while the closed-loop maps are immediate:
+\[T_a(s)=\frac{a}{(s+1)(s+a)},\qquad S_a(s)=1-T_a(s).\]
+For \(a=1\), \(k_1=(s+1)/(s(s+2))\) and \(T_1=1/(s+1)^2\). The controller contains an integrator, yet its feedback interconnection is internally stable. A unit reference step gives \(y(t)=1-(1+t)e^{-t}\), \(e(t)=(1+t)e^{-t}\). We did not tune poles of \(k\) and hope the loop was stable; stability followed from the choice of \(Q\).</p>
+
+<div class="lab">
+<div class="row"><small>Experiment 1 · move the stable parameter Q<sub>a</sub></small><button id="resetQa" style="margin-left:auto">Reset</button></div>
+<p>For \(Q_a=a/(s+a)\), the closed-loop step response is \(y(t)=1+\frac{a}{1-a}e^{-t}+\frac{1}{a-1}e^{-at}\) for \(a\ne1\) (and \(1-(1+t)e^{-t}\) at \(a=1\)). Move \(a\) and watch the fixed plant pole at \(-1\) limit the speed.</p>
+<div class="row"><label for="aa">Parameter \(a\)</label><input id="aa" type="range" min="0.2" max="5" step="0.05" value="1"><output id="aaVal"></output></div>
+<svg viewBox="0 0 720 320" id="qaPlot" role="img" aria-label="Unit-step responses for three stable Youla parameters"></svg>
+<output id="qaOut"></output>
+<p class="figcap">All designs are internally stable by construction. Increasing \(a\) speeds the reference-to-control filter, but the \((s+1)\) factor in \(T_a\) keeps a fixed time scale.</p>
+<p><b>Predict.</b> As \(a\to\infty\), what happens to \(T_a\)? Does the output become arbitrarily fast?</p>
+<details><summary>Hint · factor the denominator</summary>\(T_a=a/((s+1)(s+a))\). If \(a\) is large, the pole at \(-a\) is fast but the pole at \(-1\) remains.</details>
+<details><summary>Worked check</summary>As \(a\to\infty\), \(T_a\to 1/(s+1)\): the fixed plant pole at \(-1\) dominates, so the response approaches \(1-e^{-t}\), not a step at \(t=0\). The controller gain grows with \(a\), but it cannot remove the plant's slow pole from the reference map. At \(a=1\), the response is \(1-(1+t)e^{-t}\); at \(a=2\), it is \(1-2e^{-t}+e^{-2t}\); all are internally stable because \(g\) and \(Q_a\) are stable and \(1-g(\infty)Q_a(\infty)=1\).</details>
+</div>
+
+<h3>Why not simply demand any desired output transfer \(T\)?</h3>
+<p>Since \(T=gQ\), asking for a target \(m\) suggests \(Q=m/g\). That candidate may be unstable or improper. A nonminimum-phase zero of \(g\) becomes an unstable pole of the inverse; a strictly proper \(g\) requires enough target roll-off to keep \(Q\) proper. Youla parametrization does not remove these physical restrictions; it makes them visible. For a stable plant with a right-half-plane zero at \(z\), every stable \(Q\) satisfies
+\[T(z)=g(z)Q(z)=0.\]
+A target \(m(z)\ne0\) cannot be matched exactly while staying in the stable-\(Q\) class. Exercise 1 turns that obstruction into a quantitative error bound.</p>
+</section>
+
+<section id="factors">
+<div class="label">Question 4 · unstable plants</div>
+<h2>Coprime factors: stable pieces that cannot hide a pole</h2>
+<p>The proof that every stable \(Q\) works used the stability of \(g\). If \(g\) is unstable, a stable \(Q\) does not automatically make \(gQ\) and \(g(1-gQ)\) stable. The missing cancellations must be enforced without hiding unstable modes.</p>
+<ol class="walk">
+<li><b>Split one unstable transfer into two stable transfers.</b> Write \(g=n/m\) with \(n,m\) proper and stable. They may have right-half-plane <em>zeros</em>; stability restricts poles, not zeros. Require stable proper \(x,y\) such that
+\[xm+yn=1.\]
+This is a Bézout identity: the pair \(n,m\) has no common noninvertible stable factor. “Coprime” means this stable identity exists, not merely that two numerator polynomials have no common root.</li>
+<li><b>Read the signal meaning.</b> If \(y_{\rm out}=gu\), write \(u=m\xi\), \(y_{\rm out}=n\xi\). Then the Bézout identity gives \(\xi=xu+yy_{\rm out}\). Stable input/output data determine a stable internal factor coordinate. The representation cannot conceal an unstable coordinate behind a common cancellation.</li>
+<li><b>Derive the scalar negative-feedback Youla formula.</b> For any stable proper \(q\), define
+\[a=x-nq,\qquad b=y+mq,\qquad k_q=\frac{b}{a}.\]
+Here \(q\) is a free coordinate around a chosen stabilizer; it is not generally the physical map \(T_{ur}\) used for a stable plant. The key cancellation is
+\[ma+nb=m(x-nq)+n(y+mq)=mx+ny=1.\]
+Consequently
+\[S=ma,\qquad k_qS=mb,\qquad gS=na,\qquad T=nb.\]
+Every internal map is stable and <em>affine in \(q\)</em>. Require \(a\) not identically zero, \(k_q\) proper, and a well-posed feedback interconnection. The controller denominator \(a\) need not have a stable inverse.</li>
+<li><b>Both directions.</b> An arbitrary stabilizing \(k\) gives
+\[q=\frac{xk-y}{m+nk}=x^2kS+xy(T-S)-y^2gS.\]
+The right-hand side is stable and proper because it is built from stable factors and internally stable loop maps, and substitution recovers \(k\) in the formula above. Thus in the scalar setting we have sufficiency and completeness, not only a clever example.</li>
+<li><b>Beware a bad factorization.</b> For the stable plant \(g=1\), take \(n=m=s/(s+1)\). Both factors are stable and their ratio is one, but they are not coprime over \(\mathcal{RH}_\infty\): if stable \(x,y\) satisfied \(xm+yn=1\), evaluating at \(s=0\) would give \(0=1\). The external data \(u=y_{\rm out}=1\) would require \(\xi=(s+1)/s\), which is not stable. The common zero on the stability boundary concealed a nonstable factor coordinate. “Choose any stable numerator and denominator” is not enough.</li>
+</ol>
+</section>
+
+<section id="unstable">
+<div class="label">Question 3 · one unstable plant worked completely</div>
+<h2>Move within the stabilizing family without crossing a pole</h2>
+<p>Take \(g=1/(s-1)\). Choose
+\[n=\frac{1}{s+1},\qquad m=\frac{s-1}{s+1},\qquad x=1,\qquad y=2.\]
+Both factors are stable and proper, and \(m+2n=1\). The unstable plant pole is represented by the zero of \(m\) at \(+1\). The full stabilizing family is</p>
+\[k_q=\frac{2+((s-1)/(s+1))q}{1-q/(s+1)}.\]
+<p>At \(q=0\), \(k_0=2\) and the closed-loop pole is \(-1\). At \(q=1\),
+\[k_1=\frac{3s+1}{s},\qquad S=\frac{s(s-1)}{(s+1)^2},\qquad T=\frac{3s+1}{(s+1)^2}.\]
+The closed-loop poles are both \(-1\). The controller now has integral action and the step-tracking error tends to zero. Notice \(S(1)=0\): that zero cancels the unstable pole in \(gS\) within the internally stabilized interconnection. The coprime identity guarantees the relevant internal maps are stable; merely inspecting a simplified \(T\) would not supply that guarantee.</p>
+
+<div class="lab">
+<div class="row"><small>Experiment 2 · move the coprime parameter q</small><button id="resetQu" style="margin-left:auto">Reset</button></div>
+<p>For constant \(q\in[0,1]\), the closed-loop reference map is
+\[T_q(s)=\frac{(2+q)s+(2-q)}{(s+1)^2},\]
+whose unit-step response is \(y(t)=2-q+(q-2)e^{-t}+2qt\,e^{-t}\). The steady value is \(2-q\); only the \(q=1\) member removes the steady error.</p>
+<div class="row"><label for="qq">Parameter \(q\)</label><input id="qq" type="range" min="0" max="1" step="0.01" value="1"><output id="qqVal"></output></div>
+<svg viewBox="0 0 720 320" id="quPlot" role="img" aria-label="Step responses of the unstable-plant coprime family"></svg>
+<output id="quOut"></output>
+<p class="figcap">Every \(q\in[0,1]\) gives a stable closed loop. The dashed line is the reference value one; \(q=1\) adds integral action and removes steady-state error.</p>
+<p><b>Predict.</b> At \(q=0\), what is the final output for a unit step? Is the loop stable? At \(q=0.5\), what is the steady error?</p>
+<details><summary>Worked check</summary>At \(q=0\), \(T_0=2/(s+1)\) and \(y(t)=2(1-e^{-t})\): final value 2, stable but not unity tracking. At \(q=0.5\), \(T_{0.5}=(2.5s+1.5)/(s+1)^2\), final value \(2-q=1.5\): steady error \(-0.5\). At \(q=1\), \(y(t)=1-e^{-t}+2te^{-t}\to1\). All three are internally stable because \(m a+n b=1\) for every \(q\); changing \(q\) changes the response, not the cancellation guarantee.</details>
+</div>
+</section>
+
+<section id="matrix">
+<div class="label">Question 4 · the book's matrix formulas</div>
+<h2>A switch of sign convention, then the matrix Youla formula</h2>
+<p>The scalar derivations above use \(e=r-y\), negative tracking. The algebraic theorem in the book uses <em>positive interconnection</em>:
+\[y=Gu+d_y,\qquad u=Ky+d_u.\]
+The internal inverse is then \(\begin{bmatrix}I&amp;-K\\-G&amp;I\end{bmatrix}^{-1}\) and the characteristic expression is \(I-GK\). A negative-feedback controller corresponds to \(K=-k\) when connected directly to the plant output with zero reference. Never move the minus sign silently:
+\[Q_-=\frac{k}{1+gk},\quad k=\frac{Q_-}{1-gQ_-};\qquad
+Q_+=\frac{K}{1-GK},\quad K=\frac{Q_+}{1+GQ_+}\]
+for a stable scalar plant.</p>
+<ol class="walk">
+<li><b>Double coprime factorization.</b> Let \(G\) have \(m\) inputs and \(p\) outputs. Stable matrices form the data
+\[G=NM^{-1}=\tilde M^{-1}\tilde N,\qquad
+\begin{bmatrix}\tilde X&amp;-\tilde Y\\-\tilde N&amp;\tilde M\end{bmatrix}
+\begin{bmatrix}M&amp;Y\\N&amp;X\end{bmatrix}=I.\]
+Here \(M,\tilde X\) are \(m\times m\), \(\tilde M,X\) are \(p\times p\), \(N,\tilde N\) are \(p\times m\), and \(Y,\tilde Y\) are \(m\times p\). The identity packages several Bézout equations; for example \(\tilde XM-\tilde YN=I\) and \(\tilde NM=\tilde MN\). The latter is compatibility, not a claim that either product equals \(G\).</li>
+<li><b>Matrix Youla parametrization (Theorem 9.13).</b>
+\[K_Q=(\tilde X+Q\tilde N)^{-1}(\tilde Y+Q\tilde M),\qquad Q\in\mathcal{RH}_\infty,\]
+with compatible \(m\times p\) parameter and invertible denominator. In the proper LTI setting keep the well-posedness/properness condition. At \(Q=0\) this returns the chosen stabilizer \(\tilde X^{-1}\tilde Y\).</li>
+<li><b>Why it works: the same Bézout identity.</b> The perturbed pair satisfies
+\[(\tilde X+Q\tilde N)M-(\tilde Y+Q\tilde M)N=I.\]
+That fixed identity is the matrix replacement for \(ma+nb=1\). Expanding the internal closed-loop inverse gives the affine formula
+\[\begin{bmatrix}I&amp;-K_Q\\-G&amp;I\end{bmatrix}^{-1}
+=
+\begin{bmatrix}M\tilde X&amp;M\tilde Y\\N\tilde X&amp;N\tilde Y+I\end{bmatrix}
++
+\begin{bmatrix}M\\N\end{bmatrix}Q
+\begin{bmatrix}\tilde N&amp;\tilde M\end{bmatrix}.\]
+This is the equation worth recognizing: the controller formula contains an inverse involving \(Q\), but the internally closed system is affine in \(Q\).</li>
+<li><b>Why abstract ring language appears.</b> In the finite-dimensional continuous-time case the ring is \(\mathcal{RH}_\infty\): stable proper rational functions with stable proper inverses as units. Two coprime representations of the same plant differ by such an invertible stable coordinate change. The ring formulation allows other stability meanings and system classes; it is not a prerequisite for the physical stable-plant construction. For LTI realizations, stabilizability and detectability let state feedback and an observer construct the double coprime data.</li>
+<li><b>Convexity and its limits.</b> For matrices and general channels,
+\[T_{zw}(Q)=T_1+T_2QT_3.\]
+If \(Q_a,Q_b\) are stable then \(Q_\theta=(1-\theta)Q_a+\theta Q_b\) is stable and \(T(Q_\theta)=(1-\theta)T(Q_a)+\theta T(Q_b)\). That is the geometry behind convex norm design. It is generally <em>not</em> true that the corresponding controller is \((1-\theta)K_a+\theta K_b\). The unrestricted stable-\(Q\) space is infinite-dimensional; convexity does not give a finite-dimensional program or an attained optimum. Fixed controller order, arbitrary sparsity constraints, and switching implementations generally reintroduce nonconvexity or stability issues. For chapter 8, fixing \(D\) leaves a convex norm objective in \(Q\), but optimizing \(Q\) and \(D\) jointly still couples them nonlinearly.</li>
+</ol>
+</section>
+
+<section id="observer">
+<div class="label">Question 4 · constructive state space</div>
+<h2>Build the affine closed loop with an observer, not a giant matrix</h2>
+<p>Consider the generalized plant with no control-to-measurement feedthrough:
+\[\dot x=Ax+B_1w+B_2u,\qquad z=C_1x+D_{11}w+D_{12}u,\qquad y=C_2x+D_{21}w.\]
+Assume \((A,B_2)\) stabilizable and \((A,C_2)\) detectable. Choose \(F,L\) with \(A+B_2F\) and \(A+LC_2\) Hurwitz. The observer sign is written to match the book:</p>
+\[\dot{\hat x}=A\hat x+B_2u-L(y-C_2\hat x).\]
+<ol class="walk">
+<li><b>Add a stable correction through the innovation.</b> Define \(v=y-C_2\hat x\) and let \(q=Qv\). Then
+\[u=F\hat x+q.\]
+The fixed observer and feedback around the \(Q\)-port form the system \(J\) in \(K=J\star Q\).</li>
+<li><b>Compute the estimation error.</b> Let \(\epsilon=x-\hat x\). Subtracting the observer dynamics gives
+\[\dot\epsilon=(A+LC_2)\epsilon+(B_1+LD_{21})w.\]
+Crucially \(q\) cancels from this equation: both plant and observer know the applied input.</li>
+<li><b>Write the remaining equations in \((x,\epsilon)\).</b>
+\[\dot x=(A+B_2F)x-B_2F\epsilon+B_1w+B_2q,\]
+\[z=(C_1+D_{12}F)x-D_{12}F\epsilon+D_{11}w+D_{12}q,\qquad v=C_2\epsilon+D_{21}w.\]
+The map from \((w,q)\) to \((z,v)\) is stable and has the form
+\[\begin{bmatrix}z\\v\end{bmatrix}=\begin{bmatrix}T_1&amp;T_2\\T_3&amp;0\end{bmatrix}\begin{bmatrix}w\\q\end{bmatrix}.\]
+The bottom-right zero is the whole point: \(q\) does not feed back into its own driving innovation \(v\). Closing \(q=Qv\) gives exactly
+\[z=(T_1+T_2QT_3)w.\]
+This is a constructive explanation of Theorem 9.16's affine formula. The double coprime theorem supplies completeness: varying stable \(Q\) in this observer architecture describes all proper internally stabilizing controllers, not just some.</li>
+<li><b>Feedthrough qualification.</b> If \(y=C_2x+D_{21}w+D_{22}u\), include the known direct term in the observer. The properness condition is \(\det(I+D_{22}Q(\infty))\ne0\); when \(D_{22}=0\) it disappears. Unlike the stable-plant \(Q\) of the first section, this \(Q\) maps <em>innovation to correction</em>, not reference to control.</li>
+</ol>
+</section>
+
+<section id="exercises">
+<div class="label">Question 4 · exercises with corrections</div>
+<h2>H₂ model matching and triangular controllers</h2>
+<h3>Exercise 1 · H₂ model matching, with all steps</h3>
+<ol class="walk">
+<li><b>(a) Closed-loop transfers.</b> Return to negative tracking: \(T_{ur}=k/(1+gk)\), \(T_{yr}=gk/(1+gk)\). The target \(m\) is stable and strictly proper; the controller must be strictly proper. The sign of \(z=y-mr\) does not affect its norm.</li>
+<li><b>(b) The frequency-domain inner product.</b> On strictly proper rational functions without imaginary-axis poles, define
+\[\langle f,h\rangle=\frac{1}{2\pi}\int_{-\infty}^{\infty}f(i\omega)\overline{h(i\omega)}\,d\omega.\]
+Strict properness makes the integral finite. Sesquilinearity and conjugate symmetry follow; if \(\langle f,f\rangle=0\), continuity gives \(f(i\omega)=0\) everywhere, so the rational function is zero. This is an inner product and its norm is the stated frequency-domain 2-norm.</li>
+<li><b>(c) Stable and antistable parts are orthogonal.</b> Partial fractions uniquely split any such function as \(f=f_s+f_u\), with \(f_s\) only left-half-plane poles and \(f_u\) only right-half-plane poles, both strictly proper. Define \(f_u^\sim(s)=\overline{f_u(-\bar s)}\); its poles are in the left half-plane and it equals \(\overline{f_u(i\omega)}\) on the imaginary axis. The product \(f_sf_u^\sim\) has no right-half-plane poles and decays at least as \(1/|s|^2\); closing the imaginary-axis contour to the right gives zero. Hence \(\langle f_s,f_u\rangle=0\). Uniqueness also follows because the intersection of the two pole classes is zero.</li>
+<li><b>(d) Use \(Q\), not direct controller optimization.</b> Since \(T_{yr}=gQ\), every stable \(Q\) gives internal stability. Because \(g\) is proper, a strictly proper \(Q\) makes \(g(\infty)Q(\infty)=0\), so \(k=Q/(1-gQ)\) is strictly proper. Conversely, a strictly proper stabilizing \(k\) gives strictly proper stable \(Q=k/(1+gk)\). Thus the design problem is exactly
+\[\inf_{Q\in\mathcal{RH}_2}\|gQ-m\|_2.\]
+No stability of the controller's denominator inverse is assumed.</li>
+<li><b>(e) Stable inverse: exact matching or a limiting sequence.</b> If \(g^{-1}\) is stable and proper, choose \(Q_*=g^{-1}m\). It is stable and strictly proper, the error is zero, and the controller is \(k_*=g^{-1}m/(1-m)\), proper because \(m\) is strictly proper. Its poles need not all be stable. If \(g^{-1}\) has no unstable poles but is improper, first check whether \(Q_0=g^{-1}m\) is nevertheless strictly proper; improperness of \(g^{-1}\) alone does not rule out attainment. Otherwise choose \(r\) large enough that \(Q_\eta=g^{-1}m/(1+\eta s)^r\) is strictly proper. It is stable and gives \(gQ_\eta=m/(1+\eta s)^r\). On the imaginary axis the low-pass factor has magnitude at most one, tends pointwise to one as \(\eta\to0\), and \(|m((1+i\eta\omega)^{-r}-1)|^2\le4|m|^2\). Dominated convergence gives \(\|gQ_\eta-m\|_2\to0\). Recovering \(k_\eta\) produces almost-optimal stabilizing controllers. Since \(g\ne0\), exact matching uniquely requires \(Q=g^{-1}m\); if that is not strictly proper, the zero infimum is not attained in this controller class.</li>
+<li><b>(f)–(h) A nonminimum-phase zero: project away the impossible part.</b> Assume \(g\) has no zeros on the imaginary axis or at infinity, as in the exercise. Factor \(g=g_ig_o\), where \(g_i\) is inner (\(|g_i(i\omega)|=1\)) and \(g_o,g_o^{-1}\) are stable and proper. The no-zero-at-infinity assumption matters: do not assume a proper stable inverse for an arbitrary strictly proper outer factor. Set \(x=g_oQ\); multiplication by the unit \(g_o\) is a bijection on \(\mathcal{RH}_2\), so
+\[\inf_Q\|gQ-m\|_2=\inf_x\|g_ix-m\|_2=\inf_x\|x-r\|_2,\qquad r=m/g_i.\]
+Split \(r=r_s+r_u\). Orthogonality gives \(\|x-r\|_2^2=\|x-r_s\|_2^2+\|r_u\|_2^2\), so
+\[x_*=r_s,\qquad Q_*=g_o^{-1}r_s,\qquad k_*=\frac{g_o^{-1}r_s}{1-g_ir_s},\qquad
+\inf\|gQ-m\|_2=\|r_u\|_2.\]
+This is <em>H₂ orthogonal projection</em>, not the \(H_\infty\) Nehari-distance problem. The two approximation theories are related, but their distances are not interchangeable.</li>
+<li><b>A concrete projection to check by hand.</b> Choose \(g=(s-1)/(s+1)\) and \(m=1/(s+1)\). The plant is stable but has a zero at \(+1\). Here \(g_i=g\), \(g_o=1\), and
+\[r=\frac{m}{g_i}=\frac{1}{s-1},\qquad r_s=0,\qquad r_u=\frac{1}{s-1}.\]
+Thus \(Q_*=0\), \(k_*=0\), and the best achievable matching-error norm is \(\|r_u\|_2=1/\sqrt2\). Doing nothing is optimal for this particular target and unpenalized H₂ tracking objective: the target lies entirely in the inaccessible antistable component after the inner transformation. This is not a numerical failure and not a general statement that nonminimum-phase plants should not be controlled; it is the exact solution to <em>this</em> objective. For any nonzero stable strictly proper \(Q\),
+\[\|gQ-m\|_2^2=\|Q\|_2^2+\tfrac12&gt;\tfrac12.\]
+This example is also a guard against dropping \(g_i\) from the recovered controller denominator or confusing H₂ projection with H∞ approximation.</li>
+</ol>
+
+<h3>Exercise 2 · triangular controllers and triangular \(Q\)</h3>
+<ol class="walk">
+<li><b>(a) Stable triangular \(P\).</b> Use the book's positive interconnection and the lower block-triangular plant
+\[P=\begin{bmatrix}P_{11}&amp;0\\P_{21}&amp;P_{22}\end{bmatrix}.\]
+Here \(P_{22}\) is the second diagonal subsystem, not the feedback block of the earlier generalized plant. If \(P\) is stable and \(K\) internally stabilizes it, let \(Q=K(I-PK)^{-1}\). Solving gives
+\[K=(I+QP)^{-1}Q=Q(I+PQ)^{-1}.\]
+Products and rational inverses of invertible lower block-triangular matrices preserve the zero upper-right block. Thus lower-triangular \(K\) implies lower-triangular \(Q\), and conversely subject to properness and well-posedness. The formula works without commuting \(P\) and \(Q\); use the push-through identity as written.</li>
+<li><b>(b) What the missing upper-right plant channel means in state space.</b> Take a minimal realization with \(C_1(sI-A)^{-1}B_2=0\). Its Markov parameters give \(C_1A^jB_2=0\) for all \(j\ge0\). The reachable subspace \(\mathcal C_2=\operatorname{span}\{B_2,AB_2,\dots,A^{n-1}B_2\}\) is \(A\)-invariant and every vector in it is invisible to \(C_1A^j\) for all \(j\); hence it lies in the unobservable subspace, not just in \(\ker C_1\). Choose a basis with \(\mathcal C_2\) in the second state block and a complement first. Invariance and invisibility give
+\[A=\begin{bmatrix}A_{11}&amp;0\\A_{21}&amp;A_{22}\end{bmatrix},\quad
+B=\begin{bmatrix}B_{11}&amp;0\\B_{21}&amp;B_{22}\end{bmatrix},\quad
+C=\begin{bmatrix}C_{11}&amp;0\\C_{21}&amp;C_{22}\end{bmatrix},\quad
+D=\begin{bmatrix}D_{11}&amp;0\\D_{21}&amp;D_{22}\end{bmatrix}.\]
+This is a cascade: subsystem 1 may drive subsystem 2, but subsystem 2 cannot drive subsystem 1.</li>
+<li><b>(c) Correct the existence statement before proving it.</b> As printed, the exercise says a specified \(K\) stabilizes \(P\) iff four plant pairs are stabilizable/detectable. That cannot be literal: properties of the plant cannot make every chosen controller stabilizing. The useful correct statement is:
+<div class="takeaway">A lower-triangular internally stabilizing controller <em>exists</em> iff the diagonal pairs \((A_{11},B_{11})\) and \((A_{22},B_{22})\) are stabilizable and the diagonal pairs \((A_{11},C_{11})\) and \((A_{22},C_{22})\) are detectable.</div>
+For a given lower-triangular controller realization, reorder the full closed-loop states as \((x_1,x_1^K,x_2,x_2^K)\). The closed-loop state matrix is lower block triangular; its diagonal blocks are the two local plant/controller closed loops. It is Hurwitz iff both diagonal closed loops are Hurwitz. Necessity follows because each local loop must be stabilizable/detectable; sufficiency follows by constructing local observer-based stabilizers and arranging them triangularly. Off-diagonal terms do not change the eigenvalues of this cascade. This is not a claim that off-diagonal terms never affect general PBH rank tests.</li>
+<li><b>(d) Construct the triangular Youla generator with the missing observer term.</b> Pick block-diagonal gains \(F=\operatorname{diag}(F_1,F_2)\) and \(L=\operatorname{diag}(L_1,L_2)\) stabilizing the diagonal pairs with the sign convention \(A+BF\), \(A+LC\) Hurwitz. The full matrices are lower triangular with Hurwitz diagonals, so are Hurwitz. A second issue in the printed exercise is that its generator has state matrix \(A+BF\), missing the observer term \(LC\) even when \(D=0\). This is not harmless: for \(A=B=C=1\), \(F=L=-2\), its \(Q=0\) controller is \(-4/(s+1)\) and the positive-feedback characteristic polynomial is \(s^2+3\), not Hurwitz. Adding \(LC\) gives \(-4/(s+3)\) and closed-loop polynomial \((s+1)^2\). Use the corrected generator from Theorem 9.16, including plant feedthrough \(D\):
+\[\dot\xi=(A+BF+LC+LDF)\xi+Ly-(B+LD)q,\qquad u=-F\xi+q,\]
+\[v=(C+DF)\xi+y-Dq,\qquad q=Qv,\]
+or in the book's realization notation
+\[Y=\begin{bmatrix}A+BF+LC+LDF&amp;L&amp;-(B+LD)\\-F&amp;0&amp;I\\C+DF&amp;I&amp;-D\end{bmatrix}.\]
+When \(D=0\), only the missing \(LC\) correction remains. For the second diagonal subsystem \(D_{22}=0\) since \(P_{22}\) is strictly proper; the first diagonal block may have feedthrough, so retain \(\det(I+D Q(\infty))\ne0\). The corrected \(Y\) gives \(K=Y\star Q\) and all proper stabilizing controllers with this qualification. To verify stability directly, let \(\epsilon=x+\xi\) and note that \(v=C\epsilon\) in the undisturbed plant loop. Then
+\[\dot\epsilon=(A+LC)\epsilon,\qquad \dot x=(A+BF)x-BF\epsilon+Bq,\]
+the same stable triangular construction as before. This shows exactly why the omitted observer term matters.</li>
+<li><b>(e) Both directions of the triangular correspondence.</b> All four \(Y_{ij}\) are lower block triangular, because their state, input, and output matrices have the cascade pattern. If \(Q\) is lower triangular, then
+\[K=Y_{11}+Y_{12}Q(I-Y_{22}Q)^{-1}Y_{21}\]
+is lower triangular by closure under multiplication, addition, and rational inversion. Conversely, let \(K\) be lower triangular and internally stabilizing. Invert the parametrization in two stages:
+\[Z=Y_{12}^{-1}(K-Y_{11})Y_{21}^{-1},\quad
+Z=Q(I-Y_{22}Q)^{-1}=(I-QY_{22})^{-1}Q,\quad
+Q=(I+ZY_{22})^{-1}Z.\]
+The last identity follows by multiplying \((I-QY_{22})Z=Q\) and rearranging. Matrix factor order matters. Each rational inverse retains the lower-triangular pattern, so \(Z\) and then \(Q\) are triangular. The completeness of the Youla theorem supplies <em>stability</em> of the recovered \(Q\); triangular algebra alone does not prove stability of any inverse used along the way.</li>
+</ol>
+</section>
+
+<section id="check">
+<div class="label">Question 5 and 6 · state it, test it</div>
+<h2>What have we proved, and what should you retain?</h2>
+<div class="result"><b>In plain words.</b> For a stable plant, choosing any stable proper \(Q\) as the reference-to-control map gives an internally stabilizing controller by \(k=Q/(1-gQ)\), and all stabilizing controllers arise this way provided the loop is well posed. For an unstable plant, factor it into coprime stable pieces satisfying a Bézout identity; then the stabilizing controllers are again parametrized affinely by a free stable \(q\). In matrix form the controller is nonlinear in the parameter, but the closed-loop transfer matrix is affine: \(T_{zw}(Q)=T_1+T_2QT_3\). This turns several fixed-performance design problems into convex problems in \(Q\), without making every engineering constraint convex.
+<br><br><b>Precise statement.</b> If \(g=n/m\) with \(n,m\in\mathcal{RH}_\infty\) and \(xm+yn=1\) for \(x,y\in\mathcal{RH}_\infty\), then every proper \(q\in\mathcal{RH}_\infty\) with \(a=x-nq\not\equiv0\) and well-posed \(k_q=(y+mq)/a\) yields stable \(S=ma,\;kS=mb,\;gS=na,\;T=nb\); conversely every stabilizing \(k\) arises from such a \(q\). In the book's positive convention with a double coprime factorization of \(G\), all stabilizing controllers are \(K_Q=(\tilde X+Q\tilde N)^{-1}(\tilde Y+Q\tilde M)\), and the internal closed-loop inverse is affine in \(Q\). The observer-based generator realizes the affine map \(z=(T_1+T_2QT_3)w\) with \(D_{22}=0\) and requires \(\det(I+D_{22}Q(\infty))\ne0\) when feedthrough is present.</div>
+
+<table>
+<thead><tr><th>Setting</th><th>Meaning and formula</th></tr></thead>
+<tbody>
+<tr><td>Stable scalar plant, negative tracking</td><td>\(Q=T_{ur}\); \(k=Q/(1-gQ)\); \(S=1-gQ\), \(T=gQ\).</td></tr>
+<tr><td>Unstable scalar plant, negative tracking</td><td>Use \(g=n/m\), \(xm+yn=1\); \(k=(y+mq)/(x-nq)\).</td></tr>
+<tr><td>Generalized plant, observer coordinates</td><td>Stable \(Q\) maps innovation to correction; \(T_{zw}=T_1+T_2QT_3\).</td></tr>
+<tr><td>Book's positive interconnection</td><td>Use \(I-GK\), not \(I+G K\); do not import the negative-tracking sign unchanged.</td></tr>
+</tbody>
+</table>
+
+<h3>Check yourself 1 · can a stable parameter produce an unstable controller?</h3>
+<p>Take \(g=1/(s+1)\) and \(Q=2\). Is the closed loop internally stable? Is the controller stable? What if \(g\) had direct feedthrough \(g(\infty)=1\) and \(Q(\infty)=1\)?</p>
+<details><summary>Answer</summary>\(k=2(s+1)/(s-1)\) has an unstable pole, while \(S=(s-1)/(s+1)\), \(T=2/(s+1)\), \(kS=2\), and \(gS=2(s-1)/(s+1)^2\) are all stable: the interconnection is internally stable. If \(g(\infty)=1\) and \(Q(\infty)=1\), then \(1-g(\infty)Q(\infty)=0\), so \(k\) is not proper/well posed; the condition \(1-g(\infty)Q(\infty)\ne0\) is essential for direct feedthrough.</details>
+
+<h3>Check yourself 2 · why affine is not the same as controller-linear</h3>
+<p>For \(g=(s-1)/(s+1)\) and \(m=1/(s+1)\), what is the optimal \(H_2\) tracking controller in the stable-\(Q\) class, and what is the minimum error norm?</p>
+<details><summary>Answer</summary>Factor \(g_i=g\), \(g_o=1\), \(r=m/g_i=1/(s-1)\) is entirely antistable, so the projection \(r_s=0\). Hence \(Q_*=0\), \(k_*=0\), and the minimum error is \(\|r_u\|_2=1/\sqrt2\). Doing nothing is optimal for this target because the desired response lies in the part blocked by the right-half-plane zero. Any nonzero stable strictly proper \(Q\) gives error \(\sqrt{\|Q\|_2^2+1/2}&gt;1/\sqrt2\).</details>
+
+<h3>Check yourself 3 · why the triangular generator failed</h3>
+<p>For \(A=B=C=1\), \(F=L=-2\), \(D=0\) in positive interconnection, compare the printed generator \(A+BF\) with the corrected one \(A+BF+LC\). What are the \(Q=0\) controllers and closed-loop polynomials?</p>
+<details><summary>Answer</summary>Printed: state matrix \(A+BF=1-2=-1\), so the \(Q=0\) controller is \(-4/(s+1)\); with the positive interconnection its characteristic polynomial is \(s^2+3\), not Hurwitz. Corrected state matrix \(A+BF+LC=1-2-2=-3\), giving the \(Q=0\) controller \(-4/(s+3)\) and closed-loop polynomial \((s+1)^2\). The missing observer term changes stability, not just notation.</details>
+
+<h3>What we used, and why</h3>
+<ul>
+<li><b>The reference-to-control map \(Q\)</b> changed the design variable from controller coefficients to a stable closed-loop degree of freedom.</li>
+<li><b>All four internal maps</b> proved that stability in \(Q\) is internal, not just one input-output channel.</li>
+<li><b>The coprime Bézout identity</b> extended the construction to unstable plants without hiding unstable poles.</li>
+<li><b>The observer-based construction</b> showed where the bottom-right zero comes from and why the closed-loop map is affine in \(Q\).</li>
+<li><b>H₂ projection</b> and the triangular exercise showed what convexity does and does not buy, with two corrections to the printed formulas.</li>
+</ul>
+<p class="route"><b>Next stop:</b> <a href="../robust-control-10-outlook/robust-control-10-outlook.html">Summary and outlook — bisection, Hamiltonian symmetry, the proof behind the Riccati tests, and what LMI techniques add.</a></p>
+</section>
+</main>
+<footer>Source: C. Scherer, <em>Theory of Robust Control</em>, chapter 9; rewritten visual-first from the project note <a href="robust-control-09-youla.pdf">PDF</a>.</footer>
+
+<script>
+window.addEventListener("DOMContentLoaded", function () {
+  const $ = L.el, fmt = L.fmt;
+
+  const aa = $("aa");
+  if (aa) {
+    const qa = L.q("aa");
+    if (qa !== null) aa.value = qa;
+    function resp(a, t) {
+      if (Math.abs(a - 1) < 1e-7) return 1 - (1 + t) * Math.exp(-t);
+      return 1 + a / (1 - a) * Math.exp(-t) + 1 / (a - 1) * Math.exp(-a * t);
+    }
+    function drawQa() {
+      const a = Number(aa.value);
+      $("aaVal").textContent = fmt(a, 2);
+      const ts = [];
+      for (let i = 0; i <= 300; i++) ts.push(10 * i / 300);
+      const xmin = 0, xmax = 10, ymin = 0, ymax = 1.25;
+      const X = t => 60 + t / xmax * 630;
+      const Y = y => 250 - (y - ymin) / (ymax - ymin) * 215;
+      let s = '<rect x="60" y="35" width="630" height="215" fill="#fff" stroke="#d7ded9"/>';
+      for (let v = 0; v <= 1; v += 0.25) {
+        s += '<line x1="60" x2="690" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="#e7ece8"/>';
+        s += '<text x="52" y="' + (Y(v) + 4) + '" text-anchor="end">' + fmt(v, 2) + "</text>";
+      }
+      [0, 2, 4, 6, 8, 10].forEach(t => {
+        s += '<text x="' + X(t) + '" y="268" text-anchor="middle">' + t + "</text>";
+      });
+      s += '<line x1="60" x2="690" y1="' + Y(1) + '" y2="' + Y(1) + '" stroke="#c0392b" stroke-dasharray="6 4"/>';
+      s += '<text x="378" y="290" text-anchor="middle">time t</text>';
+      [[1, "#90aaa6", 1.4], [2, "#1f6fb2", 1.6], [5, "#d97706", 1.8]].forEach(cfg => {
+        const pts = ts.map(t => [X(t), Y(resp(cfg[0], t))]);
+        s += '<path d="' + L.poly(pts) + '" fill="none" stroke="' + cfg[1] + '" stroke-width="' + cfg[2] + '" opacity="0.45"/>';
+      });
+      const pts = ts.map(t => [X(t), Y(resp(a, t))]);
+      s += '<path d="' + L.poly(pts) + '" fill="none" stroke="#0f766e" stroke-width="2.8"/>';
+      $("qaPlot").innerHTML = s;
+      let peak = 0;
+      ts.forEach(t => peak = Math.max(peak, resp(a, t)));
+      $("qaOut").textContent =
+        "a=" + fmt(a, 2) + ":  T_a(s)=a/((s+1)(s+a)),  controller k_a=a(s+1)/(s(s+a+1))" +
+        "\nstep y(10)=" + fmt(resp(a, 10), 4) + ", peak~" + fmt(peak, 4) +
+        "  (faint curves: a=1, 2, 5). Fixed plant pole at -1 remains.";
+    }
+    aa.addEventListener("input", drawQa);
+    $("resetQa").addEventListener("click", function () { aa.value = 1; drawQa(); });
+    drawQa();
+  }
+
+  const qq = $("qq");
+  if (qq) {
+    const qu = L.q("qq");
+    if (qu !== null) qq.value = qu;
+    function stepU(q, t) {
+      return (2 - q) + (q - 2) * Math.exp(-t) + 2 * q * t * Math.exp(-t);
+    }
+    function drawQu() {
+      const q = Number(qq.value);
+      $("qqVal").textContent = fmt(q, 2);
+      const ts = [];
+      for (let i = 0; i <= 300; i++) ts.push(10 * i / 300);
+      const xmin = 0, xmax = 10, ymin = 0, ymax = 2.2;
+      const X = t => 60 + t / xmax * 630;
+      const Y = y => 250 - (y - ymin) / (ymax - ymin) * 215;
+      let s = '<rect x="60" y="35" width="630" height="215" fill="#fff" stroke="#d7ded9"/>';
+      for (let v = 0; v <= 2; v += 0.5) {
+        s += '<line x1="60" x2="690" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="#e7ece8"/>';
+        s += '<text x="52" y="' + (Y(v) + 4) + '" text-anchor="end">' + fmt(v, 1) + "</text>";
+      }
+      [0, 2, 4, 6, 8, 10].forEach(t => {
+        s += '<text x="' + X(t) + '" y="268" text-anchor="middle">' + t + "</text>";
+      });
+      s += '<line x1="60" x2="690" y1="' + Y(1) + '" y2="' + Y(1) + '" stroke="#c0392b" stroke-dasharray="6 4"/>';
+      s += '<text x="378" y="290" text-anchor="middle">time t</text>';
+      [[0, "#90aaa6"], [0.5, "#d97706"], [1, "#1f6fb2"]].forEach(cfg => {
+        const pts = ts.map(t => [X(t), Y(stepU(cfg[0], t))]);
+        s += '<path d="' + L.poly(pts) + '" fill="none" stroke="' + cfg[1] + '" stroke-width="1.5" opacity="0.45"/>';
+      });
+      const pts = ts.map(t => [X(t), Y(stepU(q, t))]);
+      s += '<path d="' + L.poly(pts) + '" fill="none" stroke="#0f766e" stroke-width="2.8"/>';
+      $("quPlot").innerHTML = s;
+      $("quOut").textContent =
+        "q=" + fmt(q, 2) + ":  T_q(s)=((2+q)s+(2-q))/(s+1)^2,  k_q=(2+((s-1)/(s+1))q)/(1-q/(s+1))" +
+        "\nfinal output = " + fmt(2 - q, 3) + ",  steady error = " + fmt(q - 1, 3) +
+        "  (all q in [0,1] internally stable; q=1 removes steady error)";
+    }
+    qq.addEventListener("input", drawQu);
+    $("resetQu").addEventListener("click", function () { qq.value = 1; drawQu(); });
+    drawQu();
+  }
+});
+</script>
+</body>
+</html>

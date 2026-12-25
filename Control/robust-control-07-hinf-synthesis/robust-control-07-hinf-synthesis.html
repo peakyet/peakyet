@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>H∞ Synthesis: from an energy budget to two Riccati equations</title>
+<link rel="stylesheet" href="../riccati-lab/katex-0.16.22/katex.min.css">
+<link rel="stylesheet" href="../robust-control-shared/lesson.css">
+<script defer src="../riccati-lab/katex-0.16.22/katex.min.js"></script>
+<script defer src="../riccati-lab/katex-0.16.22/auto-render.min.js"></script>
+<script defer src="../robust-control-shared/lesson.js"></script>
+</head>
+<body>
+<nav><a href="../../index.html">← Study notes</a><a href="#signals">Signals</a><a href="#storage">Storage</a><a href="#statefb">State feedback</a><a href="#riccati">Riccati</a><a href="#estimation">Estimation</a><a href="#central">Central controller</a><a href="#example">Worked plant</a><a href="#exercises">Exercises</a><a href="#check">Check</a><span class="spacer"></span><a href="../robust-control-06-robust-performance-analysis/robust-control-06-robust-performance-analysis.html">← Prev</a><a href="../robust-control-08-robust-performance-synthesis/robust-control-08-robust-performance-synthesis.html">Next →</a></nav>
+<main>
+<section id="signals">
+<div class="label">Robust control · Chapter 7 · Visual-first lesson</div>
+<h1>Turn a gain target into a stored-energy certificate</h1>
+<p class="lead">An \(H_\infty\) synthesis routine does not guess controller coefficients until a frequency plot looks good. It answers a yes/no feasibility question: <em>can any internally stabilizing controller keep the worst disturbance-to-performance gain below \(\gamma\)?</em> The surprising part is that the answer reduces to two quadratic matrix equations and one compatibility test.</p>
+
+<h3>What do we already know?</h3>
+<p>Use the generalized plant with positive interconnection \(u=Ky\):
+\[\dot x=Ax+B_1w+B_2u,\qquad z=C_1x+D_{12}u,\qquad y=C_2x+D_{21}w,\]
+with \(D_{11}=D_{22}=0\) for now. The four kinds of signal are: exogenous \(w\) (disturbances, references, noise), command \(u\), measurement \(y\), and penalized output \(z\). Let \(T_{zw}=P\star K\). For an internally stable finite-dimensional LTI system with zero initial state,
+\[\|T_{zw}\|_\infty=\sup_{w\in L_2,\;w\ne0}\frac{\|z\|_2}{\|w\|_2}=\sup_{\omega\in\mathbb R}\sigma_{\max}(T_{zw}(i\omega)).\]
+This bounds energy amplification, not a step-response peak or a probability. Two requirements are distinct: every internal mode decays, and the gain is below \(\gamma\).</p>
+<ol class="walk">
+<li><b>First ask a fixed-system question.</b> Suppose a fixed system \(\dot x=A_cx+B_cw,\;z=C_cx\) has stable \(T_{zw}\). Can we certify \(\|T_{zw}\|_\infty&lt;\gamma\) using a quadratic storage \(V(x)=x^T\Pi x\), \(\Pi=\Pi^T\succ0\)?</li>
+<li><b>Require dissipation.</b> Along every trajectory,
+\[\dot V+z^Tz-\gamma^2w^Tw&lt;0\]
+for every nonzero \((x,w)\). Expanding with \(\dot V=2x^T\Pi(A_cx+B_cw)\) gives the matrix inequality
+\[\begin{bmatrix}A_c^T\Pi+\Pi A_c+C_c^TC_c &amp; \Pi B_c\\ B_c^T\Pi &amp; -\gamma^2I\end{bmatrix}\prec0.\]
+</li>
+<li><b>Read consequences.</b> Setting \(w=0\) gives \(A_c^T\Pi+\Pi A_c\prec0\), so \(A_c\) is Hurwitz. Integrating from \(x(0)=0\) gives \(\|z\|_2^2&lt;\gamma^2\|w\|_2^2\) for every nonzero finite-energy input, and a strict finite-dimensional margin also holds at a slightly smaller \(\gamma'\).</li>
+<li><b>Schur-complement the lower-right block.</b> Since \(-\gamma^2I\prec0\),
+\[A_c^T\Pi+\Pi A_c+C_c^TC_c+\gamma^{-2}\Pi B_cB_c^T\Pi\prec0.\]
+This is a <em>Riccati inequality</em>: the last term is quadratic in the unknown \(\Pi\). The strict Bounded Real Lemma says the converse also holds: stable gain below \(\gamma\) admits a positive quadratic certificate. Sufficiency is the expansion above; necessity is the nontrivial theorem in book §§7.2–7.3.</li>
+</ol>
+
+<h3>A complete scalar check</h3>
+<p>Take \(\dot x=-3x+w,\;z=2x\). Its exact gain is \(\|2/(s+3)\|_\infty=2/3\). With \(\Pi=p&gt;0\), the inequality is
+\[-6p+4+\frac{p^2}{\gamma^2}&lt;0.\]
+At \(\gamma=0.8\), \(p=1\) gives \(-6+4+1/0.64=-0.4375&lt;0\): a certificate works. At \(\gamma=0.6\), the discriminant \(36-16/0.6^2&lt;0\), so the equality has no real roots: \(0.6&lt;2/3\) is impossible, as expected. At \(\gamma=0.8\), the equality roots are \(p_-=0.858680\) and \(p_+=2.981320\). Both solve the same algebraic equation, but
+\[-3+\frac{p_-}{0.8^2}&lt;0,\qquad -3+\frac{p_+}{0.8^2}&gt;0.\]
+Only \(p_-\) is the stabilizing Riccati root: “stabilizing” refers to the matrix \(-3+p/\gamma^2\), not just to the original \(A_c=-3\).</p>
+<div class="takeaway"><b>First answer.</b> A gain bound became a certificate search. It did not become “solve any quadratic and accept any real root.” Root selection and branch stability are part of the feasibility statement.</div>
+</section>
+
+<section id="storage">
+<div class="label">Question 2 · use what we can solve first</div>
+<h2>State feedback: complete two squares</h2>
+<p>Let the controller see the full state and choose \(u=Fx\). To keep the algebra visible, assume the normalized control penalty
+\[D_{12}^TD_{12}=I,\qquad D_{12}^TC_1=0.\]
+Then \(z^Tz=x^TC_1^TC_1x+u^Tu\), with no cross term. Use storage \(V=x^TYx\), \(Y=Y^T\succ0\). Before substituting a feedback law,</p>
+\[\dot V+z^Tz-\gamma^2w^Tw
+=x^T(A^TY+YA+C_1^TC_1)x+2x^TYB_2u+u^Tu+2x^TYB_1w-\gamma^2w^Tw.\]
+<ol class="walk">
+<li><b>Complete the control square.</b> Since \(u^Tu+2x^TYB_2u=\|u+B_2^TYx\|^2-x^TYB_2B_2^TYx\), the control terms become a positive square minus the quadratic term \(YB_2B_2^TY\).</li>
+<li><b>Complete the disturbance square.</b> With negative coefficient \(-\gamma^2\), write
+\[2x^TYB_1w-\gamma^2w^Tw=-\gamma^2\|w-\gamma^{-2}B_1^TYx\|^2+\gamma^{-2}x^TYB_1B_1^TYx.\]
+</li>
+<li><b>Collect.</b> Thus
+\[\dot V+z^Tz-\gamma^2w^Tw=x^T\mathcal R_\gamma(Y)x+\|u+B_2^TYx\|^2-\gamma^2\|w-\gamma^{-2}B_1^TYx\|^2,\]
+where
+\[\mathcal R_\gamma(Y):=A^TY+YA+C_1^TC_1+Y\bigl(\gamma^{-2}B_1B_1^T-B_2B_2^T\bigr)Y.\]
+</li>
+<li><b>Read the signs and choose the actions.</b> The controller eliminates the positive square with \(u=Fx=-B_2^TYx\). The disturbance maximizes the expression by eliminating the negative square. If \(Y\succ0\) and \(\mathcal R_\gamma(Y)\prec0\), the chosen \(F\) gives a strict dissipation certificate and stabilizes the loop. Conversely, any successful \(F\) satisfies \(\mathcal R_\gamma(Y)+(F+B_2^TY)^T(F+B_2^TY)\prec0\), so dropping the nonnegative square gives necessity.</li>
+<li><b>Why use the equality?</b> Riccati algorithms compute a special solution of \(\mathcal R_\gamma(Y)=0\) rather than searching the strict inequality. Under the normalized hypotheses, stabilizability of \((A,B_2)\), and the no-imaginary-axis-unobservable-mode condition, the exact state-feedback test is a stabilizing solution \(Y\succeq0\) of that equality with
+\[A+\bigl(\gamma^{-2}B_1B_1^T-B_2B_2^T\bigr)Y\quad\text{Hurwitz}.\]
+The equality alone gives a non-strict energy bound; the stabilizing branch and hypotheses supply strictness.</li>
+</ol>
+</section>
+
+<section id="riccati">
+<div class="label">Question 4 · what does a solver actually select?</div>
+<h2>The Riccati equation as an invariant-subspace problem</h2>
+<p>For a generic equation \(A^TY+YA+YRY+Q=0\) with symmetric \(R,Q\), define the Hamiltonian matrix
+\[\mathcal H=\begin{bmatrix}A&amp;R\\-Q&amp;-A^T\end{bmatrix}.\]
+The nonlinear equation is equivalent to
+\[\mathcal H\begin{bmatrix}I\\Y\end{bmatrix}=\begin{bmatrix}I\\Y\end{bmatrix}(A+RY).\]
+Indeed its top row is \(A+RY\); its bottom row is \(-Q-A^TY=Y(A+RY)\), using the Riccati equation. If the stable invariant subspace can be written with invertible top block \(U\) as \([U;V]\), then \(Y=VU^{-1}\), and \(A+RY\) is Hurwitz because the subspace was selected from the left-half-plane eigenvalues. Computation uses an ordered Schur method, a Schur solve for the quotient, and a residual check; it avoids explicit inversion.</p>
+<ol class="walk">
+<li><b>Notice \(R\) can be indefinite.</b> In the control equation \(R=\gamma^{-2}B_1B_1^T-B_2B_2^T\). Therefore the following checks are separate:
+<ul>
+<li>no Hamiltonian eigenvalues on the imaginary axis;</li>
+<li>the selected stable subspace has an invertible, numerically usable top block;</li>
+<li>the recovered \(Y\) is symmetric, positive semidefinite, with small residual;</li>
+<li>the specified Riccati stability matrix is Hurwitz.</li>
+</ul>
+</li>
+<li><b>No imaginary eigenvalues is not sufficient for indefinite equations.</b> For \(A=1,\;R=Q=0\), \(\mathcal H=\operatorname{diag}(1,-1)\) has no imaginary eigenvalues, but the stable subspace has \(U=0\), and \(A+RY=1\) cannot be stabilized. Do not carry sign/controllability assumptions from a positive definite theorem to an indefinite equation without checking them.</li>
+<li><b>Why an anti-stabilizing root appears.</b> In the inverse coordinate \(W=Y^{-1}\), multiplying the control ARE on both sides by \(W\) gives
+\[AW+WA^T+\gamma^{-2}B_1B_1^T-B_2B_2^T+WC_1^TC_1W=0.\]
+Its branch matrix is \(A+WC_1^TC_1\), and the ARE implies
+\[A+WC_1^TC_1=-W\bigl(A+(\gamma^{-2}B_1B_1^T-B_2B_2^T)Y\bigr)^TW^{-1}.\]
+The eigenvalues are negated. A stabilizing \(Y\) corresponds to an <em>anti-stabilizing</em> \(W\), with the same physical gain \(F=-B_2^TW^{-1}\). Nothing physical changed stability; only the certificate coordinate changed. If \(Y\) is singular this coordinate is unavailable, which is why the semidefinite formulation is preferred in the final theorem.</li>
+</ol>
+</section>
+
+<section id="estimation">
+<div class="label">Why one Riccati equation is not enough</div>
+<h2>Estimation is dual, but output feedback needs compatibility</h2>
+<p>If \(x\) is not measured, try an observer for \(\dot x=Ax+B_1w,\;z=C_1x,\;y=C_2x+D_{21}w\), with the book's sign convention
+\[\dot{\hat x}=A\hat x+L(C_2\hat x-y),\qquad \hat z=C_1\hat x.\]
+With \(\xi=x-\hat x\), subtraction gives
+\[\dot\xi=(A+LC_2)\xi+(B_1+LD_{21})w,\qquad e=C_1\xi.\]
+Observer design is a state-feedback problem after transposing, with the substitution
+\[(A,B_1,B_2,C_1,D_{12})\mapsto(A^T,C_1^T,C_2^T,B_1^T,D_{21}^T)\]
+and dual normalization \(B_1D_{21}^T=0,\;D_{21}D_{21}^T=I\). The filter ARE is</p>
+\[AX+XA^T+B_1B_1^T+X\bigl(\gamma^{-2}C_1^TC_1-C_2^TC_2\bigr)X=0,\]
+<p>with \(X\succeq0\) and \(A+X(\gamma^{-2}C_1^TC_1-C_2^TC_2)\) Hurwitz. The observer gain is \(L=-XC_2^T\). Appropriate detectability and regularity hypotheses are needed; this is not a formula for arbitrary data.</p>
+<ol class="walk">
+<li><b>Why not combine independent LQG solutions?</b> In LQG the control and filter Riccati equations may be solved independently. At finite \(H_\infty\) bound, the same adversarial input affects both what must be controlled and what can be inferred. Estimation and control must fit inside one performance budget.</li>
+<li><b>State the coupling condition.</b> The extra condition is
+\[\rho(XY)&lt;\gamma^2.\]
+Since \(X,Y\succeq0\), the nonzero eigenvalues of \(XY\) equal those of the symmetric positive semidefinite \(X^{1/2}YX^{1/2}\), so this is equivalent to \(I-\gamma^{-2}X^{1/2}YX^{1/2}\succ0\). It is a strict compatibility margin, not a third Riccati equation and not a replacement for either branch test.</li>
+<li><b>Define the coupling matrix.</b> \[Z=(I-\gamma^{-2}XY)^{-1}.\]
+\(Z\) need not be symmetric. Keep its matrix order exactly as written; \(X\) and \(Y\) do not commute in general.</li>
+</ol>
+<div class="takeaway"><b>Answer.</b> State feedback asks “can I control with perfect information?” Filtering asks “can I estimate what matters?” The coupling test asks whether those two solutions can be assembled at the <em>same</em> bound. Passing both Riccati tests separately is not enough.</div>
+</section>
+
+<section id="central">
+<div class="label">Question 4 · assemble the controller</div>
+<h2>The two-Riccati theorem and the central controller</h2>
+<p>Assume</p>
+<ul>
+<li>\(D_{11}=D_{22}=0\), \(D_{12}^TD_{12}=I\), \(D_{12}^TC_1=0\), \(D_{21}D_{21}^T=I\), \(B_1D_{21}^T=0\);</li>
+<li>\((A,B_2)\) is stabilizable and \((A,C_2)\) is detectable;</li>
+<li>\((A,B_1)\) has no uncontrollable modes on the imaginary axis and \((A,C_1)\) has no unobservable modes there.</li>
+</ul>
+<p>Then a proper LTI controller internally stabilizing \(P\) with \(\|P\star K\|_\infty&lt;\gamma\) exists iff the filter ARE and the control ARE \(\mathcal R_\gamma(Y)=0\) have their specified stabilizing solutions \(X,Y\succeq0\) and \(\rho(XY)&lt;\gamma^2\). With \(Z=(I-\gamma^{-2}XY)^{-1}\), one such controller is</p>
+\[\dot x_K=A_Kx_K+B_Ky,\qquad u=C_Kx_K,\]
+\[A_K=A-ZXC_2^TC_2+\bigl(\gamma^{-2}B_1B_1^T-B_2B_2^T\bigr)Y,\qquad
+B_K=ZXC_2^T,\qquad C_K=-B_2^TY,\qquad D_K=0.\]
+<p>The controller has a realization of the plant's state dimension; transfer-function reduction may lower that order, but minimality is not promised.</p>
+<ol class="walk">
+<li><b>Read it as an observer with a worst-case correction.</b> Set \(F=-B_2^TY\), \(L=-XC_2^T\), and \(\hat A=A+\gamma^{-2}B_1B_1^TY\). The same controller is
+\[\dot{\hat x}=\hat A\hat x+B_2u+ZL(C_2\hat x-y),\qquad u=F\hat x.\]
+It resembles the ordinary observer/state-feedback construction, with two changes: the worst-case drift correction in \(\hat A\), and the coupling factor \(Z\) in the injection gain. Dropping either generally gives a different controller with no guarantee at the requested level. This is not ordinary independent LQG separation.</li>
+<li><b>Take the LQG limit carefully.</b> As \(\gamma\to\infty\), the adversarial terms vanish and \(Z\to I\) when the usual stabilizing LQG solutions exist. The equations reduce to the control and filter Riccati equations of LQG. At finite \(\gamma\), \(X\) and \(Y\) are not automatically stochastic covariances; the derivation is deterministic worst-case energy.</li>
+<li><b>Check the loop you actually connected.</b> For \(D_K=D_{11}=D_{22}=0\),
+\[A_c=\begin{bmatrix}A&amp;B_2C_K\\B_KC_2&amp;A_K\end{bmatrix},\quad
+B_c=\begin{bmatrix}B_1\\B_KD_{21}\end{bmatrix},\quad
+C_c=\begin{bmatrix}C_1&amp;D_{12}C_K\end{bmatrix},\quad D_c=0.\]
+Check <em>all</em> eigenvalues of \(A_c\) before any cancellation, and compute the \(H_\infty\) norm of this realization. A Riccati residual is not a substitute for checking the correct signs, signal ordering, and controller implementation.</li>
+<li><b>General feedthrough.</b> For fixed closed-loop \(z=C_cx+D_cw\), the strict Bounded Real LMI is
+\[\begin{bmatrix}A_c^T\Pi+\Pi A_c+C_c^TC_c &amp; \Pi B_c+C_c^TD_c\\ B_c^T\Pi+D_c^TC_c &amp; D_c^TD_c-\gamma^2I\end{bmatrix}\prec0,\quad \Pi\succ0.\]
+It includes the high-frequency condition \(\|D_c\|&lt;\gamma\). Do not use zero-feedthrough formulas unchanged on arbitrary matrices. General synthesis routines assume stabilizability/detectability, full column rank of \(D_{12}\), full row rank of \(D_{21}\), and appropriate pencil rank conditions. A transparent regularization can add \(\epsilon w_1\) to the state equation, penalize \(\epsilon x,\epsilon u\) in \(z\), and add \(\epsilon w_2\) to \(y\): the controller sees the same measurement and drives the same actuator, the autonomous joint state matrix is unchanged, and for fixed stabilizing \(K\) the augmented norm is at least the original one and converges to it as \(\epsilon\to0\). A strict bound survives for small enough \(\epsilon\); an arbitrary finite \(\epsilon\) changes the optimization problem.</li>
+</ol>
+</section>
+
+<section id="example">
+<div class="label">Question 3 · the smallest informative plant</div>
+<h2>One state, noisy measurement, one scalar disturbance</h2>
+<p>Consider a scalar state with process disturbance \(d\) and measurement noise \(v\):
+\[\dot x=-x+d+u,\qquad y=x+v,\qquad z=\begin{bmatrix}x\\u\end{bmatrix},\qquad w=\begin{bmatrix}v\\d\end{bmatrix}.\]
+Thus
+\[A=-1,\quad B_1=[0\;\;1],\quad B_2=1,\quad C_1=\begin{bmatrix}1\\0\end{bmatrix},\quad
+D_{12}=\begin{bmatrix}0\\1\end{bmatrix},\quad C_2=1,\quad D_{21}=[1\;\;0].\]
+The normalization assumptions hold. Both Riccati equations reduce to
+\[-2a+(\gamma^{-2}-1)a^2+1=0.\]
+The stabilizing root is
+\[a(\gamma)=X=Y=\frac{1}{1+\sqrt{2-\gamma^{-2}}},\qquad \gamma&gt;\frac1{\sqrt2}=\gamma_{\rm Ric}.\]
+Its branch eigenvalue is \(-\sqrt{2-\gamma^{-2}}&lt;0\), verifying root selection, not just substitution.</p>
+<ol class="walk">
+<li><b>Three requests, three answers.</b> At \(\gamma=0.70&lt;1/\sqrt2\), the discriminant is negative: no real stabilizing Riccati root. At \(\gamma=0.72\), both AREs have stabilizing roots \(a=1/(1+\sqrt{2-1/0.72^2})\), but the coupling fails because \(a^2/\gamma^2&gt;1\). At \(\gamma=0.75\), both roots pass, \(a=0.679623\), and \(a^2/\gamma^2=0.821133&lt;1\).</li>
+<li><b>Find the true output-feedback threshold.</b> Coupling requires \(a(\gamma)&lt;\gamma\). At the boundary, \(\gamma+ \gamma\sqrt{2\gamma^{-2}-1}=1\), i.e. \(\gamma+\sqrt{2\gamma^2-1}=1\). Squaring within the relevant interval gives \(\gamma^2+2\gamma-2=0\), so
+\[\gamma_*=\sqrt3-1=0.7320508076\dots\]
+Feasible strict bounds are \(\gamma&gt;\gamma_*\). This is an infimum over proper controllers; the theorem makes no promise of a finite controller at the endpoint.</li>
+<li><b>Write the controller at \(\gamma=0.75\).</b> Substitution gives
+\[A_K=-4.270995,\qquad B_K=3.799590,\qquad C_K=-0.679623,\qquad D_K=0.\]
+So \(K(s)=C_KB_K/(s-A_K)\) has a negative transfer gain; that is the corrective sign inside \(u=Ky\), not a reason to add a second minus sign. The physical closed-loop norm is \(0.749283&lt;0.75\). Requested certificate level and achieved norm are close here, but are not the same number.</li>
+<li><b>What changes near the optimum?</b> As \(\gamma\to\gamma_*^+\), the denominator of \(Z=(1-a^2/\gamma^2)^{-1}\) tends to zero, so \(A_K,B_K\) grow in magnitude. The central controller acquires fast dynamics; demanding nearly optimal performance can be numerically and physically expensive. At \(\gamma\to\infty\), \(a\to\sqrt2-1\), the controller tends to the LQG central controller with \(H_\infty\) norm \(0.921519\) and \(H_2\) norm \(0.696621\). They measure different things.</li>
+<li><b>Compare with exact state measurement.</b> If \(x\) is available, \(u=fx\) gives
+\[\|T_{zd}\|_\infty=\frac{\sqrt{1+f^2}}{1-f}\quad(f&lt;1).\]
+Its squared value minus \(1/2\) equals \((f+1)^2/(2(1-f)^2)\), so the minimum is exactly \(1/\sqrt2\) at \(f=-1\). The noisy-output threshold \(\sqrt3-1\) is larger, making the cost of limited information concrete.</li>
+</ol>
+
+<div class="lab">
+<div class="row"><small>Experiment · three feasibility regimes in one slider</small><button id="resetGam" style="margin-left:auto">Reset</button></div>
+<p>Move the requested bound \(\gamma\). The left panel plots the stabilizing root \(a(\gamma)\) and the line \(a=\gamma\); their intersection is \(\gamma_*=\sqrt3-1\). The right panel plots the coupling ratio \(a^2/\gamma^2\); the feasible region is below one and to the right of the Riccati threshold.</p>
+<div class="row"><label for="gam">Requested bound \(\gamma\)</label><input id="gam" type="range" min="0.65" max="1.5" step="0.002" value="0.75"><output id="gamVal"></output></div>
+<svg viewBox="0 0 720 320" id="gamPlot" role="img" aria-label="Riccati root, coupling ratio, and feasibility versus requested gamma"></svg>
+<div class="legend"><span><i style="background:#1f6fb2"></i>a(γ)</span><span><i style="background:#d97706"></i>line a = γ</span><span><i style="background:#8a4fd0"></i>coupling a²/γ²</span></div>
+<output id="gamOut"></output>
+<p class="figcap">At \(\gamma=0.75\): \(a=0.679623\), coupling \(0.8211\), achieved closed-loop norm \(0.7493\). At \(0.70\): no real Riccati root. At \(0.72\): roots pass, coupling fails.</p>
+<p><b>Predict.</b> What happens between \(0.70\) and \(0.72\)? What about between \(0.72\) and \(0.75\)? Which test fails in each interval?</p>
+<details><summary>Worked check</summary>On \((1/\sqrt2,\sqrt3-1)\approx(0.7071,0.7321)\), both Riccati equations have positive stabilizing roots, but \(a&gt;\gamma\) so \(a^2/\gamma^2&gt;1\): coupling fails. Below \(0.7071\), the discriminant \(2-\gamma^{-2}\) is negative: no real stabilizing Riccati root. Above \(\sqrt3-1\), the coupling passes and the central controller achieves a norm below \(\gamma\). Near \(\gamma_*^+\), \(Z\to\infty\), so controller coefficients become very large; at \(\gamma=0.7321\), \(A_K\approx-1152.16\).</details>
+</div>
+
+<table>
+<thead><tr><th>\(\gamma\)</th><th>\(a\)</th><th>\(a^2/\gamma^2\)</th><th>\(A_K\)</th><th>actual norm</th></tr></thead>
+<tbody>
+<tr><td>0.7321</td><td>0.731867</td><td>0.999365</td><td>-1152.160</td><td>0.732100</td></tr>
+<tr><td>0.75</td><td>0.679623</td><td>0.821133</td><td>-4.270995</td><td>0.749283</td></tr>
+<tr><td>1.00</td><td>0.500000</td><td>0.250000</td><td>-1.666667</td><td>0.860380</td></tr>
+<tr><td>1.20</td><td>0.466721</td><td>0.151270</td><td>-1.692514</td><td>0.885374</td></tr>
+<tr><td>2.00</td><td>0.430501</td><td>0.046333</td><td>-1.774292</td><td>0.910936</td></tr>
+<tr><td>\(\infty\)</td><td>0.414214</td><td>0</td><td>-1.828427</td><td>0.921519</td></tr>
+</tbody>
+</table>
+
+<h3>Use the theorem as a workflow, not a black box</h3>
+<ol class="walk">
+<li><b>Build \(P\) from actual signals and weights.</b> Check dimensions and the feedback sign before solving anything.</li>
+<li><b>Find an infeasible lower bound and a feasible upper bound.</b> For each midpoint, solve both AREs on the specified branches; check residuals, semidefiniteness, and branch stability.</li>
+<li><b>Reject the midpoint if either Riccati test fails or \(\rho(XY)\ge\gamma^2\).</b> Bisection is justified because feasibility is upward closed: if a controller achieves \(\gamma_0\), it achieves every larger bound.</li>
+<li><b>If all tests pass, construct \(K\), check the complete closed-loop poles and actual norm, and lower the feasible upper bound.</b> Stop at a tolerance, not at a singular endpoint.</li>
+<li><b>Inspect engineering behavior.</b> Actuator gains, sensitivity, and time responses matter in addition to the certificate. A weighted energy bound does not guarantee no saturation. Near the boundary, numerical solver difficulty must be reported separately from a mathematical infeasibility certificate.</li>
+</ol>
+</section>
+
+<section id="exercises">
+<div class="label">Deeper readings</div>
+<h2>The energy identity is a game; the central controller is one member of a family</h2>
+<ol class="walk">
+<li><b>Zero-sum game identity.</b> With \(\mathcal R_\gamma(Y)=0\), integrate the squares identity from \(x(0)=\xi\):
+\[\begin{aligned}
+x(T)^TYx(T)-\xi^TY\xi+\int_0^T(\|z\|^2-\gamma^2\|w\|^2)\,dt
+&amp;=\int_0^T\|u+B_2^TYx\|^2\,dt\\
+&amp;\quad-\gamma^2\int_0^T\|w-\gamma^{-2}B_1^TYx\|^2\,dt.
+\end{aligned}\]
+The controller minimizes the payoff with \(u_*=-B_2^TYx\); the disturbance maximizes it with \(w_*=\gamma^{-2}B_1^TYx\). Together they give the stabilization matrix, so the saddle trajectory decays and both inputs have finite energy. For this pair the infinite-horizon payoff is \(\xi^TY\xi\). For arbitrary finite-energy \(w\), the stabilizing \(u_*\) guarantees payoff at most that value. Under the game hypotheses, including observability of \((A,C_1)\), the converse minimax equalities require admissibility arguments; opposite squares alone do not justify swapping infimum and supremum for arbitrary strategies.</li>
+<li><b>Inner systems.</b> The inner-system construction repackages this balance as a lossless channel: an inner stable transfer preserves \(L_2\) energy. It transfers the performance condition to a free stable bounded parameter. It is an exact change of interconnection coordinates, not an extra physical component.</li>
+<li><b>Central means the zero member of a family.</b> Let \(F=-B_2^TY\), \(L=-XC_2^T\), and \(A_K\) as above. Define
+\[K_{\rm par}=\begin{bmatrix}A_K&amp;-ZL&amp;ZB_2\\F&amp;0&amp;I\\-C_2&amp;I&amp;0\end{bmatrix}.\]
+Theorem 7.40 states that every internally stabilizing controller meeting the strict bound has the form
+\[K=K_{\rm par}\star Q_\gamma,\qquad Q_\gamma\in\mathcal{RH}_\infty,\qquad \|Q_\gamma\|_\infty&lt;\gamma.\]
+The lower LFT sends the second output of \(K_{\rm par}\) through \(Q_\gamma\) and returns it at its second input. Its lower-right feedthrough is zero, so the connection is well posed for proper \(Q_\gamma\). Setting \(Q_\gamma=0\) recovers the central controller. The realized order is at most plant order plus parameter order.</li>
+<li><b>Do not confuse parameters.</b> Here the norm-ball parameter makes the <em>performance constraint</em> simple; the physical closed-loop map is generally fractional in it. Chapter 9 uses different coordinates to make the stable closed-loop map affine in an unrestricted stable parameter. Different parametrizations, different convex geometry. Chapter 8 uses each fixed-scaling controller step as an \(H_\infty\) synthesis problem.</li>
+</ol>
+
+<h3>Guide to the eleven exercises (pp. 211–216)</h3>
+<details><summary>Compact mechanisms and proof boundaries</summary>
+<ol>
+<li><b>Symmetry, reality, uniqueness of the stabilizing root.</b> The Hamiltonian graph subspace gives a real symmetric Riccati solution; uniqueness follows from the difference identity and the stabilizing branch.</li>
+<li><b>Hidden unstable modes and rank tests.</b> Stabilizability/detectability of \((A,B_2)\) and \((A,C_2)\) rule out invisible growing modes; the correct PBH rank tests detect them.</li>
+<li><b>LQ value is quadratic and obeys an ARE.</b> Dynamic programming plus quadratic storage yields the Riccati equation; completing the square gives the optimal feedback.</li>
+<li><b>Infinite-horizon value.</b> Monotone convergence of finite-horizon values to the stabilizing solution; the stabilizing branch supplies the limit.</li>
+<li><b>State-feedback norm equality.</b> The squares identity turns \(\mathcal R_\gamma(Y)\prec0\) into a sufficiency proof and the Bounded Real Lemma into necessity.</li>
+<li><b>Strong solution is largest ARI solution (proof outline).</b> The difference identity orders symmetric solutions; the largest one is the strong solution. Technical existence is outlined.</li>
+<li><b>Weak observability hypotheses (proof outline).</b> Unobservable modes on the imaginary axis are excluded in the exact equality characterization; otherwise the ARE characterization can fail.</li>
+<li><b>General control penalties.</b> Cross terms and non-identity \(D_{12}^TD_{12}\) are removed by scaling and completing the square, changing \(B_2,R\) accordingly.</li>
+<li><b>Riccati existence boundary is not always the design boundary.</b> The residual matrix order is derived by subtracting AREs; noncommuting \(2\times2\) data verify branch correspondence.</li>
+<li><b>General ARIs and a correct large-storage argument.</b> The proof uses \(X=X_0+tH\) with \(A^TH+HA=-I\), not \(X_0+tI\); a nonnormal Hurwitz example shows why the naive argument fails.</li>
+<li><b>Unstable zeros become interpolation constraints.</b> Model matching must vanish at right-half-plane zeros of the plant; Pick/interpolation constraints give an exact lower bound, met by a stable proper matching filter.</li>
+</ol>
+<p class="small">Items 6, 7, and endpoint parts of 9 are explicitly proof outlines in the source note; the rest are derived mechanisms.</p>
+</details>
+</section>
+
+<section id="check">
+<div class="label">Question 5 and 6 · state it and test it</div>
+<h2>What have we proved?</h2>
+<div class="result"><b>In plain words.</b> A gain bound below \(\gamma\) is equivalent to a quadratic storage inequality. For state feedback, completing squares turns that inequality into a Riccati inequality whose optimal feedback cancels the positive square. For noisy output feedback one Riccati equation handles control and a dual one handles estimation, but a compatibility test \(\rho(XY)&lt;\gamma^2\) must hold at the same \(\gamma\). When it holds, the central controller combines worst-case state feedback with a coupled observer. Every suboptimal stabilizing controller is a fractional transformation of the central one around a stable norm-ball parameter.
+<br><br><b>Precise statement.</b> Under the normalized assumptions above, a proper LTI controller internally stabilizes \(P\) with \(\|P\star K\|_\infty&lt;\gamma\) iff the control ARE and filter ARE have stabilizing solutions \(Y\succeq0,X\succeq0\) and \(\rho(XY)&lt;\gamma^2\). One such controller is given by the central formulas. The feasible strict bounds form an upward-closed set, so bisection applies. A Riccati residual or controller construction must still be verified on the actual closed-loop realization.</div>
+
+<h3>Check yourself 1 · where does the coupling fail?</h3>
+<p>In the scalar example, \(\gamma=0.72\). Are the two Riccati equations solvable? Does a controller with bound \(0.72\) exist?</p>
+<details><summary>Answer</summary>Both AREs have positive stabilizing roots because \(0.72&gt;1/\sqrt2\approx0.7071\). But the unique root has \(a=1/(1+\sqrt{2-1/0.72^2})\approx0.7896\), and \(a/\gamma\approx1.0967&gt;1\), so \(\rho(XY)=a^2&gt;\gamma^2\). The coupling fails; no controller meeting the bound is certified by the theorem, and \(\gamma_*=0.73205\) confirms \(0.72\) is below the optimum.</details>
+
+<h3>Check yourself 2 · why removing the worst-case drift breaks the controller</h3>
+<p>Take the central controller at \(\gamma=0.75\) but replace the coupled observer correction \(ZL\) by the ordinary LQG injection \(L=-XC_2^T\). What is the danger?</p>
+<details><summary>Answer</summary>At finite \(\gamma\), the adversarial disturbance enters both the state and the measurement, and the filter Riccati equation contains the positive term \(\gamma^{-2}C_1^TC_1\). The coupling factor \(Z\) accounts for the control solution consuming part of the estimation budget. Setting \(Z=I\) ignores that interaction; the resulting controller is no longer the central controller, may destabilize or exceed the bound, and is only justified in the limit \(\gamma\to\infty\) when \(Z\to I\) and the equations reduce to LQG.</details>
+
+<h3>Check yourself 3 · exact state vs noisy output</h3>
+<p>Why is the exact-state optimum \(1/\sqrt2\) smaller than the noisy-output threshold \(\sqrt3-1\)?</p>
+<details><summary>Answer</summary>With full state, \(u=fx\) directly balances state error and effort, giving \(\min_f\sqrt{1+f^2}/(1-f)=1/\sqrt2\) at \(f=-1\). With noisy measurement, the controller must estimate the state from \(y=x+v\) while the same disturbance \(v\) affects the performance budget; the filter equation and coupling condition add a constraint, raising the infimum to \(\sqrt3-1\approx0.7321\).</details>
+
+<h3>What we used, and why</h3>
+<ul>
+<li><b>Dissipation and storage</b> converted a frequency norm bound into a matrix Riccati inequality and explained sufficiency.</li>
+<li><b>Completing squares</b> produced the state-feedback gain with the correct signs and the indefinite Hamiltonian term.</li>
+<li><b>The Hamiltonian invariant subspace</b> explained root selection, branch stability, and the anti-stabilizing inverse coordinate.</li>
+<li><b>The dual filter equation</b> handled estimation, and the coupling test revealed why two separate LQG designs are insufficient.</li>
+<li><b>The central controller and its observer form</b> assembled a usable controller and showed where worst-case drift and injection scaling enter.</li>
+<li><b>The scalar example and bisection</b> separated Riccati failure, coupling failure, and successful synthesis, and showed the cost of near-optimal controllers.</li>
+</ul>
+<p class="route"><b>Next stop:</b> <a href="../robust-control-08-robust-performance-synthesis/robust-control-08-robust-performance-synthesis.html">Robust performance synthesis — alternate scaling analysis with fixed-\(D\) H∞ synthesis, and see why \(D\) changes the certificate while \(K\) changes the plant.</a></p>
+</section>
+</main>
+<footer>Source: C. Scherer, <em>Theory of Robust Control</em>, chapter 7; rewritten visual-first from the project note <a href="robust-control-07-hinf-synthesis.pdf">PDF</a>.</footer>
+
+<script>
+window.addEventListener("DOMContentLoaded", function () {
+  const $ = L.el, fmt = L.fmt;
+
+  function cadd(a, b) { return { re: a.re + b.re, im: a.im + b.im }; }
+  function csub(a, b) { return { re: a.re - b.re, im: a.im - b.im }; }
+  function cmul(a, b) { return { re: a.re * b.re - a.im * b.im, im: a.re * b.im + a.im * b.re }; }
+  function cdiv(a, b) {
+    const d = b.re * b.re + b.im * b.im;
+    return { re: (a.re * b.re + a.im * b.im) / d, im: (a.im * b.re - a.re * b.im) / d };
+  }
+  function achieved(g) {
+    if (!(g > 1e-6)) return NaN;
+    const a = 1 / (1 + Math.sqrt(Math.max(0, 2 - 1 / (g * g))));
+    const Z = 1 / (1 - a * a / (g * g));
+    const AK = -1 - Z * a + (1 / (g * g) - 1) * a;
+    const BK = Z * a, CK = -a;
+    const Ac = [[-1, CK], [BK, AK]];
+    const C0 = x => ({ re: x, im: 0 });
+    const Bc = [[C0(0), C0(1)], [C0(BK), C0(0)]];
+    const Cc = [[C0(1), C0(0)], [C0(0), C0(CK)]];
+    function mm(X, Y) {
+      const Z2 = [[{ re: 0, im: 0 }, { re: 0, im: 0 }], [{ re: 0, im: 0 }, { re: 0, im: 0 }]];
+      for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) for (let k = 0; k < 2; k++)
+        Z2[i][j] = cadd(Z2[i][j], cmul(X[i][k], Y[k][j]));
+      return Z2;
+    }
+    function smax(w) {
+      const M00 = { re: -Ac[0][0], im: w };
+      const M01 = { re: -Ac[0][1], im: 0 };
+      const M10 = { re: -Ac[1][0], im: 0 };
+      const M11 = { re: -Ac[1][1], im: w };
+      const det = csub(cmul(M00, M11), cmul(M01, M10));
+      const inv = [
+        [cdiv(M11, det), cdiv({ re: -M01.re, im: -M01.im }, det)],
+        [cdiv({ re: -M10.re, im: -M10.im }, det), cdiv(M00, det)]
+      ];
+      const T = mm(mm(Cc, inv), Bc);
+      const a00 = cadd(cmul({ re: T[0][0].re, im: -T[0][0].im }, T[0][0]), cmul({ re: T[1][0].re, im: -T[1][0].im }, T[1][0]));
+      const a11 = cadd(cmul({ re: T[0][1].re, im: -T[0][1].im }, T[0][1]), cmul({ re: T[1][1].re, im: -T[1][1].im }, T[1][1]));
+      const a01 = cadd(cmul({ re: T[0][0].re, im: -T[0][0].im }, T[0][1]), cmul({ re: T[1][0].re, im: -T[1][0].im }, T[1][1]));
+      const tr = a00.re + a11.re;
+      const detH = a00.re * a11.re - a00.im * a11.im - (a01.re * a01.re + a01.im * a01.im);
+      const disc = tr * tr - 4 * detH;
+      return Math.sqrt(Math.max(0, (tr + Math.sqrt(Math.max(0, disc))) / 2));
+    }
+    let mx = 0;
+    for (let i = 0; i < 220; i++) {
+      const w = i === 0 ? 1e-5 : 1e-4 * Math.pow(1e7, i / 219);
+      mx = Math.max(mx, smax(w));
+    }
+    return mx;
+  }
+
+  const gam = $("gam");
+  if (gam) {
+    const qg = L.q("gam");
+    if (qg !== null) gam.value = qg;
+    const rich = 1 / Math.sqrt(2), opt = Math.sqrt(3) - 1;
+    function root(g) {
+      if (g <= rich) return null;
+      return 1 / (1 + Math.sqrt(Math.max(0, 2 - 1 / (g * g))));
+    }
+    function drawGam() {
+      const g = Number(gam.value);
+      $("gamVal").textContent = fmt(g, 3);
+      const a = root(g);
+      /* left panel */
+      const gmin = 0.65, gmax = 1.5, ymin = 0, ymax = 1.6;
+      const X = v => 60 + (v - gmin) / (gmax - gmin) * 310;
+      const Y = v => 230 - (v - ymin) / (ymax - ymin) * 190;
+      let s = '<rect x="60" y="40" width="310" height="190" fill="#fff" stroke="#d7ded9"/>';
+      for (let v = 0.6; v <= 1.5; v += 0.2) {
+        s += '<line x1="60" x2="370" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="#e7ece8"/>';
+        s += '<text x="52" y="' + (Y(v) + 4) + '" text-anchor="end">' + fmt(v, 1) + "</text>";
+      }
+      [0.7, 0.8, 1, 1.2, 1.5].forEach(v => {
+        s += '<line x1="' + X(v) + '" x2="' + X(v) + '" y1="40" y2="230" stroke="#e7ece8"/>';
+        s += '<text x="' + X(v) + '" y="252" text-anchor="middle">' + fmt(v, 1) + "</text>";
+      });
+      s += '<line x1="' + X(rich) + '" x2="' + X(rich) + '" y1="40" y2="230" stroke="#b9c6bf" stroke-dasharray="3 3"/>';
+      const pts = [];
+      for (let i = 0; i <= 400; i++) {
+        const gg = gmin + (gmax - gmin) * i / 400;
+        if (gg > rich + 1e-9) pts.push([X(gg), Y(root(gg))]);
+      }
+      s += '<path d="' + L.poly(pts) + '" fill="none" stroke="#1f6fb2" stroke-width="2.4"/>';
+      s += '<line x1="' + X(gmin) + '" x2="' + X(gmax) + '" y1="' + Y(gmin) + '" y2="' + Y(gmax) + '" stroke="#d97706" stroke-width="2"/>';
+      s += '<circle cx="' + X(opt) + '" cy="' + Y(opt) + '" r="4.5" fill="#0f766e"/>';
+      s += '<text x="' + (X(opt) + 7) + '" y="' + (Y(opt) + 16) + '" fill="#0f766e">gamma*</text>';
+      s += '<text x="217" y="275" text-anchor="middle">requested gamma</text>';
+      /* right panel */
+      const X2 = v => 415 + (v - gmin) / (gmax - gmin) * 285;
+      let s2 = '<rect x="415" y="40" width="285" height="190" fill="#fff" stroke="#d7ded9"/>';
+      for (let v = 0; v <= 1.5; v += 0.5) {
+        s2 += '<line x1="415" x2="700" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="#e7ece8"/>';
+        s2 += '<text x="407" y="' + (Y(v) + 4) + '" text-anchor="end">' + fmt(v, 1) + "</text>";
+      }
+      s2 += '<line x1="415" x2="700" y1="' + Y(1) + '" y2="' + Y(1) + '" stroke="#c0392b" stroke-dasharray="5 4"/>';
+      s2 += '<line x1="' + X2(opt) + '" x2="' + X2(opt) + '" y1="40" y2="230" stroke="#0f766e" stroke-dasharray="4 3"/>';
+      const pts2 = [];
+      for (let i = 0; i <= 400; i++) {
+        const gg = gmin + (gmax - gmin) * i / 400;
+        if (gg > rich + 1e-9) {
+          const aa = root(gg);
+          pts2.push([X2(gg), Y(aa * aa / (gg * gg))]);
+        }
+      }
+      s2 += '<path d="' + L.poly(pts2) + '" fill="none" stroke="#8a4fd0" stroke-width="2.4"/>';
+      s2 += '<text x="557" y="275" text-anchor="middle">coupling a^2/gamma^2</text>';
+      let s3 = "";
+      if (a === null) {
+        s3 = "a undefined: no real stabilizing Riccati root";
+      } else {
+        const Z = 1 / (1 - a * a / (g * g));
+        const AK = -1 - Z * a + (1 / (g * g) - 1) * a;
+        const BK = Z * a, CK = -a;
+        const ratio = a * a / (g * g);
+        const norm = ratio < 1 ? achieved(g) : NaN;
+        const feasible = ratio < 1;
+        s += '<circle cx="' + X(g) + '" cy="' + Y(Math.min(a, ymax)) + '" r="5" fill="#1f6fb2" stroke="#fff" stroke-width="2"/>';
+        s2 += '<circle cx="' + X2(g) + '" cy="' + Y(Math.min(ratio, ymax)) + '" r="5" fill="#8a4fd0" stroke="#fff" stroke-width="2"/>';
+        s3 = "gamma=" + fmt(g, 3) + ":  a=" + fmt(a, 5) + ",  a^2/gamma^2=" + fmt(ratio, 5) +
+          (feasible ? "  (feasible)" : "  COUPLING FAILS (a^2/gamma^2 >= 1)") +
+          "\nAK=" + fmt(AK, 4) + ", BK=" + fmt(BK, 4) + ", CK=" + fmt(CK, 4) +
+          (feasible ? ",  achieved norm ~ " + fmt(norm, 6) + " < gamma" : ",  no controller certified");
+      }
+      $("gamPlot").innerHTML = s + s2;
+      if (s3 === "") s3 = "gamma below Riccati threshold";
+      $("gamOut").textContent =
+        "Riccati threshold = 1/sqrt(2) ~ 0.7071,  coupling threshold gamma* = sqrt(3)-1 ~ 0.7321" +
+        "\n" + s3;
+    }
+    gam.addEventListener("input", drawGam);
+    $("resetGam").addEventListener("click", function () { gam.value = 0.75; drawGam(); });
+    drawGam();
+  }
+});
+</script>
+</body>
+</html>

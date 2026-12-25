@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Robust Stability: uncertainty, structure, and μ</title>
+<link rel="stylesheet" href="../riccati-lab/katex-0.16.22/katex.min.css">
+<link rel="stylesheet" href="../robust-control-shared/lesson.css">
+<script defer src="../riccati-lab/katex-0.16.22/katex.min.js"></script>
+<script defer src="../riccati-lab/katex-0.16.22/auto-render.min.js"></script>
+<script defer src="../robust-control-shared/lesson.js"></script>
+</head>
+<body>
+<nav><a href="../../index.html">← Study notes</a><a href="#family">Family</a><a href="#extract">Extract</a><a href="#imaginary">Imaginary axis</a><a href="#smallgain">Small gain</a><a href="#structure">Structure</a><a href="#mu">μ and scaling</a><a href="#advanced">Limits</a><a href="#check">Check</a><span class="spacer"></span><a href="../robust-control-03-interconnections/robust-control-03-interconnections.html">← Prev</a><a href="../robust-control-05-nominal-performance/robust-control-05-nominal-performance.html">Next →</a></nav>
+<main>
+<section id="family">
+<div class="label">Robust control · Chapter 4 · Visual-first lesson</div>
+<h1>One controller, every plant in a family</h1>
+<p class="lead">A damped oscillator has mass \(m=m_0(1+\rho p)\), where \(p\) is one unknown real number with \(|p|&lt;1\). The same controller is supposed to stabilize every allowed mass. What exactly is being quantified over?</p>
+
+<h3>What do we already know?</h3>
+<p>For nominal mass \(m_0\), write the oscillator with dimensionless time as \(\dot v=-v-x+u,\;\dot x=v\), so the nominal equations are linear and stable. With uncertain mass,
+\[m_0(1+\rho p)\dot v=m_0(-v-x+u)\quad\Longrightarrow\quad \dot v=(-v-x+u)-\frac{\rho p}{1+\rho p}\dot v.\]
+That fraction is rational in \(p\). Rather than optimize over it, introduce two signals:
+\[\dot v=-v-x+u-\rho w_\Delta,\qquad z_\Delta=\dot v,\qquad w_\Delta=p z_\Delta.\]
+Substituting \(w_\Delta=pz_\Delta=p\dot v\) gives \(\dot v=-v-x+u-\rho p\dot v\), i.e. \((1+\rho p)\dot v=-v-x+u\): exactly the physical equation.</p>
+<ol class="walk">
+<li><b>The unknown is a constant real parameter, not a new time-varying signal.</b> The equation \(w_\Delta=pz_\Delta\) says the same number \(p\) multiplies the derivative at every instant. Replacing it by an independent signal at each time would allow a different physical mass at every instant.</li>
+<li><b>The direct port path is \(-\rho\).</b> Because \(w_\Delta\) enters \(\dot v\) directly, \(z_\Delta=-v-x+u-\rho w_\Delta\). Solving the instantaneous loop needs \(1+\rho p\ne0\), which the assumed mass interval \(|p|&lt;1\), \(0&lt;\rho&lt;1\) guarantees.</li>
+<li><b>State the modeling move generally.</b> Put all known dynamics into an ordinary linear system; express the unknown part as \(w_\Delta=\Delta z_\Delta\) with a known mapping from \(w_\Delta,z_\Delta\) back to the physical equations. Always substitute the ports back before trusting the model.</li>
+</ol>
+<div class="takeaway"><b>First answer.</b> Uncertainty is a set of allowed mappings, not a vague percentage. Its description must say: is the parameter real and repeated, complex and dynamic, or an arbitrary matrix block? Is the ball open or closed? Is repetition preserved?</div>
+
+<h3>Four different families share a norm bound</h3>
+<table>
+<thead><tr><th>Description</th><th>What it asserts</th></tr></thead>
+<tbody>
+<tr><td>Real parameter \(pI\)</td><td>One real constant acts in every repeated location, e.g. the same mass in several equations.</td></tr>
+<tr><td>Complex scalar \(\delta I\)</td><td>A complex frequency value of one stable dynamic block, repeated identically. A constant complex parameter is a different model.</td></tr>
+<tr><td>Full block \(\Delta_j\)</td><td>Any matrix of given dimensions inside a spectral-norm bound; it may couple all channels within that block.</td></tr>
+<tr><td>Mixed structure</td><td>Block diagonal combination of the above; no coupling between different blocks.</td></tr>
+</tbody>
+</table>
+<p>The mixed value set is \(\Delta_c=\operatorname{diag}(p_1I,\dots,p_{n_r}I,\delta_1I,\dots,\delta_{n_c}I,\Delta_1,\dots,\Delta_{n_f})\) with \(\|\Delta_c\|&lt;1\). A proper real-rational scalar that is real on the entire imaginary axis and stable must be constant: conjugate symmetry makes it even, and any finite pole would have a mirrored unstable pole. Thus the real blocks genuinely retain constant real parameters. Four independent bounded entries are not a single norm-bounded \(2\times2\) block, and \(|d_1|,|d_2|&lt;1\) is not the same set as \(|d_1|^2+|d_2|^2&lt;1\).</p>
+</section>
+
+<section id="extract">
+<div class="label">Question 2 · turn equations into ports</div>
+<h2>Extract uncertainty without changing the physics</h2>
+<ol class="walk">
+<li><b>Additive error.</b> \(z=(G+W_1\Delta W_2)w\) is represented by
+\[z=Gw+W_1w_\Delta,\qquad z_\Delta=W_2w,\qquad w_\Delta=\Delta z_\Delta.\]
+</li>
+<li><b>Input-multiplicative error.</b> For \(z=G(I+\Delta)w\), use \(z_\Delta=w\) and \(z=G(w+w_\Delta)\). Do not write \(G(I+W\Delta)\) as \(G(I+\Delta W)\); matrix weights do not commute in general.</li>
+<li><b>Two-sided error.</b> \(z=(I+\Delta_1)G(I+\Delta_2)w\) uses \(z_2=w\), \(v=G(w+w_2)\), \(z_1=v\), \(z=v+w_1\), \(w_j=\Delta_jz_j\). The order matters.</li>
+<li><b>Factor model.</b> For \(z=(G_1+\Delta_1)(G_2+\Delta_2)^{-1}w\), introduce a common signal \(\xi\):
+\[w=G_2\xi+w_2,\qquad z=G_1\xi+w_1,\qquad z_1=z_2=\xi.\]
+If \(G_2^{-1}\) is proper, eliminate \(\xi\) to form the nominal system; otherwise check properness rather than silently creating differentiators.</li>
+<li><b>Affine state-space dependence.</b> If \(A=A_0+\sum p_jA_j\), etc., factor each coefficient as \(\begin{bmatrix}A_j&amp;B_j\\C_j&amp;D_j\end{bmatrix}=\begin{bmatrix}L_{1j}\\L_{2j}\end{bmatrix}\begin{bmatrix}R_{j1}&amp;R_{j2}\end{bmatrix}\). Then set \(z_j=R_{j1}x+R_{j2}w\), \(w_j=p_jz_j\), and add \(L_{1j}w_j\) to \(\dot x\) and \(L_{2j}w_j\) to the output. The minimal rank sets the repetition size. One physical parameter must not become several independent blocks.</li>
+</ol>
+<h3>A complete tracking-loop extraction</h3>
+<p>Let the measured signal obey \(y=r-n-d-Gu-Ww_\Delta\) with \(u=Ky\), \(z_\Delta=u\), \(w_\Delta=\Delta u\). To see what the uncertainty sees, set \(r=n=d=0\), cut \(\Delta\), and solve:
+\[u=-KGu-KWw_\Delta\quad\Longrightarrow\quad M=-(I+KG)^{-1}KW.\]
+The minus sign comes from the signal equation, not from a universal convention. For input-multiplicative error the same calculation gives \(M=-(I+KG)^{-1}KG\). Stacking several uncertain components—including implementation errors in \(K\)—produces a block-diagonal \(\Delta\). The block structure records independent allowed choices, not probabilistic independence.</p>
+<div class="takeaway"><b>Two-check rule.</b> Substitute the ports back into the original equations; if you cannot recover the physical equation, the extraction is not a representation of that model. Then check well-posedness and nominal internal stability before running any robustness test.</div>
+</section>
+
+<section id="imaginary">
+<div class="label">Question 3 · smallest case and general reason</div>
+<h2>Why does a frequency-by-frequency test certify a dynamic loop?</h2>
+<p>Close a nominally stabilizing controller \(K\) first, leaving the uncertainty ports open. With external ports \(w,z\) and uncertainty ports \(w_\Delta,z_\Delta\), the closed stable system has
+\[\begin{bmatrix}z_\Delta\\z\end{bmatrix}=\begin{bmatrix}M&amp;N_{12}\\N_{21}&amp;N_{22}\end{bmatrix}\begin{bmatrix}w_\Delta\\w\end{bmatrix}.\]
+Restoring \(w_\Delta=\Delta z_\Delta\) gives
+\[z_\Delta=(I-M\Delta)^{-1}N_{12}w,\qquad z=[N_{22}+N_{21}\Delta(I-M\Delta)^{-1}N_{12}]w.\]
+Every new feedback difficulty is in \(I-M\Delta\).</p>
+<h3>Three checks that must not be conflated</h3>
+<ol class="walk">
+<li><b>Well-posedness.</b> For a static \(\Delta\), the direct path needs \(\det(I-D_M\Delta)\ne0\). A singularity at infinity is a failure of properness, even with no finite-frequency peak. Before closing \(K\), the uncertain plant also requires \(\det(I-P_{11}(\infty)\Delta_c)\ne0\) for every allowed \(\Delta_c\); if \(P_{11}\) is strictly proper this is automatic.</li>
+<li><b>Nominal internal stability.</b> At \(\Delta=0\), every internal mode decays. \(\dot x=x,\;z=0\) has a zero transfer and an unstable state: check the joint state matrix, not just a cancelled transfer.</li>
+<li><b>Robust internal stability.</b> Both properties hold for every allowed \(\Delta\). Nominal stability is a premise; \(1/(s-1)\) has bounded imaginary-axis magnitude and is still unstable.</li>
+</ol>
+<h3>Derive the imaginary-axis homotopy</h3>
+<p>Assume \(M\) is proper and stable, all \(\Delta\) are proper stable real-rational, and the value set \(\mathcal D_c\) is star-shaped about zero: \(t\Delta_c\in\mathcal D_c\) for \(0\le t\le1\). Suppose
+\[\det(I-M(i\omega)\Delta_c)\ne0\quad(\Delta_c\in\mathcal D_c,\ \omega\in\mathbb R\cup\{\infty\}).\]
+Then \((I-M\Delta)^{-1}\) is proper and stable for every allowed \(\Delta\).</p>
+<ol class="walk">
+<li><b>Realize the stable product.</b> Fix one \(\Delta\). Write \(M(s)\Delta(s)=C(sI-A)^{-1}B+D\) with \(A\) Hurwitz.</li>
+<li><b>Homotope the feedback strength.</b> For \(t\in[0,1]\), the infinity case makes \(I-tD\) invertible. Define the continuous finite matrix family
+\[A(t)=A+B(I-tD)^{-1}tC.\]
+A block-determinant identity gives
+\[\det(I-tM(s)\Delta(s))=\det(I-tD)\frac{\det(sI-A(t))}{\det(sI-A)}.\]
+</li>
+<li><b>Watch eigenvalues cross the imaginary axis.</b> At \(t=0\), \(A(0)=A\) is Hurwitz. If the inverse at \(t=1\) were unstable, \(A(1)\) would have an eigenvalue in the closed right half-plane. Eigenvalues vary continuously with \(t\) as a multiset, so the first exit from the Hurwitz region has an eigenvalue \(i\omega_0\). At that \(t\), the determinant identity contradicts the boundary assumption with the allowed value \(t\Delta(i\omega_0)\).</li>
+<li><b>See why star-shapedness and properness matter.</b> Every intermediate feedback loop must still be in the allowed family. The compact parameter interval keeps \((I-tD)^{-1}\) bounded, preventing a pole from slipping out through infinity unnoticed. Convexity is sufficient but stronger than needed.</li>
+<li><b>Reverse direction (Lemma 4.6 outline).</b> If a stable \(P\) has \(\|P\|_\infty\le1\), a proper \(K\) with \(\|K\|_\infty&lt;1\) including infinity internally stabilizes \(P\), then removing feedback along a homotopy forces \(K\) itself to be stable.</li>
+</ol>
+<div class="takeaway"><b>Answer.</b> An imaginary-axis check is not a finite grid. For a stable realization it proves nonsingularity and stability in the entire right half-plane, for every star-shaped perturbation family, because any loss of stability must first touch the imaginary axis. It is sufficient for the constructed port loop; redundant extraction can make it non-necessary for the reduced physical plant.</div>
+</section>
+
+<section id="smallgain">
+<div class="label">Question 4 · full block, exact boundary</div>
+<h2>Small gain: why a norm excludes every full-block error</h2>
+<ol class="walk">
+<li><b>Bound the spectral radius.</b> For one full complex block,
+\[\rho(M\Delta_c)\le\|M\Delta_c\|_2\le\|M\|_2\|\Delta_c\|_2&lt;1.\]
+Hence \(I-M\Delta_c\) is nonsingular. For open full-block uncertainty \(\|\Delta\|_\infty&lt;r\), stability follows from
+\[\|M\|_\infty\le\frac1r.\]
+</li>
+<li><b>Sharpness in one line.</b> At a fixed frequency let \(Mv=\sigma u\) with unit left and right singular vectors. Set
+\[\Delta_0=\frac{vu^*}{\sigma}.\]
+Then \(M\Delta_0u=u\) and \(\|\Delta_0\|_2=1/\sigma\). No larger matrix-value ball can exclude singularity.</li>
+<li><b>Realize the complex witness stably.</b> At a positive finite frequency, stable real-rational all-pass interpolation realizes the required complex vector action with the same norm. For a scalar desired value \(d_0=\rho e^{i\theta}\) at \(\omega_0&gt;0\), try
+\[\delta(s)=\epsilon\rho\frac{s-\beta}{s+\beta},\qquad \beta&gt;0,\quad \epsilon\in\{-1,1\}.\]
+Its magnitude is \(\rho\) at every frequency. Choose the sign and \(\beta\) to match the phase; for \(\epsilon=1\) and \(0&lt;\theta&lt;\pi\), \(\beta=\omega_0\tan(\theta/2)\). A complex constant is not admissible by itself as a real-rational perturbation; full matrix interpolation needs vector/component all-pass factors.</li>
+<li><b>Choose the endpoint convention.</b> For the closed full-block ball \(\|\Delta\|_\infty\le r\), the exact test is \(\|M\|_\infty&lt;1/r\). Equality permits the singular-vector destabilizer at the peak. Scalar example: \(M=1/(s+1)\), \(\delta=1\) gives a pole at zero; all real constants \(|\delta|&lt;1\) give the stable pole \(-1+\delta\). The open family is safe at radius one but has no uniform decay margin on its closure.</li>
+</ol>
+</section>
+
+<section id="structure">
+<div class="label">Question 4 · why structure changes the number</div>
+<h2>The same loop, two different uncertainty sets</h2>
+<p>Consider the stable two-state realization</p>
+\[\dot x=-x+w_\Delta,\qquad z_\Delta=Tx,\qquad T=\begin{bmatrix}0&amp;4\\1/4&amp;0\end{bmatrix},\qquad M(s)=\frac{T}{s+1}.\]
+<p>If \(\Delta=\operatorname{diag}(\delta_1,\delta_2)\), then \(\det(I-M(s)\Delta)=1-\delta_1\delta_2/(s+1)^2\), and for real constants the full state matrix is \(-I+\Delta T\), with eigenvalues
+\[\lambda_\pm=-1\pm\sqrt{\delta_1\delta_2}.\]
+Thus the diagonal family is unstable exactly when \(\delta_1\delta_2&gt;1\) (for real constants). The stable boundary is the hyperbola \(\delta_1\delta_2=1\); with equal radii the structured margin is one. Treating the same channels as one arbitrary full block gives \(\|M\|_\infty=4\) and margin \(1/4\). The full-block witness \(\Delta=\begin{bmatrix}0&amp;0\\1/4&amp;0\end{bmatrix}\) has norm \(1/4\) and produces poles \(0,-1\); it is not diagonal. Conservatism came from allowing a new physical coupling.</p>
+
+<div class="lab">
+<div class="row"><small>Experiment 1 · diagonal uncertainties move the poles</small><button id="resetStruct" style="margin-left:auto">Reset</button></div>
+<p>Choose the two real diagonal values \(\delta_1,\delta_2\). The poles are \(\lambda_\pm=-1\pm\sqrt{\delta_1\delta_2}\). The vertical line is the imaginary axis; the shaded side is Hurwitz.</p>
+<div class="controls">
+<div class="row"><label for="d1">\(\delta_1\)</label><input id="d1" type="range" min="-2" max="2" step="0.05" value="0.2"><output id="d1Val"></output></div>
+<div class="row"><label for="d2">\(\delta_2\)</label><input id="d2" type="range" min="-4" max="4" step="0.05" value="2"><output id="d2Val"></output></div>
+</div>
+<svg viewBox="0 0 720 320" id="structPlot" role="img" aria-label="Poles of the asymmetric example versus diagonal uncertainties"></svg>
+<output id="structOut"></output>
+<p class="figcap">Symmetric matrix with off-diagonal gains 4 and 1/4; the product controls stability, not either magnitude alone.</p>
+<p><b>Predict.</b> Try \((0.2,4)\): stable? Try \((0.3,4)\): what happens? Try \((-2,4)\): the product is negative.</p>
+<details><summary>Worked check</summary>At \((0.2,4)\), \(\delta_1\delta_2=0.8\), so \(\lambda=-1\pm\sqrt{0.8}=-1\pm0.8944\), giving \(-0.1056\) and \(-1.8944\): stable. At \((0.3,4)\), product \(=1.2\), \(\sqrt{1.2}=1.0954\), giving \(+0.0954\) and \(-2.0954\): one unstable pole. At \((-2,4)\), product \(=-8\), so \(\lambda=-1\pm i\sqrt8\): stable with real part \(-1\).</details>
+</div>
+<p>Weighting the channels means \(\Delta=R\hat\Delta\) with \(R=\operatorname{diag}(r_1,r_2)\), and the test is on \(MR\) with normalized \(\hat\Delta\). Unequal radii should never be compared against an unweighted plot.</p>
+</section>
+
+<section id="mu">
+<div class="label">The structured singular value</div>
+<h2>μ is the reciprocal of the first structured singularity</h2>
+<p>Let \(\mathcal S\) be the unbounded block-structured linear space. Define
+\[\mu_{\mathcal S}(M_c)=\begin{cases}0,&amp;\text{if no structured singularizer exists},\\[2pt]
+\left(\min_{\Delta_0\in\mathcal S,\;\det(I-M_c\Delta_0)=0}\|\Delta_0\|\right)^{-1},&amp;\text{otherwise}.\end{cases}\]
+The minimum is attained when finite. Writing \(r_*=1/\mu\), every structured perturbation of norm strictly less than \(r_*\) leaves \(I-M_c\Delta_c\) nonsingular. Therefore
+\[\det(I-M_c\Delta_c)\ne0\quad\text{for all }\Delta_c\in\mathcal D_c\quad\Longleftrightarrow\quad\mu_{\mathcal S}(M_c)\le1\]
+for the open normalized value set, and the closed ball requires \(\mu&lt;1\). For stable dynamic structured uncertainty the frequency test is
+\[\mu_{\mathcal S}(M(i\omega))\le1\quad\text{for all }\omega\in\mathbb R\cup\{\infty\}.\]
+The inverse of \(\sup_\omega\mu\) is the common uncertainty inflation margin. For a general extracted plant this is a sufficient robust internal-stability certificate, with the cancellation qualification above.</p>
+<h3>Three exact special cases</h3>
+<ul>
+<li>One real repeated scalar block: \(\mu=\rho_{\mathbb R}(M_c)\), the largest modulus of a real eigenvalue (zero if none).</li>
+<li>One complex repeated scalar block: \(\mu=\rho(M_c)\).</li>
+<li>One full block: \(\mu=\sigma_{\max}(M_c)\).</li>
+<li>For the diagonal-complex asymmetric example, \(\mu(M(i\omega))=1/\sqrt{1+\omega^2}\), whereas \(\|M(i\omega)\|=4/\sqrt{1+\omega^2}\).</li>
+</ul>
+<p>Enlarging the allowed set can only increase \(\mu\). On compatible square structures, \(\rho_{\mathbb R}(M_c)\le\mu(M_c)\le\|M_c\|_2\); if there are no real blocks, \(\rho(M_c)\le\mu(M_c)\). A complex spectral radius need not be a lower bound when real blocks are present.</p>
+
+<h3>D-scalings: change coordinates, not the plant</h3>
+<p>If an invertible \(D\) commutes with every allowed square block, then \(\det(I-M_c\Delta_c)=\det(I-D^{-1}M_cD\Delta_c)\). Applying small gain in the new internal coordinates gives
+\[\mu(M_c)\le U(M_c):=\inf_D\|D^{-1}M_cD\|_2.\]
+For repeated scalar blocks, \(D\) can have arbitrary invertible blocks; for full blocks it must be a scalar multiple of the identity. This is the opposite pattern from the uncertainty structure itself. For fixed \(\gamma&gt;0\), \(\|D^{-1}M_cD\|_2&lt;\gamma\) is equivalent to
+\[M_cQM_c^*\prec\gamma^2Q,\qquad Q=DD^*\succ0,\]
+an LMI in \(Q\) at fixed \(\gamma\); bisection on \(\gamma\) computes the infimum upper bound. Joint minimization in \((\gamma,Q)\) is not itself an LMI.</p>
+
+<div class="lab">
+<div class="row"><small>Experiment 2 · balancing a two-channel scaling</small><button id="resetScale" style="margin-left:auto">Reset</button></div>
+<p>Take \(M=\begin{bmatrix}0&amp;10\\0.01&amp;0\end{bmatrix}\) with two independent complex scalar blocks. Its unscaled norm is 10. With \(D=\operatorname{diag}(d,1)\), the scaled norm is \(\max(10/d,\;0.01d)\).</p>
+<div class="row"><label for="logd">Scaling \(\log_{10} d\)</label><input id="logd" type="range" min="-2" max="4" step="0.02" value="1.5"><output id="logdVal"></output></div>
+<svg viewBox="0 0 720 320" id="scalePlot" role="img" aria-label="Scaled singular value versus scaling choice"></svg>
+<output id="scaleOut"></output>
+<p class="figcap">The minimum occurs where the two terms balance. The exact structured value is \(\mu=1/\sqrt{10}\).</p>
+<p><b>Predict.</b> Ignore the scaling and you would report 10. Can a coordinate change make the <em>physical</em> loop more robust?</p>
+<details><summary>Worked check</summary>\(\det(I-M\Delta)=1-0.1\delta_1\delta_2\). Destabilization needs \(\delta_1\delta_2=10\), so the smallest \(\max(|\delta_1|,|\delta_2|)\) is \(\sqrt{10}\), and \(\mu=1/\sqrt{10}\approx0.3162\). Balancing \(10/d=0.01d\) gives \(d=\sqrt{1000}\approx31.62\) and scaled norm \(\sqrt{0.1}=0.3162\). The matrix was already robust; the unscaled norm merely obscured it. A better scaling changes the certificate, not the physics.</details>
+</div>
+<div class="takeaway"><b>Four objects.</b> A sampled frequency plot gives values at finitely many points, not a continuum proof. \(\mu\) is the exact structured singularity size, inverted. A D-scaling upper bound certifies when it is valid over all frequencies and \(\le1\); if it exceeds one the result is inconclusive. A lower witness \(\Delta_0\) supplies concrete evidence; after dynamic realization and a full-loop pole check it may prove actual failure.</div>
+</section>
+
+<section id="advanced">
+<div class="label">What the simple certificates miss</div>
+<h2>Real multipliers, sampling, and the four exercises</h2>
+<ol class="walk">
+<li><b>Real uncertainty is more than complex phases.</b> A Hermitian separator \(\Pi\) proves nonsingularity if
+\[\begin{bmatrix}\Delta_c\\I\end{bmatrix}^*\Pi\begin{bmatrix}\Delta_c\\I\end{bmatrix}\succeq0,\qquad
+\begin{bmatrix}I\\M_c\end{bmatrix}^*\Pi\begin{bmatrix}I\\M_c\end{bmatrix}\prec0\]
+for all allowed norm-bounded \(\Delta_c\). A singularity would make the same vector \((y,x)\) have both a nonnegative and a negative quadratic form. Choosing
+\[\Pi=\begin{bmatrix}-\gamma^2Q&amp;S\\S^*&amp;Q\end{bmatrix}\]
+with \(Q\) commuting positive and \(S\) skew-Hermitian on real repeated blocks adds valid real-parameter information. On a real block the cross term \(pS+pS^*=0\), leaving \((1-\gamma^2p^2)Q\succeq0\). On complex blocks set \(S=0\). Ordinary D-scaling discards this information. For fixed \(\gamma\) the test is again an LMI.</li>
+<li><b>The exactness theorem has a complexity bound.</b> The optimal <em>extended</em> multiplier bound equals \(\mu\) when \(2(n_r+n_c)+n_f\le3\). This is a sufficient complexity condition, not “if and only if” for every matrix; above it gaps can exist but need not. With real blocks it concerns the extended bound, not plain D-scaling. Rectangular full blocks need graph separators, not an ordinary square similarity scaling.</li>
+<li><b>Sampling can miss a narrow smooth peak.</b> A dense grid cannot prove a supremum over all frequencies; it can miss DC, infinity, or a narrow resonance. A single value above one, once numerically checked, is a valid counterexample frequency.</li>
+<li><b>Failure of an upper bound is not failure of robustness.</b> It says this certificate did not succeed. An actual destabilizer must satisfy the structure, preserve the uncertainty family, and be checked on the unreduced physical loop.</li>
+</ol>
+
+<h3>The four exercises</h3>
+<details><summary>Exercise 1 · build the loop, measure margins, and compare real versus dynamic error</summary>
+<p>Construct the loop with the book's parameters and compute \(\|S\|_\infty\), \(\|T\|_\infty\), and the mixed sensitivity. The nominal spectral abscissa is \(-0.1496\). Dynamic uncertainty radius \(0.1324\); real constant radius \(0.1805\); real pole-shift radius \(0.4256\); complex radius \(0.2498\). The corrected joint mixed radius is \(0.1059211491\) at \(\omega=1.6171\), with a real pole shift of \(+0.1059211491\). An independent signal-elimination residual is \(4.2\times10^{-13}\), and a full augmented pole calculation locates \(8.2\times10^{-15}\pm1.6171i\), confirming the boundary. Notice that real-parameter uncertainty gives a different (often larger) radius than complex dynamic error, and a dynamic witness is not automatically a physical real-parameter witness.</p>
+</details>
+<details><summary>Exercise 2 · rationally perturbed matrices and well-posedness</summary>
+<p>For a perturbation rational in \(s\), “the matrix is nonsingular at \(s=0\)” is not sufficient to ensure the perturbed matrix is even defined as a rational function. The explicit matrices with \(A=1,B=2,C=1,D=2\) show the direct path can vanish at a finite frequency; check the polynomial determinant, internal stability, and the unit disk version separately. Determinant residuals \(8.46\times10^{-16}\) and \(3.82\times10^{-16}\) at zero verify the nonzero candidates numerically, but the proof must include the excluded pole and well-posedness conditions.</p>
+</details>
+<details><summary>Exercise 3 · a complete rank-one μ calculation</summary>
+<p>Build the structured matrix from the rank-one loop data. Its exact \(\mu\) is \(4.02\), and an explicit singularizing witness has norm \(0.248756218905\), with residual \(2.2\times10^{-17}\). The witness has the required block structure; a norm bound alone would not prove failure.</p>
+</details>
+<details><summary>Exercise 4 · spectral scaling versus Frobenius scaling</summary>
+<p>The spectral D-scaling optimum is \(13.07548948\) at \(t=1.3225489\), independently matched by an SVD witness lower bound \(13.07548779\) with residual \(3.0\times10^{-16}\). The Frobenius-scaling optimum at \(t=0.8408964\) gives the larger upper bound \(17.3253145\), not \(\mu\). This separates an exact scaling family here from a merely sufficient norm choice.</p>
+</details>
+</section>
+
+<section id="check">
+<div class="label">Question 5 and 6 · say it, then try to break it</div>
+<h2>What have we proved?</h2>
+<div class="result"><b>In plain words.</b> After closing a nominally stable controller, all robustness lives in the return difference \(I-M\Delta\) at the uncertainty ports. If an error stays away from the imaginary-axis singularity for every frequency and every value in a star-shaped perturbation set, then the dynamic feedback loop is stable for every such perturbation. A norm bound on \(M\) certifies all full-block errors; when the uncertainty has structure, the structured singular value measures the exact smallest permitted singularity and D-scalings give computable upper certificates. An upper certificate failing does not prove failure; a valid structured witness plus a physical loop check does.</div>
+<p><b>Precise core statement.</b> Assume \(M\) is proper and stable, all allowed \(\Delta\) are proper stable real-rational with star-shaped value set \(\mathcal D_c\), and \(\det(I-M(i\omega)\Delta_c)\ne0\) for all \(\Delta_c\in\mathcal D_c\) and \(\omega\in\mathbb R\cup\{\infty\}\). Then \((I-M\Delta)^{-1}\) is proper and stable for every allowed \(\Delta\). If \(\mathcal D_c\) is the open unit structured ball, this is equivalent to \(\mu_{\mathcal S}(M(i\omega))\le1\) at every frequency, and full-block small gain is the special case \(\mu\le\|M\|_2\). For the closed ball, replace \(\le1\) by \(&lt;1\) for a uniform strict certificate.</p>
+
+<h3>Check yourself · predict the structure effect</h3>
+<p>For \(M=\begin{bmatrix}0&amp;10\\0.01&amp;0\end{bmatrix}\), what is the smallest \(\max(|\delta_1|,|\delta_2|)\) that destabilizes \(I-M\operatorname{diag}(\delta_1,\delta_2)\)? What if the uncertainty is one full \(2\times2\) block instead?</p>
+<details><summary>Answer</summary>For diagonal blocks, \(\det(I-M\Delta)=1-0.1\delta_1\delta_2\); need \(\delta_1\delta_2=10\), so minimum max magnitude \(\sqrt{10}\), hence \(\mu=1/\sqrt{10}\). For one full block, small gain says the exact radius is \(1/\|M\|_2=1/10\), using \(\Delta=\begin{bmatrix}0&amp;0\\1/10&amp;0\end{bmatrix}\) (or its transpose depending on orientation). The full block can couple channels; the diagonal block cannot. Different structure, different answer.</details>
+
+<h3>Check yourself · break an assumption</h3>
+<p>Take \(M(s)=1/(s+1)\) and allow the closed real ball \(|\delta|\le1\). Is every allowed loop internally stable? What happens at the endpoint?</p>
+<details><summary>Answer</summary>For \(|\delta|&lt;1\), the closed-loop pole is \(-1+\delta&lt;0\), so every strict perturbation is stable. At \(\delta=1\), the pole is \(0\): marginal, not internally stable. The closed ball is not robustly stable even though \(\|M\|_\infty=1\) satisfies the open-ball non-strict test. For a closed ball the safe test is \(\|M\|_\infty&lt;1\); equality is a boundary case, not a uniform margin.</details>
+
+<h3>What we used, and why</h3>
+<ul>
+<li><b>Port extraction</b> turned physical parameter uncertainty into a linear fractional feedback loop.</li>
+<li><b>The homotopy proof</b> explained why imaginary-axis nonsingularity controls the whole right half-plane, including dynamics and infinity.</li>
+<li><b>Small gain</b> gave a sharp full-block certificate and a constructive singular-vector destabilizer.</li>
+<li><b>The asymmetric example</b> showed why structure matters and why a full-block bound can be conservative.</li>
+<li><b>\(\mu\) and D-scalings</b> separated the exact structured quantity from a computable upper certificate, with an LMI formulation at fixed \(\gamma\).</li>
+<li><b>Real multipliers and the exercises</b> marked where complex scaling loses information and where numerical witnesses must be checked on the physical loop.</li>
+</ul>
+<p class="route"><b>Next stop:</b> <a href="../robust-control-05-nominal-performance/robust-control-05-nominal-performance.html">Nominal performance — turn tracking, disturbance rejection, noise suppression, and actuator effort into weighted H∞ tests without confusing signal shaping with inverse error envelopes.</a></p>
+</section>
+</main>
+<footer>Source: C. Scherer, <em>Theory of Robust Control</em>, chapter 4; rewritten visual-first from the project note <a href="robust-control-04-robust-stability.pdf">PDF</a>.</footer>
+
+<script>
+window.addEventListener("DOMContentLoaded", function () {
+  const $ = L.el, fmt = L.fmt;
+  const d1 = $("d1"), d2 = $("d2");
+  if (d1) {
+    const q1 = L.q("d1"), q2 = L.q("d2");
+    if (q1 !== null) d1.value = q1;
+    if (q2 !== null) d2.value = q2;
+    function drawStruct() {
+      const a = Number(d1.value), b = Number(d2.value);
+      $("d1Val").textContent = fmt(a, 2);
+      $("d2Val").textContent = fmt(b, 2);
+      const prod = a * b;
+      let p1, p2;
+      if (prod >= 0) {
+        const s = Math.sqrt(prod);
+        p1 = { re: -1 + s, im: 0 };
+        p2 = { re: -1 - s, im: 0 };
+      } else {
+        const s = Math.sqrt(-prod);
+        p1 = { re: -1, im: s };
+        p2 = { re: -1, im: -s };
+      }
+      const xmin = -4, xmax = 2.5, ymin = -3, ymax = 3;
+      const X = v => 60 + (v - xmin) / (xmax - xmin) * 630;
+      const Y = v => 275 - (v - ymin) / (ymax - ymin) * 240;
+      let s = '<rect x="' + X(-4).toFixed(1) + '" y="35" width="' + (X(2.5) - X(-4)).toFixed(1) + '" height="240" fill="#eef7f3" stroke="#d7ded9"/>';
+      s += '<rect x="' + X(0).toFixed(1) + '" y="35" width="' + (X(2.5) - X(0)).toFixed(1) + '" height="240" fill="#fdf0ec"/>';
+      s += '<line x1="60" x2="690" y1="' + Y(0) + '" y2="' + Y(0) + '" stroke="#b9c6bf"/>';
+      s += '<line x1="' + X(0) + '" x2="' + X(0) + '" y1="35" y2="275" stroke="#c0392b" stroke-width="1.5"/>';
+      s += '<text x="' + (X(0) + 5) + '" y="50" fill="#c0392b">Re = 0</text>';
+      for (let v = -4; v <= 2; v += 1) {
+        s += '<text x="' + X(v) + '" y="' + (Y(0) + 18) + '" text-anchor="middle">' + v + "</text>";
+      }
+      [-3, -2, -1, 0, 1, 2, 3].forEach(v => {
+        s += '<text x="52" y="' + (Y(v) + 4) + '" text-anchor="end">' + v + "i</text>";
+      });
+      [[p1, "#1f6fb2"], [p2, "#1f6fb2"]].forEach(item => {
+        const p = item[0];
+        s += '<circle cx="' + X(p.re).toFixed(1) + '" cy="' + Y(p.im).toFixed(1) + '" r="6" fill="' + item[1] + '" stroke="#fff" stroke-width="2"/>';
+      });
+      $("structPlot").innerHTML = s;
+      const mre = Math.max(p1.re, p2.re);
+      const status = Math.abs(mre) < 1e-9 ? "MARGINAL" : (mre < 0 ? "stable" : "UNSTABLE");
+      $("structOut").textContent =
+        "d1*d2=" + fmt(prod, 3) + ", poles = " + fmt(p1.re, 3) + (p1.im ? (p1.im > 0 ? "+" : "") + fmt(p1.im, 3) + "i" : "") +
+        " and " + fmt(p2.re, 3) + (p2.im ? (p2.im > 0 ? "+" : "") + fmt(p2.im, 3) + "i" : "") +
+        "   max Re = " + fmt(mre, 3) + " -> " + status;
+    }
+    d1.addEventListener("input", drawStruct);
+    d2.addEventListener("input", drawStruct);
+    $("resetStruct").addEventListener("click", function () { d1.value = 0.2; d2.value = 2; drawStruct(); });
+    drawStruct();
+  }
+
+  const logd = $("logd");
+  if (logd) {
+    const qd = L.q("logd");
+    if (qd !== null) logd.value = qd;
+    function drawScale() {
+      const ld = Number(logd.value), d = Math.pow(10, ld);
+      $("logdVal").textContent = ld.toFixed(2);
+      const val = Math.max(10 / d, 0.01 * d);
+      const xmin = -2, xmax = 4, ymin = 0, ymax = 10;
+      const X = v => 60 + (v - xmin) / (xmax - xmin) * 630;
+      const Y = v => 250 - L.clamp(v, ymin, ymax) / (ymax - ymin) * 215;
+      let s = '<rect x="60" y="35" width="630" height="215" fill="#fff" stroke="#d7ded9"/>';
+      for (let v = 0; v <= 10; v += 2) {
+        s += '<line x1="60" x2="690" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="#e7ece8"/>';
+        s += '<text x="52" y="' + (Y(v) + 4) + '" text-anchor="end">' + v + "</text>";
+      }
+      for (let v = -2; v <= 4; v++) {
+        s += '<text x="' + X(v) + '" y="' + (Y(0) + 18) + '" text-anchor="middle">10^' + v + "</text>";
+      }
+      s += '<text x="375" y="290" text-anchor="middle">log10 d</text>';
+      const pts = [];
+      for (let i = 0; i <= 300; i++) {
+        const t = -2 + 6 * i / 300, dd = Math.pow(10, t);
+        const vv = Math.max(10 / dd, 0.01 * dd);
+        pts.push([X(t), Y(vv)]);
+      }
+      s += '<path d="' + L.poly(pts) + '" fill="none" stroke="#1f6fb2" stroke-width="2.4"/>';
+      const mu = Math.sqrt(0.1);
+      s += '<line x1="60" x2="690" y1="' + Y(mu) + '" y2="' + Y(mu) + '" stroke="#0f766e" stroke-dasharray="6 4"/>';
+      s += '<text x="684" y="' + (Y(mu) - 6) + '" text-anchor="end" fill="#0f766e">mu = 0.3162</text>';
+      s += '<circle cx="' + X(ld) + '" cy="' + Y(val) + '" r="5.5" fill="#d97706" stroke="#fff" stroke-width="2"/>';
+      $("scalePlot").innerHTML = s;
+      $("scaleOut").textContent =
+        "d=" + fmt(d, 2) + ",  ||D^-1 M D||_2 = " + fmt(val, 4) +
+        "   optimal d = sqrt(1000) ~ 31.62 gives 0.3162; unscaled norm = 10";
+    }
+    logd.addEventListener("input", drawScale);
+    $("resetScale").addEventListener("click", function () { logd.value = 1.5; drawScale(); });
+    drawScale();
+  }
+});
+</script>
+</body>
+</html>

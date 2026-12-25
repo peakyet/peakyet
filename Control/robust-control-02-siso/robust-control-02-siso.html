@@ -1,0 +1,523 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Robustness for SISO Systems: one loop, every margin</title>
+<link rel="stylesheet" href="../riccati-lab/katex-0.16.22/katex.min.css">
+<link rel="stylesheet" href="../robust-control-shared/lesson.css">
+<script defer src="../riccati-lab/katex-0.16.22/katex.min.js"></script>
+<script defer src="../riccati-lab/katex-0.16.22/auto-render.min.js"></script>
+<script defer src="../robust-control-shared/lesson.js"></script>
+</head>
+<body>
+<nav><a href="../../index.html">← Study notes</a><a href="#loop">Signals</a><a href="#hidden">Hidden modes</a><a href="#nyquist">Nyquist</a><a href="#margins">Margins</a><a href="#smallgain">Small gain</a><a href="#budgets">Budgets</a><a href="#satellite">Satellite</a><a href="#check">Check</a><span class="spacer"></span><a href="../robust-control-03-interconnections/robust-control-03-interconnections.html">Next →</a></nav>
+<main>
+<section id="loop">
+<div class="label">Robust control · Chapter 2 · Visual-first lesson</div>
+<h1>Can one loop keep every promise?</h1>
+<p class="lead">A controller never sees the true plant. It sees an error signal, computes an action, and hopes the plant responds. Here is a first-order plant \(G(s)=1/(s+1)\) with gain feedback \(K=k\). Move the gain and watch four signals that answer four different questions.</p>
+
+<div class="lab" id="loopLab">
+<div class="row"><small>Experiment 1 · four signals in one loop</small><button id="resetLoop" style="margin-left:auto">Reset</button></div>
+<p>Negative feedback with reference \(r\), plant-input disturbance \(d\), and measurement noise \(n\): \(e=r-y-n,\;u=Ke+d,\;y=Gu\). Predict which signal gets <em>smaller</em> at low frequency when \(k\) increases, and which one gets closer to one.</p>
+<div class="controls">
+  <div class="row"><label for="k">Feedback gain \(k\)</label><input id="k" type="range" min="0.2" max="10" step="0.1" value="3"><output id="kVal"></output></div>
+  <div class="row"><label for="wSel">Frequency \(\omega\)</label><input id="wSel" type="range" min="-2" max="1.477" step="0.01" value="0"><output id="wVal"></output></div>
+</div>
+<svg viewBox="0 0 720 320" id="sigPlot" role="img" aria-label="Magnitude of S, T, GS and KS versus frequency"></svg>
+<div class="legend"><span><i style="background:#1f6fb2"></i>S = 1/(1+L)</span><span><i style="background:#d97706"></i>T = L/(1+L)</span><span><i style="background:#0f766e"></i>GS = G/(1+L)</span><span><i style="background:#8a4fd0"></i>KS = K/(1+L)</span></div>
+<output id="sigOut"></output>
+<p class="figcap">Magnitudes in dB on a logarithmic frequency axis. The vertical marker is the selected frequency.</p>
+<p><b>Predict.</b> At \(\omega=0\), what are \(|S|\) and \(|T|\) for \(k=3\)? What are they for \(k\to\infty\)? Set the slider to check.</p>
+<details><summary>Hint · evaluate at s = 0</summary>At zero frequency \(L(0)=k\). So \(S(0)=1/(1+k)\), \(T(0)=k/(1+k)\), and they sum to one.</details>
+<details><summary>Worked check</summary>For \(k=3\): \(S(0)=1/4=0.25\), \(T(0)=3/4=0.75\), \(GS(0)=0.25\), \(KS(0)=0.75\). At high frequency \(L\to0\), so \(S,GS\to1\) while \(T,KS\to0\). No gain can make \(S\) and \(T\) both small at the same frequency, because \(S+T=1\).</details>
+</div>
+
+<h3>What do we already know?</h3>
+<p>Start with the two summing junctions, not with named transfer functions. With zero initial conditions, solve the loop equations for the four physical signals. This is the smallest calculation that still contains the whole chapter.</p>
+<ol class="walk">
+<li><b>Write the signal equations.</b> \[e=r-y-n,\qquad u=Ke+d,\qquad y=Gu.\] Here \(u\) is the total plant input, including the disturbance \(d\), not just the controller output.</li>
+<li><b>Eliminate \(y\) and \(u\).</b> Substitute \(y=G(Ke+d)\) into the error equation:
+\[e=r-GKe-Gd-n \quad\Longrightarrow\quad (1+GK)e=r-Gd-n.\]
+Define \(L=GK\). Then
+\[S:=(1+L)^{-1},\qquad T:=L(1+L)^{-1}=1-S.\]
+</li>
+<li><b>Read off every channel.</b> Multiplying the error equation by \(S\) and back-substituting gives
+\[e=Sr-GSd-Sn,\qquad u=KSr+Sd-KSn,\qquad y=Tr+GSd-Tn.\]
+</li>
+<li><b>Translate each function into a promise.</b> Small \(|S|\) means good reference tracking and output-disturbance rejection. Small \(|GS|\) rejects a disturbance entering the plant input. Small \(|T|\) keeps measurement noise out of the physical output. Small \(|KS|\) limits the command demanded by references and noise. Tracking error alone says nothing about actuator effort.</li>
+</ol>
+<div class="takeaway"><b>First answer.</b> The loop maps are not four separate designs. Once \(L=GK\) is fixed, all four are fixed. At every frequency \(S+T=1\), so high-quality tracking (\(S\) small, \(T\approx1\)) and noise suppression (\(T\) small) are in direct conflict.</div>
+</section>
+
+<section id="hidden">
+<div class="label">Question 3 · the smallest dangerous case</div>
+<h2>Why can a stable-looking plot hide an unstable mode?</h2>
+<p>Take \(G(s)=1/(s-1)\) and \(K(s)=(s-1)/(s+2)\). The cancelled product is \(L=GK=1/(s+2)\). Compute the four maps before trusting the plot.</p>
+<ol class="walk">
+<li><b>Cancel first, then look.</b> \[S=\frac{s+2}{s+3},\qquad T=\frac{1}{s+3},\qquad KS=\frac{s-1}{s+3},\qquad GS=\frac{s+2}{(s-1)(s+3)}.\]
+Three maps are stable. \(GS\) still has a pole at \(s=1\).</li>
+<li><b>Ask what excites the hidden state.</b> With \(n=r=0\), an input disturbance \(d\) produces \(y=GSd\). The controller zero at \(s=1\) removed the mode from the reduced product \(L\), but the plant state still grows like \(e^{t}\).</li>
+<li><b>Retain the unreduced denominator.</b> Write coprime \(G=N_G/D_G\) and \(K=N_K/D_K\). Then
+\[S=\frac{D_GD_K}{D_GD_K+N_GN_K},\quad GS=\frac{N_GD_K}{p},\quad KS=\frac{D_GN_K}{p},\quad p=D_GD_K+N_GN_K.\]
+All internal maps are stable exactly when the loop is well posed and \(p\) is Hurwitz. Coprimeness prevents all three numerators from vanishing at a bad root of \(p\), so at least one internal channel exposes it.</li>
+<li><b>State the test precisely.</b> Internal stability of the transfer interconnection means \(S\), \(GS\), and \(KS\) are all stable (then \(T=1-S\) is stable too). Stability of \(S\) alone is stability of one channel, not the loop. For minimal realizations this matches Hurwitzness of the closed-loop state matrix; for nonminimal realizations hidden unstable states must be checked separately.</li>
+</ol>
+<div class="takeaway"><b>Answer.</b> A transfer function after cancellation is a statement about one input–output path. Physical internal stability is a statement about every stored state and every injection point. Robust frequency tests assume nominal internal stability; they cannot repair its absence.</div>
+</section>
+
+<section id="nyquist">
+<div class="label">Question 4 · why geometry counts roots</div>
+<h2>How can a curve around \(-1\) know how many poles are unstable?</h2>
+<p>For an unstable first-order process \(\dot x=x+u\), \(y=x\), with proportional feedback \(u=k(r-y)\), the loop is \(L(s)=k/(s-1)\). The autonomous closed-loop pole is \(1-k\). Solve the same question twice.</p>
+<div class="lab">
+<div class="row"><small>Experiment 2 · Nyquist circle for L = k/(s−1)</small><button id="resetNyq" style="margin-left:auto">Reset</button></div>
+<p>Drag \(k\) through the stabilising threshold. The open-loop plant has one unstable pole (\(P=1\)). The image of the imaginary axis is a circle through the origin and \(-k\).</p>
+<div class="row"><label for="kNyq">Gain \(k\)</label><input id="kNyq" type="range" min="0.1" max="3" step="0.01" value="1.5"><output id="kNyqVal"></output></div>
+<svg viewBox="0 0 720 320" id="nyqPlot" role="img" aria-label="Nyquist circle for an unstable first-order plant"></svg>
+<output id="nyqOut"></output>
+<p class="figcap">The contour surrounds the right half-plane clockwise with the book's orientation; the circle is traversed counterclockwise. The red point is \(-1\).</p>
+<p><b>Predict.</b> Does the loop stabilise at \(k=0.7\)? At \(k=1.5\)? Watch the circle pass through \(-1\) at \(k=1\).</p>
+<details><summary>Hint · count the circle</summary>The circle has center \(-k/2\) and radius \(k/2\). It encloses \(-1\) exactly when \(k>1\).</details>
+<details><summary>Worked check</summary>For \(k>1\), the closed-loop pole \(1-k\) is negative. The Nyquist curve encloses \(-1\) once: \(N=1\). Since the plant has \(P=1\) open-right-half-plane pole, the closed-loop zero count is \(Z=P-N=0\). For \(0<k<1\), \(N=0\), so \(Z=1\): feedback was too weak. At \(k=1\) the curve passes through \(-1\), which is the pole at zero.</details>
+</div>
+
+<h3>Derive the count</h3>
+<ol class="walk">
+<li><b>Set up the argument principle.</b> Closed-loop poles are zeros of \(1+L\); open-loop poles are its poles. On a contour \(\Gamma\) encircling the right half-plane clockwise, the change in argument counts zeros minus poles:
+\[N=\frac{1}{2\pi}\,\Delta_\Gamma \arg(1+L)=P-Z.\]
+The clockwise domain orientation supplies the sign relative to the usual counterclockwise principle.</li>
+<li><b>Read the stability condition.</b> If \(L(\infty)\neq-1\) and the curve avoids \(-1\), then \(S\) is stable exactly when \(N=P\), i.e. \(Z=0\). Translating the image curve by \(1\) does not reverse its turns.</li>
+<li><b>Check the one-pole example.</b> \[L(i\omega)=\frac{k}{i\omega-1}=\frac{-k(1+i\omega)}{1+\omega^2}.\]
+Thus \((\operatorname{Re}L+k/2)^2+(\operatorname{Im}L)^2=(k/2)^2\). The circle encloses \(-1\) iff \(k>1\), matching \(1-k<0\).</li>
+<li><b>Notice why "no encirclement" is not universal.</b> If \(P=0\), stability means \(N=0\). If \(P=1\), as here, stability means \(N=1\): the curve <em>must</em> encircle \(-1\). Integrators and flexible modes put poles on imaginary-axis detours, so a cropped plot of \(L(i\omega)\) alone omits part of the oriented contour.</li>
+<li><b>Connect to robustness.</b> Continuously deform \(L\) without letting it touch \(-1\) and without changing the relevant pole count. The winding number cannot jump. That topological fact converts classical margins into weighted small-gain tests.</li>
+</ol>
+<div class="takeaway"><b>Answer.</b> Nyquist's \(N=P-Z\) turns a root-location question into a winding count. One pole at \(s=1\) means the safe loop is not the one with no encirclement; it is the one with exactly one envelope of \(-1\).</div>
+</section>
+
+<section id="margins">
+<div class="label">What changes one direction at a time?</div>
+<h2>Margins are restricted slices of the uncertainty set</h2>
+<p>A real gain change \(L\mapsto kL\) stretches the Nyquist curve radially. A constant phase change rotates it. A time delay adds frequency-dependent lag \(-\omega\tau\), not a constant phase. These are different directions in the space of possible model errors.</p>
+<ol class="walk">
+<li><b>Gain margin.</b> Stability can change only when a point on the negative real axis crosses \(-1\): \(kL(i\omega)=-1\). Enumerate every negative-real-axis crossing, including endpoints at infinity, and keep the interval containing \(k=1\).</li>
+<li><b>Phase margin.</b> Rotation changes the argument only, so only points with \(|L|=1\) can reach \(-1\). The symmetric phase margin takes the smaller rotation in either direction.</li>
+<li><b>Delay margin.</b> A pure delay \(e^{-i\omega\tau}\) leaves magnitude unchanged and subtracts \(\omega\tau\) from phase. At every positive unit-gain crossing,
+\[\tau_j=\frac{\arg L(i\omega_j)+\pi \pmod{2\pi}}{\omega_j}.\]
+The first positive candidate is the first delay stability boundary, subject to checking degenerate crossings. A single \(\phi_m/\omega_c\) is valid only when that crossing really supplies the earliest lag-induced encounter.</li>
+<li><b>Why one crossing can lie.</b> The flexible satellite below has three unit-gain crossings \(0.4378,0.9407,1.0879\) rad/s. Their positive-delay candidates are \(1.2664,5.3456,0.7669\) s. Reading only the first crossing overstates the delay margin by \(65\%\).</li>
+<li><b>Mixed gain and phase can meet in between.</b> The book's fifth-order loop has \(\min_\omega|1+L(i\omega)|\approx0.3698\) near \(3.0574\) rad/s. The complex multiplier \(c\approx1.3192-0.3970i\) sends \(cL\to-1\): gain \(1.3776\) and phase \(-16.75^\circ\) act together. Applied separately, each leaves the loop stable (maximum real parts \(-0.2246\) and \(-0.0873\)); together they do not.</li>
+<li><b>Exact distance identity.</b> For stable \(S\),
+\[\|S\|_\infty=\frac{1}{\inf_{\omega\in\mathbb R\cup\{\infty\}}|1+L(i\omega)|}.\]
+This measures absolute distance of the loop from \(-1\). \(\|T\|_\infty\) instead measures relative loop error, which is what the next sections need.</li>
+</ol>
+</section>
+
+<section id="smallgain">
+<div class="label">Question 4 · why a norm criterion is sufficient and sharp</div>
+<h2>Turn "the plant is uncertain" into a disk around the loop</h2>
+<p>A stable proper weight \(W\) gives a frequency-dependent relative-error allowance. One useful class is \(H=G(1+W\Delta)\) with stable proper \(\Delta\) and \(\|\Delta\|_\infty&lt;1\). Another, larger class keeps the plant pole count fixed and requires \(|H/G-1|&lt;|W|\). They are not the same set; always state which one a theorem covers.</p>
+<ol class="walk">
+<li><b>Factor the perturbed feedback denominator.</b> For \(H=G(1+W\Delta)\),
+\[1+HK=(1+L)(1+WT\Delta).\]
+Hence the perturbed sensitivity is
+\[S_H=(1+HK)^{-1}=\frac{S}{1+WT\Delta}.\]
+The uncertain loop is a second feedback loop with open map \(WT\) closed by \(\Delta\).</li>
+<li><b>Apply the maximum modulus theorem.</b> If \(\Delta\) is stable and \(\|WT\|_\infty\|\Delta\|_\infty&lt;1\), then \(1+WT\Delta\) cannot vanish in the closed right half-plane, and the same strict inequality at infinity excludes algebraic ill-posedness. So every stable block with \(\|\Delta\|_\infty&lt;1\) is safe whenever
+\[\|WT\|_\infty\le1.\]
+This is the weighted small-gain test for robust stability.</li>
+<li><b>See why it is necessary.</b> If \(|W(i\omega_0)T(i\omega_0)|&gt;1\), choose \(\delta_0=-1/(WT(i\omega_0))\), which has \(|\delta_0|&lt;1\). A stable real all-pass factor times a real gain can interpolate this complex value at \(\pm i\omega_0\). Then \(1+WT\Delta=0\) at that frequency: an admissible perturbation makes a pole reach the imaginary axis.</li>
+<li><b>Keep the endpoint convention straight.</b> For an open ball \(\|\Delta\|_\infty&lt;1\), equality \(\|WT\|_\infty=1\) is safe. For a closed ball \(\|\Delta\|_\infty\le1\), the general safe test is strict: \(\|WT\|_\infty&lt;1\). The static counterexample \(G=1\), \(K=1\), \(W=2\) gives \(T=1/2\), \(WT=1\); \(\Delta=-1\) makes \(H=-1\) and \(1+HK=0\).</li>
+<li><b>Read the geometry.</b> The condition is \(|WL|\le|1+L|\) at every frequency: the open disk of possible loop values centered at \(L\) with radius \(|WL|\) cannot contain \(-1\). It protects gain and phase together, unlike separate classical margins.</li>
+<li><b>State the robust radius.</b> For an allowance \(r|W|\), the largest robust radius is
+\[r_*=\frac{1}{\|WT\|_\infty}.\]
+At \(r=r_*\) every strictly interior model is stable, but the closed family need not have a uniform decay margin.</li>
+</ol>
+<div class="takeaway"><b>Answer.</b> \(\|WT\|_\infty\le1\) says no allowed model can move the loop onto \(-1\). A failed test only says this disk cover did not certify the family; it does not prove an instability. A bad <em>plant</em> in the disk is a conservative artifact of the larger model set, not automatically a bad physical delay.</div>
+</section>
+
+<section id="budgets">
+<div class="label">Performance spends the same distance budget</div>
+<h2>Why can robust stability pass while robust performance fails?</h2>
+<p>A performance weight \(W_p\) asks for \(|S(i\omega)|\le1/|W_p(i\omega)|\). For the same multiplicative uncertainty,
+\[W_pS_H=\frac{W_pS}{1+WT\Delta}.\]
+For \(|WT|&lt;1\), the smallest possible \(|1+WT\Delta|\) over \(|\Delta|&lt;1\) is \(1-|WT|\). Therefore robust stability and robust performance for the strict class are equivalent to the <b>sum</b> test
+\[|W_pS(i\omega)|+|WT(i\omega)|\le1\qquad\text{at every frequency, including }\infty.\]
+Nominal performance alone bounds the first term; robust stability alone bounds the second. Their sum can still exceed one.</p>
+
+<div class="lab">
+<div class="row"><small>Experiment 3 · thermal actuator budget</small><button id="resetThermal" style="margin-left:auto">Reset</button></div>
+<p>Plant \(\dot x=-x+u\), controller \(K=3\), so \(S=(s+1)/(s+4)\) and \(T=3/(s+4)\). The uncertainty weight is constant \(W\). Vary \(W_p\) and \(W\) and watch the two budget terms add.</p>
+<div class="controls">
+<div class="row"><label for="wp">Performance weight \(W_p\)</label><input id="wp" type="range" min="0.4" max="1.2" step="0.01" value="1"><output id="wpVal"></output></div>
+<div class="row"><label for="wt">Uncertainty weight \(W\)</label><input id="wt" type="range" min="0" max="0.5" step="0.01" value="0.2"><output id="wtVal"></output></div>
+</div>
+<svg viewBox="0 0 720 320" id="thermalPlot" role="img" aria-label="Nominal performance and uncertainty budget versus frequency"></svg>
+<div class="legend"><span><i style="background:#1f6fb2"></i>|Wp S|</span><span><i style="background:#d97706"></i>|W T|</span><span><i style="background:#8a4fd0"></i>sum</span></div>
+<output id="thermalOut"></output>
+<p class="figcap">The horizontal line at 1 is the robust-performance boundary; the dashed line is the robust-stability boundary for \(|WT|\).</p>
+<p><b>Predict.</b> At \(W=0.2\), \(W_p=1\), nominal performance is exactly one (\(\|W_pS\|_\infty=1\)) and robust stability has gain \(0.15\). Does the sum stay below one?</p>
+<details><summary>Hint · where does the maximum occur?</summary>With \(t=\sqrt{\omega^2+1}\ge1\), the sum becomes \((t+0.6)/\sqrt{t^2+15}\). Differentiate; its maximum is at \(t=25\).</details>
+<details><summary>Worked check</summary>Maximum \(=\sqrt{1+0.6^2/15}=\sqrt{1.024}=1.011929\) at \(\omega=\sqrt{624}=24.98\) rad/s. So robust performance fails even though nominal performance sits exactly at one and \(\|WT\|_\infty=0.15\). With \(W_p=0.8\), Cauchy–Schwarz gives the continuous certificate \((0.8t+0.6)/\sqrt{t^2+15}\le\sqrt{0.8^2+0.6^2/15}=0.814862&lt;1\).</details>
+</div>
+
+<p>The geometry is now \(|W_pS|+|WL|\le|1+L|\): performance reserves a disk around \(-1\), uncertainty reserves one around \(L\), and they must not overlap. Checking two separate tests is necessary but not sufficient; \(0.7+0.6&gt;1\) is the whole story in one line. A failed sum test is also not an infeasibility proof for a relaxed weight or a restricted controller class: sampling gives evidence, not a certificate.</p>
+</section>
+
+<section id="satellite">
+<div class="label">A real loop with three boundaries</div>
+<h2>The delayed flexible satellite: guarantee, margin, and actual delay</h2>
+<p>For exercises 4–5 the printed plant is a flexible satellite with lightly damped mode, not a textbook resonance:
+\[G(s)=\frac{0.036(s+25.28)}{s^2(s^2+0.00396s+1)},\qquad
+K(s)=\frac{7.9212(s+0.1818)(s^2-0.2244s+0.8981)}{(s^2+3.899s+4.745)(s^2+1.039s+3.395)}.\]
+The nominal unreduced closed-loop maximum real part is \(-0.2070\): internally stable.</p>
+<p>A measurement delay \(\tau\) gives \(e^{-s\tau}L\). To use the rational model-set theorem, cover all delays \(0\le\tau\le h\) by the first-order weight
+\[W_h(s)=\frac{s h}{1+s h/\sqrt{12}},\qquad |e^{-i\omega\tau}-1|&lt;|W_h(i\omega)|\quad(\omega\ne0).\]
+The inequality is strict at every finite nonzero frequency; at \(\omega=0\) the normalized error is \(-1\), a boundary point. The cover is genuine, though not necessarily tight, and a failed cover test is not a proof that the physical delay is bad.</p>
+
+<div class="lab">
+<div class="row"><small>Experiment 4 · cover the delay and test both budgets</small><button id="resetSat" style="margin-left:auto">Reset</button></div>
+<p>Move the delay cover \(h\) and the tracking bandwidth specification \(\omega_B\). The bandwidth parameter scales the performance weight; it is a specification choice, not automatically the closed-loop \(-3\) dB bandwidth.</p>
+<div class="controls">
+<div class="row"><label for="hh">Delay cover \(h\) (s)</label><input id="hh" type="range" min="0" max="1" step="0.01" value="0.25"><output id="hhVal"></output></div>
+<div class="row"><label for="wb">Bandwidth parameter \(\omega_B\)</label><input id="wb" type="range" min="0.05" max="0.4" step="0.01" value="0.1"><output id="wbVal"></output></div>
+</div>
+<svg viewBox="0 0 720 320" id="satPlot" role="img" aria-label="Robust stability and performance budget for the delayed satellite"></svg>
+<div class="legend"><span><i style="background:#1f6fb2"></i>|Wh T| (stability)</span><span><i style="background:#d97706"></i>|Wp S|</span><span><i style="background:#8a4fd0"></i>sum (performance)</span></div>
+<output id="satOut"></output>
+<p class="figcap">Grid-plus-refinement maxima, following the source note's numerical workflow. Values near the boundary are estimates, not interval certificates.</p>
+<p><b>Predict.</b> At \(h=0.25\) s and \(\omega_B=0.1\), should robust stability pass? Should the performance sum pass?</p>
+<details><summary>Worked check from the source computations</summary>At \(h=0.25\) s: \(\|W_{0.25}T\|_\infty=0.3805\) (robust stability passes comfortably), while the performance budget is \(0.8095&lt;1\) (passes). The covering-class delay thresholds are about \(0.6720\) s for stability and \(0.3781\) s for performance, whereas the first <em>actual</em> pure-delay crossing is \(0.7669\) s. At \(h=0.25\), the continuous stacked norm certificate gives \(0.8515&lt;1\), also sufficient.</details>
+</div>
+
+<table>
+<thead><tr><th>Question at the printed satellite loop</th><th>Computed answer</th></tr></thead>
+<tbody>
+<tr><td>Nominal \(\|S\|_\infty,\;\|T\|_\infty\)</td><td>2.4331, 1.8286</td></tr>
+<tr><td>\(\|W_{0.25}T\|_\infty\); reciprocal uncertainty radius</td><td>0.3805; 2.6278</td></tr>
+<tr><td>Largest \(h\) passing the covering-class stability test</td><td>about 0.6720 s</td></tr>
+<tr><td>First actual pure-delay stability crossing</td><td>0.7669 s</td></tr>
+<tr><td>Performance budget at \(h=0.25\) s, \(\omega_B=0.1\)</td><td>0.8095</td></tr>
+<tr><td>Largest \(h\) passing the covering-class performance test</td><td>about 0.3781 s</td></tr>
+<tr><td>Largest \(\omega_B\) at \(h=0.25\) s passing performance</td><td>about 0.20066 rad/s</td></tr>
+</tbody>
+</table>
+<p>Two numbers answer two different questions. The covering threshold \(0.6720\) s is a <em>sufficient guarantee</em> obtained from a larger uncertainty set, not the physical delay margin \(0.7669\) s. Likewise \(0.3781\) s is not a demonstrated physical-delay performance boundary. For the stated \(0.25\) s delay, both requirements pass with numerical margin; that is a linear-specification conclusion, not a guarantee against saturation or nonlinear dynamics.</p>
+</section>
+
+<section id="check">
+<div class="label">Question 5 and 6 · state it, then test it</div>
+<h2>What have we proved, and can you break it?</h2>
+<div class="result"><b>In plain words.</b> For a nominally internally stable SISO loop, let \(S,T,GS,KS\) be the internal maps and let \(W\) be a relative-error weight. If every stable perturbation \(\Delta\) with \(\|\Delta\|_\infty&lt;1\) is allowed, stability is guaranteed exactly when \(\|WT\|_\infty\le1\). If a performance weight asks for \(\|W_pS\|_\infty\le1\) on every such plant, the exact strict-class test is \(|W_pS|+|WT|\le1\) at every frequency. Classical gain, phase, and delay margins probe only particular one-parameter slices of error and can be crossed by a smaller mixed error.</div>
+<p><b>Precise statement.</b> Assume nominal internal stability, stable proper \(W,W_p\), and well-posed feedback. For \(H=G(1+W\Delta)\) with stable proper \(\Delta\), \(\|\Delta\|_\infty&lt;1\): \(H\) is internally stable for every such \(\Delta\) iff \(\|WT\|_\infty\le1\); and if \(\|WT\|_\infty&lt;1\) at every finite frequency and at infinity, the perturbed weighted sensitivity obeys the \(\|W_pS\|_\infty\le1\) bound for every such \(\Delta\) iff \(\sup_\omega(|W_pS|+|WT|)\le1\). In the larger pole-count model class the same tests hold under nominal internal stability by a Nyquist/pole-count argument, with the necessity proof using narrow stable interpolation filters.</p>
+
+<h3>Check yourself 1 · predict the closed-ball failure</h3>
+<p>Take \(G=1\), \(K=1\), \(W=2\). Is every perturbation with \(|\Delta|&lt;1\) stable? What happens at \(\Delta=-1\)? What if the problem only promises \(\|\Delta\|_\infty\le1\)?</p>
+<details><summary>Answer</summary>Here \(T=1/2\), so \(|WT|=1\). Every strict \(|\Delta|&lt;1\) gives \(1+HK=1+2\Delta\ne0\), so the open ball is safe. At the closed-ball endpoint \(\Delta=-1\), \(H=-1\) and \(1+HK=0\): well-posedness fails. For a closed ball the general test is \(\|WT\|_\infty&lt;1\), not \(\le1\).</details>
+
+<h3>Check yourself 2 · attack a failed separate-margin argument</h3>
+<p>A student checks gain margin \(1.4\) and phase margin \(20^\circ\), concludes the loop is safe, and ignores a 15% dynamic uncertainty whose weight exceeds one above 10 rad/s. Which check could still pass, and which inequality catches the problem?</p>
+<details><summary>Answer</summary>Both separate classical margins can be large while the weighted small-gain test fails if \(|WT|&gt;1\) anywhere. The correct test is \(\|WT\|_\infty\le1\) for that model set; if it fails, the disk of allowed loop values contains \(-1\), and an all-pass perturbation can produce a boundary pole. Classical margins only sample radial and rotational directions.</details>
+
+<h3>Ten book exercises: what each one establishes</h3>
+<details><summary>Compact guide to exercises 1–10 (pp. 42–45)</summary>
+<ol>
+<li><b>Eigenvalues and one gain:</b> poles \(1,-0.382,-2.618\); a small parameter shift moves the unstable pole according to the derivative of the closed-loop root.</li>
+<li><b>Disturbance location:</b> putting \(d\) at the plant input gives \(GS\), at the output gives \(S\); solving the signal equations avoids the wrong formula.</li>
+<li><b>Nyquist signs:</b> the clockwise right-half-plane contour fixes \(N=P-Z\); moving the curve by one never reverses orientation.</li>
+<li><b>Delay cover:</b> the first-order \(W_h\) covers all \(0\le\tau\le h\), with strict inequality for finite nonzero frequencies and an endpoint issue at zero; the actual delay margin is not bounded above by the cover failure.</li>
+<li><b>Bad plants exist:</b> inside the pole-count class a stable all-pass factor realizes the singularizing complex value at a peak frequency.</li>
+<li><b>Closed ball endpoint:</b> a special family can be safe at equality, but this needs a separate proof; the general closed-ball test is strict.</li>
+<li><b>Internal Nyquist:</b> use the uncancelled pole count of \(G\) and \(K\); a cancelled unstable pole still counts for internal stability.</li>
+<li><b>Why a boundary bound controls the half-plane:</b> maximum modulus plus a nonnegative polynomial argument turns a frequency estimate into a strict inequality on the closed right half-plane.</li>
+<li><b>Pole-count homotopy:</b> an advanced contour proof outline preserves the unstable pole count along a stable family without hidden cancellations.</li>
+<li><b>Delays create infinitely many roots:</b> for equal-degree loops with \(|L(\infty)|&lt;1\), a Rouché asymptotic argument locates infinitely many unstable roots once a delay crosses the boundary.</li>
+</ol>
+<p class="small">The full technical hypotheses and numerical witnesses are retained in the source note's exercise guide; the derivations above supply the mechanisms those exercises test.</p>
+</details>
+
+<h3>What we used, and why</h3>
+<ul>
+<li><b>Loop algebra</b> turned one feedback diagram into four channels, so signal locations and the \(S+T=1\) conflict became visible.</li>
+<li><b>Unreduced coprime denominators</b> exposed hidden unstable modes that a cancelled transfer hid.</li>
+<li><b>The argument principle</b> turned root counting into a winding number and explained why unstable loops must encircle \(-1\).</li>
+<li><b>Weighted small gain</b> gave a disk-inclusion criterion for all stable perturbations, and its failure gave an interpolation mechanism for a destabilizer.</li>
+<li><b>The robust-performance sum</b> showed why nominal performance and robust stability can both pass while the combined budget fails.</li>
+<li><b>The thermal and satellite computations</b> separated a covering-class sufficient threshold from an actual delay boundary.</li>
+</ul>
+<p class="route"><b>Next stop:</b> <a href="../robust-control-03-interconnections/robust-control-03-interconnections.html">Interconnections — cut the controller out, solve the instantaneous loop, and see why the lower LFT is only a name for signal elimination.</a></p>
+</section>
+</main>
+<footer>Source: C. Scherer, <em>Theory of Robust Control</em>, chapter 2; rewritten visual-first from the project note <a href="robust-control-02-siso.pdf">PDF</a>. KaTeX is bundled locally in <a href="../riccati-lab/">Control/riccati-lab</a>.</footer>
+
+<script>
+window.addEventListener("DOMContentLoaded", function () {
+  const $ = L.el, fmt = L.fmt;
+
+  /* ---------- loop signals ---------- */
+  const kEl = $("k"), wEl = $("wSel");
+  if (kEl) {
+    const qk = L.q("k"), qw = L.q("w");
+    if (qk !== null) kEl.value = qk;
+    if (qw !== null) wEl.value = Math.log10(Number(qw));
+    function drawLoop() {
+      const k = Number(kEl.value);
+      const w = Math.pow(10, Number(wEl.value));
+      $("kVal").textContent = fmt(k, 2);
+      $("wVal").textContent = fmt(w, 2) + " rad/s";
+      const ws = L.logspace(0.01, 30, 320);
+      const xmin = Math.log10(0.01), xmax = Math.log10(30);
+      const ymin = -40, ymax = 20;
+      const X = u => 58 + (Math.log10(u) - xmin) / (xmax - xmin) * 640;
+      const Y = d => 250 - (L.clamp(d, ymin, ymax) - ymin) / (ymax - ymin) * 225;
+      function at(u) {
+        const z = { re: 0, im: u };
+        const G = L.cdiv({ re: 1, im: 0 }, { re: 1, im: u });
+        const Lp = L.cscale(G, k);
+        const one = { re: 1, im: 0 };
+        const den = L.cadd(one, Lp);
+        const S = L.cdiv(one, den), T = L.cdiv(Lp, den);
+        const GS = L.cmul(G, S), KS = L.cscale(S, k);
+        return { S: L.cabs(S), T: L.cabs(T), GS: L.cabs(GS), KS: L.cabs(KS) };
+      }
+      const series = [
+        { key: "S", color: "#1f6fb2" }, { key: "T", color: "#d97706" },
+        { key: "GS", color: "#0f766e" }, { key: "KS", color: "#8a4fd0" }
+      ];
+      let s = '<rect x="58" y="25" width="640" height="225" fill="#fff" stroke="#d7ded9"/>';
+      for (let d = -40; d <= 20; d += 10) {
+        s += '<line x1="58" x2="698" y1="' + Y(d).toFixed(1) + '" y2="' + Y(d).toFixed(1) + '" stroke="#e7ece8"/>';
+        s += '<text x="50" y="' + (Y(d) + 4).toFixed(1) + '" text-anchor="end">' + d + " dB</text>";
+      }
+      [0.01, 0.1, 1, 10].forEach(u => {
+        s += '<line x1="' + X(u).toFixed(1) + '" x2="' + X(u).toFixed(1) + '" y1="25" y2="250" stroke="#e7ece8"/>';
+        s += '<text x="' + X(u).toFixed(1) + '" y="268" text-anchor="middle">' + u + "</text>";
+      });
+      s += '<text x="378" y="290" text-anchor="middle">frequency (rad/s)</text>';
+      s += '<text x="16" y="140" transform="rotate(-90 16 140)" text-anchor="middle">magnitude</text>';
+      series.forEach(se => {
+        const pts = ws.map(u => {
+          const m = at(u)[se.key];
+          return [X(u), Y(20 * Math.log10(Math.max(m, 1e-9)))];
+        });
+        s += '<path d="' + L.poly(pts) + '" fill="none" stroke="' + se.color + '" stroke-width="2.2"/>';
+      });
+      const xm = X(w);
+      s += '<line x1="' + xm.toFixed(1) + '" x2="' + xm.toFixed(1) + '" y1="25" y2="250" stroke="#333" stroke-dasharray="4 4"/>';
+      const cur = at(w);
+      series.forEach(se => {
+        const yy = Y(20 * Math.log10(Math.max(cur[se.key], 1e-9)));
+        s += '<circle cx="' + xm.toFixed(1) + '" cy="' + yy.toFixed(1) + '" r="4.5" fill="' + se.color + '" stroke="#fff"/>';
+      });
+      $("sigPlot").innerHTML = s;
+      let peakS = 0, peakT = 0;
+      ws.forEach(u => { const a = at(u); peakS = Math.max(peakS, a.S); peakT = Math.max(peakT, a.T); });
+      $("sigOut").textContent =
+        "at w=" + fmt(w, 2) + ": |S|=" + fmt(cur.S, 4) + ", |T|=" + fmt(cur.T, 4) +
+        ", |GS|=" + fmt(cur.GS, 4) + ", |KS|=" + fmt(cur.KS, 4) +
+        "\nover the plotted grid: ||S||inf~" + fmt(peakS, 3) + ", ||T||inf~" + fmt(peakT, 3) +
+        "  (S+T=1 at every frequency)";
+    }
+    kEl.addEventListener("input", drawLoop);
+    wEl.addEventListener("input", drawLoop);
+    $("resetLoop").addEventListener("click", function () {
+      kEl.value = 3; wEl.value = 0; drawLoop();
+    });
+    drawLoop();
+  }
+
+  /* ---------- Nyquist ---------- */
+  const kN = $("kNyq");
+  if (kN) {
+    const qkn = L.q("kNyq");
+    if (qkn !== null) kN.value = qkn;
+    function drawNyq() {
+      const k = Number(kN.value);
+      $("kNyqVal").textContent = fmt(k, 2);
+      const xmin = -3.6, xmax = 0.6, ymin = -1.7, ymax = 1.7;
+      const X = v => 60 + (v - xmin) / (xmax - xmin) * 630;
+      const Y = v => 150 - v / 1.7 * 120;
+      let s = '<rect x="60" y="30" width="630" height="240" fill="#fff" stroke="#d7ded9"/>';
+      s += '<line x1="' + X(xmin) + '" x2="' + X(xmax) + '" y1="' + Y(0) + '" y2="' + Y(0) + '" stroke="#b9c6bf"/>';
+      s += '<line x1="' + X(0) + '" x2="' + X(0) + '" y1="' + Y(ymin) + '" y2="' + Y(ymax) + '" stroke="#b9c6bf"/>';
+      [-3, -2, -1, 0].forEach(v => {
+        s += '<text x="' + X(v) + '" y="' + (Y(0) + 18) + '" text-anchor="middle">' + v + "</text>";
+      });
+      const cx = -k / 2, cy = 0, r = k / 2;
+      s += '<ellipse cx="' + X(cx).toFixed(1) + '" cy="' + Y(cy).toFixed(1) + '" rx="' + (r * (630 / (xmax - xmin))).toFixed(1) + '" ry="' + (r * (120 / 1.7)).toFixed(1) + '" fill="' + (k > 1 ? "rgba(8,104,94,.10)" : "rgba(90,90,90,.05)") + '" stroke="none"/>';
+      const pts = [];
+      for (let i = 0; i <= 800; i++) {
+        const s = (i - 400) / 400;
+        const w = Math.sign(s) * 80 * Math.pow(Math.abs(s), 3);
+        const den = 1 + w * w;
+        const re = -k / den, im = -k * w / den;
+        pts.push([X(re), Y(im)]);
+      }
+      s += '<path d="' + L.poly(pts) + '" fill="none" stroke="#1f6fb2" stroke-width="2.6"/>';
+      const cxpx = X(-1), cypx = Y(0);
+      s += '<circle cx="' + cxpx + '" cy="' + cypx + '" r="6" fill="' + (k > 1 ? "#0f766e" : "#c0392b") + '" stroke="#fff" stroke-width="2"/>';
+      s += '<text x="' + (cxpx + 10) + '" y="' + (cypx - 10) + '" font-weight="700">-1</text>';
+      s += '<text x="' + (X(-k) - 10) + '" y="' + (Y(0) + 25) + '" text-anchor="end">-k</text>';
+      $("nyqPlot").innerHTML = s;
+      const N = k > 1 ? 1 : 0, P = 1, Z = P - N;
+      $("nyqOut").textContent =
+        "k=" + fmt(k, 2) + ": P=1 open unstable pole, N=" + N + " enclosure(s), Z=P-N=" + Z +
+        (Z === 0 ? "  -> closed loop stable" : "  -> " + Z + " unstable closed-loop pole");
+    }
+    kN.addEventListener("input", drawNyq);
+    $("resetNyq").addEventListener("click", function () { kN.value = 1.5; drawNyq(); });
+    drawNyq();
+  }
+
+  /* ---------- thermal budget ---------- */
+  const wpEl = $("wp"), wtEl = $("wt");
+  if (wpEl) {
+    const qwp = L.q("wp"), qwt = L.q("wt");
+    if (qwp !== null) wpEl.value = qwp;
+    if (qwt !== null) wtEl.value = qwt;
+    function drawThermal() {
+      const wp = Number(wpEl.value), wt = Number(wtEl.value);
+      $("wpVal").textContent = fmt(wp, 2);
+      $("wtVal").textContent = fmt(wt, 2);
+      function at(w) {
+        const S = L.cabs(L.cdiv({ re: 1, im: w }, { re: 4, im: w }));
+        const T = 3 / Math.hypot(4, w);
+        return { a: wp * S, b: wt * T, sum: wp * S + wt * T };
+      }
+      const ws = L.logspace(0.01, 1000, 500);
+      const xmin = -2, xmax = 3, ymin = 0, ymax = 1.7;
+      const X = u => 58 + (Math.log10(u) - xmin) / (xmax - xmin) * 640;
+      const Y = v => 250 - (v - ymin) / (ymax - ymin) * 225;
+      let s = '<rect x="58" y="25" width="640" height="225" fill="#fff" stroke="#d7ded9"/>';
+      for (let v = 0; v <= 1.5; v += 0.25) {
+        s += '<line x1="58" x2="698" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="#e7ece8"/>';
+        s += '<text x="50" y="' + (Y(v) + 4) + '" text-anchor="end">' + fmt(v, 2) + "</text>";
+      }
+      [0.01, 0.1, 1, 10, 100].forEach(u => {
+        s += '<line x1="' + X(u) + '" x2="' + X(u) + '" y1="25" y2="250" stroke="#e7ece8"/>';
+        s += '<text x="' + X(u) + '" y="268" text-anchor="middle">' + u + "</text>";
+      });
+      s += '<line x1="58" x2="698" y1="' + Y(1) + '" y2="' + Y(1) + '" stroke="#c0392b" stroke-dasharray="6 4"/>';
+      s += '<text x="692" y="' + (Y(1) - 6) + '" text-anchor="end" fill="#c0392b">budget 1</text>';
+      s += '<text x="378" y="290" text-anchor="middle">frequency (rad/s)</text>';
+      const sets = [
+        { key: "a", color: "#1f6fb2" }, { key: "b", color: "#d97706" }, { key: "sum", color: "#8a4fd0" }
+      ];
+      sets.forEach(se => {
+        const pts = ws.map(u => [X(u), Y(at(u)[se.key])]);
+        s += '<path d="' + L.poly(pts) + '" fill="none" stroke="' + se.color + '" stroke-width="2.2"/>';
+      });
+      $("thermalPlot").innerHTML = s;
+      let mx = 0, mw = 0, rs = 0;
+      ws.forEach(u => { const a = at(u); if (a.sum > mx) { mx = a.sum; mw = u; } rs = Math.max(rs, a.b); });
+      $("thermalOut").textContent =
+        "max |Wp S| + |W T| ~ " + fmt(mx, 4) + " at w ~ " + fmt(mw, 2) +
+        "   |  max |W T| ~ " + fmt(rs, 4) +
+        "\nrobust performance: " + (mx <= 1 ? "PASS (budget <= 1)" : "FAIL (budget > 1)") +
+        "   robust stability: " + (rs <= 1 ? "passes" : "fails");
+    }
+    wpEl.addEventListener("input", drawThermal);
+    wtEl.addEventListener("input", drawThermal);
+    $("resetThermal").addEventListener("click", function () { wpEl.value = 1; wtEl.value = 0.2; drawThermal(); });
+    drawThermal();
+  }
+
+  /* ---------- delayed satellite ---------- */
+  const hEl = $("hh"), wbEl = $("wb");
+  if (hEl) {
+    const qh = L.q("hh"), qwb = L.q("wb");
+    if (qh !== null) hEl.value = qh;
+    if (qwb !== null) wbEl.value = qwb;
+    function peval(c, z) {
+      let r = { re: 0, im: 0 };
+      for (let i = c.length - 1; i >= 0; i--) {
+        r = L.cadd(L.cmul(r, z), { re: c[i], im: 0 });
+      }
+      return r;
+    }
+    const Gnum = [0.036 * 25.28, 0.036];
+    const Gden = [0, 0, 1, 0.00396, 1];
+    const Knum = (function () {
+      const a = [0.1818, 1];
+      const b = [0.8981, -0.2244, 1];
+      const out = [0, 0, 0, 0];
+      a.forEach((ai, i) => b.forEach((bj, j) => out[i + j] += ai * bj));
+      return out.map(v => v * 7.9212);
+    })();
+    const Kden = (function () {
+      const a = [4.745, 3.899, 1], b = [3.395, 1.039, 1];
+      const out = [0, 0, 0, 0, 0];
+      a.forEach((ai, i) => b.forEach((bj, j) => out[i + j] += ai * bj));
+      return out;
+    })();
+    const s5 = Math.sqrt(5), s12 = Math.sqrt(12);
+    function satAt(w, h, wb) {
+      const z = { re: 0, im: w };
+      const G = L.cdiv(peval(Gnum, z), peval(Gden, z));
+      const K = L.cdiv(peval(Knum, z), peval(Kden, z));
+      const Lp = L.cmul(G, K);
+      const one = { re: 1, im: 0 };
+      const den = L.cadd(one, Lp);
+      const S = L.cdiv(one, den), T = L.cdiv(Lp, den);
+      const numWp = { re: wb, im: w / s5 };
+      const denWp = { re: wb * Math.sqrt(1e-3), im: w };
+      const Wp = L.cmul(L.cdiv(numWp, denWp), L.cdiv(numWp, denWp));
+      const Wh = L.cdiv({ re: 0, im: w * h }, { re: 1, im: w * h / s12 });
+      const a = L.cabs(L.cmul(Wp, S));
+      const b = L.cabs(L.cmul(Wh, T));
+      return { a: a, b: b, sum: a + b };
+    }
+    function drawSat() {
+      const h = Number(hEl.value), wb = Number(wbEl.value);
+      $("hhVal").textContent = fmt(h, 2) + " s";
+      $("wbVal").textContent = fmt(wb, 2);
+      const ws = L.logspace(0.01, 1000, 1200);
+      let maxB = 0, maxSum = 0, wbPeak = 0, wSum = 0;
+      const data = ws.map(u => {
+        const d = satAt(u, h, wb);
+        if (d.b > maxB) maxB = d.b;
+        if (d.sum > maxSum) { maxSum = d.sum; wSum = u; }
+        if (d.a > wbPeak) wbPeak = d.a;
+        return { u: u, d: d };
+      });
+      const xmin = -2, xmax = 3, ymin = 0, ymax = Math.max(1.4, Math.min(5, maxSum * 1.25));
+      const X = u => 58 + (Math.log10(u) - xmin) / (xmax - xmin) * 640;
+      const Y = v => 250 - L.clamp(v, ymin, ymax) / (ymax - ymin) * 225;
+      let s = '<rect x="58" y="25" width="640" height="225" fill="#fff" stroke="#d7ded9"/>';
+      for (let i = 0; i <= 4; i++) {
+        const v = ymax * i / 4;
+        s += '<line x1="58" x2="698" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="#e7ece8"/>';
+        s += '<text x="50" y="' + (Y(v) + 4) + '" text-anchor="end">' + fmt(v, 2) + "</text>";
+      }
+      [0.01, 0.1, 1, 10, 100].forEach(u => {
+        s += '<line x1="' + X(u) + '" x2="' + X(u) + '" y1="25" y2="250" stroke="#e7ece8"/>';
+        s += '<text x="' + X(u) + '" y="268" text-anchor="middle">' + u + "</text>";
+      });
+      s += '<line x1="58" x2="698" y1="' + Y(1) + '" y2="' + Y(1) + '" stroke="#c0392b" stroke-dasharray="6 4"/>';
+      s += '<text x="692" y="' + (Y(1) - 6) + '" text-anchor="end" fill="#c0392b">budget 1</text>';
+      s += '<text x="378" y="290" text-anchor="middle">frequency (rad/s)</text>';
+      const sets = [
+        { key: "b", color: "#1f6fb2" }, { key: "a", color: "#d97706" }, { key: "sum", color: "#8a4fd0" }
+      ];
+      sets.forEach(se => {
+        const pts = data.map(item => [X(item.u), Y(item.d[se.key])]);
+        s += '<path d="' + L.poly(pts) + '" fill="none" stroke="' + se.color + '" stroke-width="2.1"/>';
+      });
+      $("satPlot").innerHTML = s;
+      $("satOut").textContent =
+        "h=" + fmt(h, 2) + " s, wB=" + fmt(wb, 2) + ":  max |Wh T| ~ " + fmt(maxB, 4) +
+        " (stability " + (maxB <= 1 ? "PASS" : "FAIL") + "),  max(|Wp S|+|Wh T|) ~ " +
+        fmt(maxSum, 4) + " (performance " + (maxSum <= 1 ? "PASS" : "FAIL") + ") at w ~ " + fmt(wSum, 2) +
+        "\nmax |Wp S| ~ " + fmt(wbPeak, 3) + "   (grid-plus-refinement estimates)";
+    }
+    hEl.addEventListener("input", drawSat);
+    wbEl.addEventListener("input", drawSat);
+    $("resetSat").addEventListener("click", function () { hEl.value = 0.25; wbEl.value = 0.1; drawSat(); });
+    drawSat();
+  }
+});
+</script>
+</body>
+</html>

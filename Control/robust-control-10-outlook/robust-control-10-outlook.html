@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Summary, Outlook, and the Proofs behind the Riccati Tests</title>
+<link rel="stylesheet" href="../riccati-lab/katex-0.16.22/katex.min.css">
+<link rel="stylesheet" href="../robust-control-shared/lesson.css">
+<script defer src="../riccati-lab/katex-0.16.22/katex.min.js"></script>
+<script defer src="../riccati-lab/katex-0.16.22/auto-render.min.js"></script>
+<script defer src="../robust-control-shared/lesson.js"></script>
+</head>
+<body>
+<nav><a href="../../index.html">← Study notes</a><a href="#map">Map</a><a href="#bisection">Bisection</a><a href="#hamiltonian">Hamiltonian</a><a href="#proof">Proof of 7.2</a><a href="#appendixB">7.1 from 7.2</a><a href="#outlook">Outlook</a><a href="#check">Check</a><span class="spacer"></span><a href="../robust-control-09-youla/robust-control-09-youla.html">← Prev</a></nav>
+<main>
+<section id="map">
+<div class="label">Robust control · Chapter 10 · Visual-first lesson</div>
+<h1>What the notes built, and what they left open</h1>
+<p class="lead">The last chapter is one page of summary and three short appendices, but the appendices carry the weight: they prove why “the Hamiltonian has no imaginary eigenvalues,” “the Riccati equation has a stabilizing solution,” and “the Riccati inequality is solvable” all say the same thing. Every synthesis formula in chapters 7 and 8 uses that equivalence; here we prove it.</p>
+
+<h3>What do we already know?</h3>
+<p>The generalized plant \(P\) and its closed loop \(P\star K\) captured every interconnection in chapters 3–9. What did the chain of tests actually establish?</p>
+<ol class="walk">
+<li><b>The framework is not the contribution.</b> A generalized plant captures almost any interconnection and extends, with less generality, beyond linear systems. Every statement is about one plant \(P\) and one closed loop \(P\star K\).</li>
+<li><b>Analysis is solved for LTI uncertainty.</b> The structured singular value gives computable robust stability and robust performance tests against structured LTI uncertainties. Parametric real uncertainties can be included, but computation becomes delicate: exact \(\mu\) is NP-hard, so in general only bounds are computed.</li>
+<li><b>Nominal synthesis is solved.</b> Minimizing an \(H_\infty\) performance channel has a complete solution in two Riccati equations plus a coupling condition (chapter 7). Every suboptimal controller is a fractional transformation of a central one around a stable parameter (chapters 7 and 9).</li>
+<li><b>Robust synthesis is not solved.</b> Minimizing the structured singular value over controllers has no satisfactory general algorithm. The scalings/controller iteration of chapter 8 is the only general method; it gives no optimality guarantee and works often enough in practice to be worth using.</li>
+<li><b>The bounds are the limitation.</b> The notes use \(H_\infty\) norm bounds as the whole performance language. The outlook below says what changes when that restriction is lifted.</li>
+</ol>
+<div class="takeaway"><b>First answer.</b> We have a complete theory for analysis of LTI structured uncertainty and nominal \(H_\infty\) synthesis, plus a practical but non-optimal iteration for robust synthesis. The appendices supply the theorem behind the Riccati decision tests that chapters 7–8 assumed.</div>
+</section>
+
+<section id="bisection">
+<div class="label">Appendix A · a yes/no test becomes a number</div>
+<h2>Bisection: how many questions does one number cost?</h2>
+<p>Every “compute the critical \(\gamma\)” in these notes is really a decision problem: for a given \(\gamma\), a test passes or fails. Computing an \(H_\infty\) norm, the optimal \(H_\infty\) level, and the \(\mu\) upper bound all have this shape. One algorithm converts a decision into a number.</p>
+<div class="result"><b>Bisection algorithm.</b> Fix \(\varepsilon&gt;0\) and an initial interval \([a_1,b_1]\) with \(a_1\le\gamma_{\rm critical}\le b_1\). Given \([a_j,b_j]\), test whether \(\gamma_{\rm critical}&lt;(a_j+b_j)/2\). If yes, set \([a_{j+1},b_{j+1}]=[a_j,(a_j+b_j)/2]\); if no, set \([(a_j+b_j)/2,b_j]\). Stop when \(b_{j+1}-a_{j+1}\le\varepsilon\) and report any point of the interval.</div>
+<ol class="walk">
+<li><b>Count the steps.</b> Each step halves the interval, so the number of steps grows like \(\log_2((b_1-a_1)/\varepsilon)\): doubling the accuracy costs one extra test. The only requirement on the decision problem is that it be <em>monotone</em>: pass/fail switches exactly once as \(\gamma\) grows.</li>
+<li><b>Why the tests are monotone.</b> Theorem 7.13 fails below the optimal level and holds above it, so the feasible set is upward closed. Bisection applies to the Riccati/coupling decision, to a fixed-plant \(H_\infty\) norm test, and to a fixed-\(D\) \(\mu\) upper-bound test.</li>
+<li><b>Run it on the scalar plant of chapter 7.</b> There, both Riccati equations collapse to one quadratic with stabilizing root
+\[a(\gamma)=\frac{1}{1+\sqrt{2-\gamma^{-2}}},\qquad \gamma&gt;\frac1{\sqrt2}.\]
+The coupling \(a(\gamma)&lt;\gamma\) becomes equality at \(\gamma_*=\sqrt3-1=0.7320508076\ldots\). Bisecting the decision “both Riccati equations have stabilizing solutions with \(\rho(XY)&lt;\gamma^2\)” from \([0.6,5]\) gives the table below.</li>
+<li><b>Read what bisection does not do.</b> It returns a number, not a controller, and it cannot say <em>which</em> of the three conditions failed for a \(\gamma\) below the optimum. In the scalar example, failure below \(1/\sqrt2\) is “no Riccati root”; failure between \(1/\sqrt2\) and \(\sqrt3-1\) is “coupling fails.” A separate diagnostic is needed.</li>
+</ol>
+
+<div class="lab">
+<div class="row"><small>Experiment 1 · step through bisection</small><button id="resetBis" style="margin-left:auto">Reset</button></div>
+<p>Move the step slider to see the bracket shrink, or press Run 22 tests to jump to the final bracket. The number line magnifies around the true value \(\sqrt3-1\).</p>
+<div class="controls">
+<div class="row"><label for="jstep">Iteration \(j\)</label><input id="jstep" type="range" min="1" max="25" step="1" value="5"><output id="jstepVal"></output></div>
+</div>
+<div class="row"><button class="next" id="runBis">Run 22 tests</button><button id="stepBis">One more step</button></div>
+<svg viewBox="0 0 720 320" id="bisPlot" role="img" aria-label="Bisection bracket shrinking around sqrt(3)-1"></svg>
+<output id="bisOut"></output>
+<p class="figcap">Blue bar is the current bracket \([a_j,b_j]\); the vertical line is \(\gamma_*=\sqrt3-1\). The table uses the same decision rule as the source script.</p>
+<p><b>Predict.</b> After 22 tests, what is the bracket width approximately? How many tests would halve the final error again?</p>
+<details><summary>Worked check</summary>The width after \(j\) rows is \(4.4/2^{j-1}\). At the \(j=22\) row, width \(\approx2.1\times10^{-6}\). After the 22nd test updates the bracket (to \(j=23\)), it is \([0.732050228,0.732051277]\), midpoint \(0.732050753\), against \(\sqrt3-1=0.732050808\): error \(5.5\times10^{-8}\). One more doubling of accuracy costs one extra bisection step, not a new solver. The bracket arithmetic here matches the source table at \(j=1,5,10,15,20,22\).</details>
+</div>
+
+<table>
+<thead><tr><th>\(j\)</th><th>\(a_j\)</th><th>\(b_j\)</th><th>\(b_j-a_j\)</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>0.600000000</td><td>5.000000000</td><td>4.4e0</td></tr>
+<tr><td>5</td><td>0.600000000</td><td>0.875000000</td><td>2.8e-1</td></tr>
+<tr><td>10</td><td>0.728906250</td><td>0.737500000</td><td>8.6e-3</td></tr>
+<tr><td>15</td><td>0.731860352</td><td>0.732128906</td><td>2.7e-4</td></tr>
+<tr><td>20</td><td>0.732044983</td><td>0.732053375</td><td>8.4e-6</td></tr>
+<tr><td>22</td><td>0.732049179</td><td>0.732051277</td><td>2.1e-6</td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="hamiltonian">
+<div class="label">Appendix C · Lemma C.1</div>
+<h2>Why a Hamiltonian spectrum splits evenly</h2>
+<p>The proofs in Appendices B and C use one structural fact, and it explains why Riccati theory is a theory about the imaginary axis. A Hamiltonian matrix \(H\) satisfies \(JH\) symmetric, where
+\[J=\begin{bmatrix}0&amp;-I\\I&amp;0\end{bmatrix},\qquad JH=(JH)^T=H^TJ^T=-H^TJ.\]
+Multiplying by \(J^{-1}\) gives \(JHJ^{-1}=-H^T\): \(H\) is similar to \(-H^T\). Similar matrices have the same characteristic polynomial, so</p>
+\[\det(H-sI)=\det(-H^T-sI)=\det(H^T+sI)=\det(H+sI)=\det(H-(-s)I),\]
+<p>using that \(H\) has even size and \(\det(-M)=(-1)^{2n}\det(M)=\det(M)\). Therefore if \(\lambda\) is an eigenvalue of multiplicity \(k\), so is \(-\lambda\).</p>
+<ol class="walk">
+<li><b>Read the consequence.</b> A Hamiltonian either has eigenvalues on the imaginary axis or splits them evenly into \(n\) stable and \(n\) unstable eigenvalues. Only in the second case can its stable invariant subspace have dimension \(n\) and support a Riccati graph.</li>
+<li><b>Check the scalar case.</b> For \(H=\begin{bmatrix}a&amp;r\\-q&amp;-a\end{bmatrix}\), the characteristic polynomial is \(\lambda^2-(a^2-rq)\), so eigenvalues are \(\pm\sqrt{a^2-rq}\). They are always symmetric: real opposite signs when \(a^2&gt;rq\), purely imaginary opposite signs when \(a^2&lt;rq\), and zero when equal.</li>
+<li><b>Connect to the Riccati equation.</b> The scalar ARE is \(2aX+rX^2+q=0\), with discriminant \(4(a^2-rq)\). A real stabilizing root exists exactly when the Hamiltonian has two real nonzero eigenvalues, i.e. \(a^2&gt;rq\). The imaginary-axis boundary \(a^2=rq\) is where the double root appears.</li>
+</ol>
+
+<div class="lab">
+<div class="row"><small>Experiment 2 · Hamiltonian eigenvalues versus coupling</small><button id="resetHam" style="margin-left:auto">Reset</button></div>
+<p>Take \(H=\begin{bmatrix}1&amp;\sqrt\kappa\\-\sqrt\kappa&amp;-1\end{bmatrix}\) with \(\kappa\ge0\). Its eigenvalues are \(\pm\sqrt{1-\kappa}\). Move \(\kappa\) across 1.</p>
+<div class="row"><label for="kappa">Coupling \(\kappa=rq\)</label><input id="kappa" type="range" min="0" max="3" step="0.02" value="0.5"><output id="kappaVal"></output></div>
+<svg viewBox="0 0 720 320" id="hamPlot" role="img" aria-label="Hamiltonian eigenvalues symmetric about the origin"></svg>
+<output id="hamOut"></output>
+<p class="figcap">The two dots are always opposite. For \(\kappa&lt;1\) they are real and nonzero (a stabilizing Riccati root exists); at \(\kappa=1\) they collide at zero; for \(\kappa&gt;1\) they lie on the imaginary axis and no real stabilizing root exists.</p>
+<p><b>Predict.</b> At \(\kappa=0.5\), are the eigenvalues on the imaginary axis? What about \(\kappa=2\)?</p>
+<details><summary>Worked check</summary>Eigenvalues \(\pm\sqrt{1-\kappa}\). At \(\kappa=0.5\): \(\pm1/\sqrt2\approx\pm0.7071\), real and nonzero. At \(\kappa=1\): zero double eigenvalue on the imaginary axis. At \(\kappa=2\): \(\pm i\), purely imaginary. The ARE discriminant is \(4(1-\kappa)\); the stabilizing root exists only when \(\kappa&lt;1\). The real-axis and imaginary-axis pictures match exactly.</details>
+</div>
+</section>
+
+<section id="proof">
+<div class="label">Appendix C · the full proof of Theorem 7.2</div>
+<h2>Three equivalent statements for a general Riccati equation</h2>
+<div class="result"><b>Theorem 7.2.</b> Let \(Q=Q^T\), \(R\succeq0\), and assume \((A,R)\) is stabilizable. Consider the Hamiltonian
+\[H=\begin{bmatrix}A&amp;R\\-Q&amp;-A^T\end{bmatrix}.\]
+The following are equivalent:
+<ol style="margin-bottom:0;list-style:none;padding-left:0">
+<li>(a) \(H\) has no eigenvalue on the imaginary axis;</li>
+<li>(b) the algebraic Riccati equation \(A^TX+XA+XRX+Q=0\) has a unique stabilizing solution \(X_-\) (meaning \(A+RX_-\) is Hurwitz);</li>
+<li>(c) the Riccati inequality \(A^TX+XA+XRX+Q\prec0\) has a symmetric solution \(X\).</li>
+</ol>
+If so, every symmetric solution of the ARE or the ARI satisfies \(X_-\preceq X\).</div>
+
+<h3>Step 0 · the difference identity and minimality of \(X_-\)</h3>
+<p>For any two symmetric \(Z,Y\),</p>
+\[\begin{aligned}
+&(A^TZ+ZA+ZRZ+Q)-(A^TY+YA+YRY+Q)\\
+&=(A+RY)^T(Z-Y)+(Z-Y)(A+RY)+(Z-Y)R(Z-Y).
+\end{aligned}\]
+<p>This is identity (C.1), Lemma 7.24; it is verified by expanding the right-hand side. Its importance: it is linear in \(Z-Y\) except for the last term, which is \(\succeq0\) because \(R\succeq0\).</p>
+<ol class="walk">
+<li><b>Apply it to a solution \(X\) and a stabilizing solution \(X_-\).</b> The left side is \(\preceq0\) when \(X\) solves either the ARE (equality) or the ARI (strict negative), and \(0\) for the ARE pair. Dropping the nonnegative term \((X-X_-)R(X-X_-)\succeq0\) leaves
+\[0\succeq(A+RX_-)^T\Delta+\Delta(A+RX_-),\qquad \Delta:=X-X_-.\]
+</li>
+<li><b>Solve the Lyapunov inequality.</b> Since \(A+RX_-\) is Hurwitz, the only symmetric solution of \(M^T\Delta+\Delta M\succeq0\) with \(M\) Hurwitz is \(\Delta\succeq0\). Thus any solution \(X\) of the ARE or ARI satisfies \(X\succeq X_-\).</li>
+<li><b>Deduce uniqueness.</b> If \(X_1,X_2\) are both stabilizing solutions, each is the smallest, so \(X_1\preceq X_2\) and \(X_2\preceq X_1\), hence \(X_1=X_2\). This also already proves the last sandwich statement of the theorem.</li>
+<li><b>What Step 0 leaves open.</b> The identity proves that <em>if</em> a stabilizing ARE solution exists, it is below every symmetric ARE/ARI solution. It does not yet prove existence from a strict ARI; that direction is Step 4.</li>
+</ol>
+
+<h3>Step 1 · (a) implies (b): construct \(X_-\) from the stable subspace</h3>
+<p>Assume \(H\) has no imaginary eigenvalues. Lemma C.1 splits its spectrum evenly: \(n\) eigenvalues in the open left half-plane and \(n\) in the open right half-plane. Take an ordered Schur decomposition
+\[T^*HT=\begin{bmatrix}M&amp;M_{12}\\0&amp;M_{22}\end{bmatrix},\qquad \sigma(M)\subset\mathbb C_<,\quad\sigma(M_{22})\subset\mathbb C_>,\]
+and let \(Z\) be the first \(n\) columns of \(T\), so \(HZ=ZM\). Partition \(Z=\begin{bmatrix}U\\V\end{bmatrix}\) into \(n\times n\) blocks. We show \(U\) is invertible; then \(X_-:=VU^{-1}\) is the stabilizing solution.</p>
+<ol class="walk">
+<li><b>(i) The stable subspace is Lagrangian: \(V^*U=U^*V\).</b> From \(HZ=ZM\), multiply on the left by \(Z^*J\): \(Z^*JHZ=Z^*JZM\). The matrix \(Z^*JHZ\) is Hermitian because \(JH\) is symmetric. Taking adjoints of \(Z^*JHZ=Z^*JZM\) and using \(J^*=-J\) and \((Z^*JZ)^*=-Z^*JZ\),
+\[(Z^*JZ)M=M^*(Z^*JZ)^*=-M^*(Z^*JZ).\]
+Rearranged, \(M^*(Z^*JZ)+(Z^*JZ)M=0\). Since \(M\) is Hurwitz, this Lyapunov equation has only the zero solution: \(Z^*JZ=0\). Expanding with \(J=\begin{bmatrix}0&amp;-I\\I&amp;0\end{bmatrix}\) gives \(V^*U=U^*V\).</li>
+<li><b>(ii) If \(Ux=0\), then \(RVx=0\) and \(UMx=0\).</b> The first block row of \(HZ=ZM\) is \(AU+RV=UM\). If \(Ux=0\), then \(UMx=RVx\). Left-multiply by \(x^*V^*\): the left side is \(x^*V^*UMx\). Using (i), \(V^*U=U^*V\), so \(x^*V^*U=0\) because \(Ux=0\); the product is zero. On the right, \(x^*V^*RVx=0\); since \(R\succeq0\), this forces \(RVx=0\), and then \(UMx=0\).</li>
+<li><b>(iii) \(U\) is invertible.</b> Suppose not. By (ii), \(\ker U\) is a nonzero \(M\)-invariant subspace: if \(Ux=0\), then \(UMx=0\). Hence it contains an eigenvector \(x\ne0\) with \(Mx=\lambda x\), \(Ux=0\). The second block row of \(HZ=ZM\) reads \((-QU-A^TV)x=VMx=\lambda Vx\), i.e. \(A^TVx=-\lambda Vx\). Since \(M\) is stable, \(\operatorname{Re}(-\lambda)&gt;0\), so \(-\lambda\) is a right-half-plane eigenvalue of \(A^T\). From (ii), \(R^TVx=0\). By the PBH stabilizability test for \((A^T,R^T)\), no nonzero right-half-plane eigenvector of \(A^T\) can lie in \(\ker R^T\); hence \(Vx=0\). With \(Ux=0\), \(Zx=0\), contradicting full column rank of \(Z\) since \(x\ne0\).</li>
+<li><b>Recover a symmetric real solution.</b> Since \(U\) is invertible, define \(X_-=VU^{-1}\). Using \(V^*U=U^*V\), \((VU^{-1})^*=U^{-*}V^*=VU^{-1}\): \(X_-\) is Hermitian. Divide \(HZ=ZM\) on the right by \(U\):
+\[H\begin{bmatrix}I\\X_-\end{bmatrix}=\begin{bmatrix}I\\X_-\end{bmatrix}(UMU^{-1}).\]
+The first block row gives \(A+RX_-=UMU^{-1}\), which is stable. The second gives \(-Q-A^TX_-=X_-(A+RX_-)\), which rearranges to the ARE. Finally \(X_-\) is real: the data are real, so \(\bar X_-\) is another stabilizing solution; uniqueness from Step 0 forces \(X_-=\bar X_-\).</li>
+</ol>
+
+<h3>Step 2 · (b) implies (a): a one-line similarity</h3>
+<p>If \(X_-\) solves the ARE and \(A+RX_-\) is Hurwitz,</p>
+\[H\begin{bmatrix}I&amp;0\\X_-&amp;I\end{bmatrix}
+=\begin{bmatrix}I&amp;0\\X_-&amp;I\end{bmatrix}
+\begin{bmatrix}A+RX_-&amp;R\\0&amp;-(A+RX_-)^T\end{bmatrix}.\]
+<p>Thus \(H\) is similar to a block-triangular matrix whose diagonal blocks are \(A+RX_-\) and \(-(A+RX_-)^T\). The first is stable, the second anti-stable, so \(H\) has no imaginary-axis eigenvalues. This is also the graph invariance behind the Riccati picture: \(\operatorname{col}[I;X_-]\) is invariant under \(H\).</p>
+
+<h3>Step 3 · (a) implies (c): a continuity perturbation</h3>
+<p>Perturb \(Q\mapsto Q+\varepsilon I\) and call the Hamiltonian \(H_\varepsilon\). Eigenvalues depend continuously on matrix entries, so for all small \(\varepsilon&gt;0\), \(H_\varepsilon\) still has no imaginary eigenvalues. By Step 1 applied to \(Q+\varepsilon I\), there is a symmetric \(X\) with</p>
+\[A^TX+XA+XRX+Q+\varepsilon I=0,\]
+<p>which gives the strict Riccati inequality \(A^TX+XA+XRX+Q=-\varepsilon I\prec0\). Hence (a) implies (c).</p>
+
+<h3>Step 4 · (c) implies (b)</h3>
+<p>Let \(Y\) satisfy the strict ARI and set</p>
+\[P:=A^TY+YA+YRY+Q\prec0.\]
+<p>We claim the ARE for the shifted data
+\[(A+RY)^T\Delta+\Delta(A+RY)+\Delta R\Delta+P=0\]
+has a stabilizing solution \(\Delta\). If it does, identity (C.1) shows \(X:=Y+\Delta\) solves the original ARE, and
+\[A+RX=(A+RY)+R\Delta\]
+is Hurwitz. That gives (b).</p>
+<ol class="walk">
+<li><b>Invoke Lemma 7.3 for the shifted Hamiltonian.</b> The pair \((A+RY,R)\) remains stabilizable because adding \(RY\) to \(A\) does not change the uncontrollable modes of the pair \((A,R)\). Moreover \(P\prec0\) makes \((A,P)\) observable in the required sense: there is no unobservable mode on the imaginary axis because \(P\) is definite. Lemma 7.3 then says the Hamiltonian of the \(\Delta\)-equation has no imaginary eigenvalues.</li>
+<li><b>Use Step 1.</b> Step 1, already proved for the shifted data, supplies the stabilizing solution \(\Delta\). Then \(X=Y+\Delta\) solves the original ARE and has the required stability matrix. The missing technical step is exactly the line-by-line verification of Lemma 7.3's hypotheses; it is stated here at the level of the book's argument rather than re-derived from scratch.</li>
+<li><b>Assemble the cycle.</b> We have established (a)\(\Rightarrow\)(b) by Step 1, (b)\(\Rightarrow\)(a) by Step 2, (a)\(\Rightarrow\)(c) by Step 3, and (c)\(\Rightarrow\)(b) by Step 4. Therefore all three conditions are equivalent. Step 0 gives \(X_-\preceq X\) for every symmetric solution of the ARE or ARI. This completes the proof of Theorem 7.2. \(\square\)</li>
+</ol>
+</section>
+
+<section id="appendixB">
+<div class="label">Appendix B · Theorem 7.1 from Theorem 7.2</div>
+<h2>The sign trick that adds an anti-stabilizing solution</h2>
+<p>Theorem 7.1 differs from Theorem 7.2 only in assuming \((A,R)\) <em>controllable</em> instead of stabilizable, and in concluding existence of the anti-stabilizing solution \(X_+\) in addition to \(X_-\). The reduction is a sign change:</p>
+\[A^TX+XA+XRX+Q=(-A)^T(-X)+(-X)(-A)+(-X)R(-X)+Q,\]
+\[A+RX=-\bigl((-A)+R(-X)\bigr).\]
+<p>So “\(X\) is a stabilizing solution for \((A,R,Q)\)” is the same statement as “\(-X\) is an anti-stabilizing solution for \((-A,R,Q)\).” Applying Theorem 7.2 with \(-A\) in place of \(A\) gives:</p>
+<div class="result"><b>Corollary B.1.</b> Suppose the hypotheses of Theorem 7.2 hold but \((-A,R)\) is only stabilizable. Then:
+<ul style="margin-bottom:0">
+<li>(a) \(H\) has no imaginary eigenvalues,</li>
+<li>(b) the ARE has an anti-stabilizing solution \(X_+\),</li>
+<li>(c) the ARI has a symmetric solution</li>
+</ul>
+are equivalent, and every solution satisfies \(X\preceq X_+\).</div>
+<ol class="walk">
+<li><b>Get both bounds under controllability.</b> Controllability of \((A,R)\) gives stabilizability of both \((A,R)\) and \((-A,R)\). Theorem 7.2 applied to \((A,R)\) gives \(X_-\) with \(X_-\preceq X\); Corollary B.1 gives \(X_+\) with \(X\preceq X_+\). Together they give Theorem 7.1 and the ordering \(X_-\preceq X\preceq X_+\).</li>
+<li><b>See why controllability is needed.</b> With only stabilizability of \((A,R)\), the anti-stabilizing solution generally fails to exist: a stable uncontrollable mode of \((A,R)\) becomes an <em>unstable</em> uncontrollable mode of \((-A,R)\), violating the stabilizability hypothesis of Corollary B.1. That subtlety matters when chapter 7's formulas fix which Riccati solution defines the central controller.</li>
+</ol>
+</section>
+
+<section id="outlook">
+<div class="label">Question 4 · what lies beyond H∞ bounds</div>
+<h2>What linear matrix inequalities add</h2>
+<p>The last page of the book is honest about its boundary: every result in these notes concerns LTI controllers, LTI uncertainties, and \(H_\infty\) bounds. Relaxing each restriction is what the LMI framework is for. The key enabler is exactly chapter 9's affine closed-loop map \(T_{zw}(Q)=T_1+T_2QT_3\): in Youla coordinates, many closed-loop performance specifications become convex constraints in a free stable parameter \(Q\).</p>
+<ol class="walk">
+<li><b>A richer performance language.</b> Instead of one \(H_\infty\) bound, impose \(H_2\) constraints (stochastic noise reduction), positive-real (passivity) conditions, and amplitude constraints on selected channels in one optimization. Because the closed-loop transfer matrix is affine in \(Q\), these requirements become convex, LMI-representable conditions in \(Q\).</li>
+<li><b>Multi-objective design.</b> Because the constraints are convex in \(Q\), different specifications on different channels can be traded in one problem instead of by iterating on weights.</li>
+<li><b>Uncertainties beyond LTI.</b> Time-varying parametric, nonlinear static, and nonlinear dynamic uncertainties can be covered by <em>integral quadratic constraints</em> (IQCs), generalizing the scalings of chapters 4 and 8: the scaling multiplier is replaced by a multiplier certifying an integral inequality between the uncertainty's input and output. The \(D\)-scaling step of \(D\)–\(K\) iteration becomes a search over multipliers.</li>
+<li><b>Gain scheduling.</b> The same machinery gives a systematic way to design controllers that switch with a measured scheduling variable, with stability guaranteed over the schedule—the practical counterpart of the switching application discussed in chapter 9.</li>
+<li><b>Where the open problem remains.</b> The single unresolved item is robust <em>synthesis</em>: minimizing the structured singular value over controllers. Everything in the list above is a solved (convex) problem once the robustness requirement is dropped or replaced by a multiplier test. The scalings/controller iteration remains the only general method, and it is a coordinate descent, not an algorithm with a guarantee.</li>
+</ol>
+<div class="takeaway"><b>Answer.</b> \(H_\infty\) bounds are one slice of a larger convex design space. LMI techniques widen the performance language, handle multiple objectives, and extend uncertainty classes via IQCs and scheduling, but they do not solve structured-robust synthesis in general. That remains the central open engineering-theory gap of the notes.</div>
+</section>
+
+<section id="check">
+<div class="label">Question 5 and 6 · state it, test it</div>
+<h2>What have we proved?</h2>
+<div class="result"><b>In plain words.</b> A scalar “is there a stabilizing Riccati solution?” test, a “does the Hamiltonian avoid the imaginary axis?” test, and an “is there a strict quadratic inequality certificate?” test are three views of one statement. Bisection turns a monotone yes/no test into a number in a logarithmic number of questions, but does not diagnose failure or produce a controller. The Hamiltonian spectrum splits symmetrically around the imaginary axis, which is why half its eigenvalues are available for a stable invariant graph. Richer performance extensions live beyond the \(H_\infty\) norm through the affine Youla parameter and convex LMI constraints, while structured robust synthesis remains open.
+<br><br><b>Precise statements.</b> (1) If \(Q=Q^T\), \(R\succeq0\), and \((A,R)\) is stabilizable, then for \(H=\begin{bmatrix}A&amp;R\\-Q&amp;-A^T\end{bmatrix}\) the conditions “no imaginary eigenvalue,” “unique stabilizing ARE solution \(X_-\),” and “symmetric ARI solution” are equivalent, and \(X_-\preceq X\) for every symmetric ARE/ARI solution. (2) If \(H\) has \(k\) eigenvalues in \(\mathbb C_<\), it has exactly \(k\) in \(\mathbb C_>\) with multiplicity, because \(H\) is similar to \(-H^T\). (3) Bisection on a monotone decision over \([a_1,b_1]\) achieves width \(\le\varepsilon\) in \(\lceil\log_2((b_1-a_1)/\varepsilon)\rceil\) tests.</div>
+
+<h3>Check yourself 1 · why \(X_-\) is the smallest</h3>
+<p>Let \(X\) be any symmetric solution of the ARE or ARI and \(X_-\) the stabilizing solution. Which term in identity (C.1) is nonnegative, and what does the remaining Lyapunov inequality imply?</p>
+<details><summary>Answer</summary>For \(R\succeq0\), \((X-X_-)R(X-X_-)\succeq0\). Dropping it from identity (C.1) leaves \(0\succeq(A+RX_-)^T\Delta+\Delta(A+RX_-)\) with \(\Delta=X-X_-\). Since \(A+RX_-\) is Hurwitz, the Lyapunov inequality forces \(\Delta\succeq0\), so \(X\succeq X_-\). If \(X\) is also stabilizing, applying the same argument in the other order gives \(X\preceq X_-\), hence equality: uniqueness.</details>
+
+<h3>Check yourself 2 · what breaks without stabilizability</h3>
+<p>In the scalar Hamiltonian \(H=\begin{bmatrix}1&amp;1\\-1&amp;-1\end{bmatrix}\), what are the eigenvalues? Does the ARE have a stabilizing solution?</p>
+<details><summary>Answer</summary>\(\det(H-\lambda I)=\lambda^2-(a^2-rq)=\lambda^2\) with \(a=1,r=1,q=1\): eigenvalues are \(0,0\), both on the imaginary axis. The ARE is \(2X+X^2+1=(X+1)^2=0\), so the only real root is \(X=-1\), and the branch matrix \(A+RX=1-1=0\) is not Hurwitz. This is the boundary case: a double zero eigenvalue, no stabilizing solution, no strict ARI certificate. It shows why the imaginary-axis exclusion in condition (a)—not merely “a real root exists”—is the right statement.</details>
+
+<h3>Check yourself 3 · what bisection refuses to tell you</h3>
+<p>The bisection test on \([0.6,5]\) returns \(0.73205\). Suppose a mid-point \(\gamma=0.72\) failed. Which condition of Theorem 7.13 failed, and can bisection alone tell you?</p>
+<details><summary>Answer</summary>At \(\gamma=0.72\), both Riccati equations have positive stabilizing solutions because \(0.72&gt;1/\sqrt2\), but the coupling \(\rho(XY)=a^2\approx(0.7896)^2=0.6235\) versus \(\gamma^2=0.5184\) fails: \(a^2/\gamma^2\approx1.2027&gt;1\). Bisection alone returns only pass/fail and a bracket; it cannot distinguish Riccati failure from coupling failure. A separate diagnostic on the three conditions is needed.</details>
+
+<h3>What we used, and why</h3>
+<ul>
+<li><b>The four-paragraph summary</b> mapped what analysis and synthesis theory solved, and what remains open.</li>
+<li><b>Bisection</b> turned monotone decision procedures into computable numbers with logarithmic query cost; the scalar example made the bracket concrete.</li>
+<li><b>Hamiltonian spectral symmetry</b> explained why an even-dimensional spectrum splits evenly, which is the structural reason a stable graph subspace can exist.</li>
+<li><b>The difference identity and the minimality of the stabilizing solution</b> gave uniqueness and the ordering property used throughout Riccati theory.</li>
+<li><b>The ordered Schur/Lagrangian proof</b> constructed \(X_-\) from the stable invariant subspace and showed where stabilizability of \((A,R)\) enters.</li>
+<li><b>The perturbation and completion arguments</b> linked existence of a strict ARI to existence of the stabilizing ARE solution.</li>
+<li><b>The sign trick</b> produced the anti-stabilizing solution under controllability, and the LMI outlook showed how affine Youla coordinates extend the performance language while leaving robust synthesis open.</li>
+</ul>
+<p class="route"><b>End of the series.</b> Return to the <a href="../../index.html">study-notes landing page</a> to pick a note or revisit <a href="../robust-control-07-hinf-synthesis/robust-control-07-hinf-synthesis.html">the H∞ synthesis lesson</a> now that the Riccati existence tests behind it are proved.</p>
+</section>
+</main>
+<footer>Source: C. Scherer, <em>Theory of Robust Control</em>, chapter 10 and Appendices A–C; rewritten visual-first from the project note <a href="robust-control-10-outlook.pdf">PDF</a>.</footer>
+
+<script>
+window.addEventListener("DOMContentLoaded", function () {
+  const $ = L.el, fmt = L.fmt;
+
+  /* bisection lab */
+  const jstep = $("jstep");
+  if (jstep) {
+    const trueVal = Math.sqrt(3) - 1;
+    const rich = 1 / Math.sqrt(2);
+    function feasible(g) {
+      if (g <= rich) return false;
+      const a = 1 / (1 + Math.sqrt(Math.max(0, 2 - 1 / (g * g))));
+      return a * a < g * g;
+    }
+    const brackets = [];
+    (function () {
+      let a = 0.6, b = 5.0;
+      brackets.push([a, b]);
+      for (let j = 2; j <= 25; j++) {
+        const m = (a + b) / 2;
+        if (feasible(m)) b = m; else a = m;
+        brackets.push([a, b]);
+      }
+    })();
+    const qj = L.q("j");
+    if (qj !== null) jstep.value = qj;
+    function drawBis() {
+      const j = Math.round(Number(jstep.value));
+      const br = brackets[j - 1];
+      const a = br[0], b = br[1];
+      $("jstepVal").textContent = "j = " + j;
+      const width = b - a;
+      const mid = (a + b) / 2;
+      const err = Math.abs(mid - trueVal);
+      /* magnified number line */
+      const span = Math.max(width * 3, 4e-7);
+      let lo = trueVal - span / 2, hi = trueVal + span / 2;
+      if (b < lo || a > hi) { lo = Math.min(a, trueVal) - span * .2; hi = Math.max(b, trueVal) + span * .2; }
+      const X = v => 60 + (v - lo) / (hi - lo) * 630;
+      let s = '<rect x="60" y="50" width="630" height="160" fill="#fff" stroke="#d7ded9"/>';
+      s += '<line x1="60" x2="690" y1="130" y2="130" stroke="#b9c6bf"/>';
+      const xa = L.clamp(X(a), 60, 690), xb = L.clamp(X(b), 60, 690);
+      s += '<rect x="' + xa.toFixed(1) + '" y="112" width="' + Math.max(1, xb - xa).toFixed(1) + '" height="36" fill="rgba(31,111,178,.25)" stroke="#1f6fb2"/>';
+      const xt = X(trueVal);
+      if (xt >= 60 && xt <= 690) {
+        s += '<line x1="' + xt.toFixed(1) + '" x2="' + xt.toFixed(1) + '" y1="70" y2="190" stroke="#c0392b" stroke-width="2"/>';
+        s += '<text x="' + (xt + 5).toFixed(1) + '" y="84" fill="#c0392b">gamma* = 0.7320508</text>';
+      }
+      s += '<text x="60" y="232">a_j = ' + a.toFixed(9) + "</text>";
+      s += '<text x="690" y="232" text-anchor="end">b_j = ' + b.toFixed(9) + "</text>";
+      $("bisPlot").innerHTML = s;
+      $("bisOut").textContent =
+        "j=" + j + ":  [a_j, b_j] = [" + a.toFixed(9) + ", " + b.toFixed(9) + "]" +
+        "\nwidth = " + width.toExponential(3) + ",  midpoint = " + mid.toFixed(9) +
+        ",  |midpoint - gamma*| = " + err.toExponential(3) +
+        "   (remaining steps to width 1e-6: " + Math.max(0, Math.ceil(Math.log2(width / 1e-6))) + ")";
+    }
+    jstep.addEventListener("input", drawBis);
+    $("runBis").addEventListener("click", function () { jstep.value = 23; drawBis(); });
+    $("stepBis").addEventListener("click", function () {
+      jstep.value = Math.min(25, Math.round(Number(jstep.value)) + 1); drawBis();
+    });
+    $("resetBis").addEventListener("click", function () { jstep.value = 1; drawBis(); });
+    drawBis();
+  }
+
+  /* Hamiltonian lab */
+  const kap = $("kappa");
+  if (kap) {
+    const qk = L.q("kappa");
+    if (qk !== null) kap.value = qk;
+    function drawHam() {
+      const k = Number(kap.value);
+      $("kappaVal").textContent = fmt(k, 2);
+      let l1, l2;
+      if (k < 1) { const r = Math.sqrt(1 - k); l1 = { re: r, im: 0 }; l2 = { re: -r, im: 0 }; }
+      else if (k > 1) { const im = Math.sqrt(k - 1); l1 = { re: 0, im: im }; l2 = { re: 0, im: -im }; }
+      else { l1 = { re: 0, im: 0 }; l2 = { re: 0, im: 0 }; }
+      const xmin = -2, xmax = 2, ymin = -2, ymax = 2;
+      const X = v => 60 + (v - xmin) / (xmax - xmin) * 630;
+      const Y = v => 275 - (v - ymin) / (ymax - ymin) * 240;
+      let s = '<rect x="60" y="35" width="630" height="240" fill="#fff" stroke="#d7ded9"/>';
+      s += '<line x1="60" x2="690" y1="' + Y(0) + '" y2="' + Y(0) + '" stroke="#b9c6bf"/>';
+      s += '<line x1="' + X(0) + '" x2="' + X(0) + '" y1="35" y2="275" stroke="#c0392b" stroke-width="1.5"/>';
+      s += '<text x="' + (X(0) + 6) + '" y="52" fill="#c0392b">imaginary axis</text>';
+      [-2, -1, 1, 2].forEach(v => {
+        s += '<text x="' + X(v) + '" y="' + (Y(0) + 18) + '" text-anchor="middle">' + v + "</text>";
+        s += '<text x="' + (X(0) - 8) + '" y="' + (Y(v) + 4) + '" text-anchor="end">' + v + "i</text>";
+      });
+      [[l1, "#1f6fb2"], [l2, "#d97706"]].forEach(item => {
+        const z = item[0];
+        s += '<circle cx="' + X(z.re).toFixed(1) + '" cy="' + Y(z.im).toFixed(1) + '" r="6" fill="' + item[1] + '" stroke="#fff" stroke-width="2"/>';
+      });
+      $("hamPlot").innerHTML = s;
+      let status;
+      if (k < 1) status = "real eigenvalues +/-" + fmt(Math.sqrt(1 - k), 4) + ": no imaginary-axis eigenvalue -> stabilizing Riccati root exists";
+      else if (k === 1) status = "double zero eigenvalue on the imaginary axis: boundary, no strict certificate";
+      else status = "purely imaginary eigenvalues +/-" + fmt(Math.sqrt(k - 1), 4) + "i: no real stabilizing Riccati root";
+      $("hamOut").textContent =
+        "kappa=" + fmt(k, 2) + ":  eigenvalues = +/-" +
+        (k < 1 ? fmt(Math.sqrt(1 - k), 4) :
+          (k > 1 ? fmt(Math.sqrt(k - 1), 4) + "i" : "0")) +
+        "\n" + status + "   (spectrum is symmetric about the origin)";
+    }
+    kap.addEventListener("input", drawHam);
+    $("resetHam").addEventListener("click", function () { kap.value = 0.5; drawHam(); });
+    drawHam();
+  }
+});
+</script>
+</body>
+</html>

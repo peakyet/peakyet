@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Robust Performance Synthesis: what D–K iteration changes</title>
+<link rel="stylesheet" href="../riccati-lab/katex-0.16.22/katex.min.css">
+<link rel="stylesheet" href="../robust-control-shared/lesson.css">
+<script defer src="../riccati-lab/katex-0.16.22/katex.min.js"></script>
+<script defer src="../riccati-lab/katex-0.16.22/auto-render.min.js"></script>
+<script defer src="../robust-control-shared/lesson.js"></script>
+</head>
+<body>
+<nav><a href="../../index.html">← Study notes</a><a href="#signals">Signals</a><a href="#scaling">Scaling</a><a href="#iteration">D–K iteration</a><a href="#distillation">Distillation</a><a href="#redesign">Redesign</a><a href="#check">Check</a><span class="spacer"></span><a href="../robust-control-07-hinf-synthesis/robust-control-07-hinf-synthesis.html">← Prev</a><a href="../robust-control-09-youla/robust-control-09-youla.html">Next →</a></nav>
+<main>
+<section id="signals">
+<div class="label">Robust control · Chapter 8 · Visual-first lesson</div>
+<h1>Two variables, two completely different jobs</h1>
+<p class="lead">A controller can be excellent for the nominal plant and poor for a slightly different one. Chapter 6 gives a test; chapter 7 gives an \(H_\infty\) design tool. This chapter joins them with only two moving parts: the controller \(K\) changes the physical closed loop, while the scaling \(D\) changes how we certify it. Confusing these roles makes \(D\)–\(K\) iteration look much more mysterious than it is.</p>
+
+<h3>What do we already know?</h3>
+<p>Use the same negative-feedback tracking convention throughout:
+\[e=r-y,\qquad u=Ke,\qquad y=G(u+v),\qquad q=Wu,\qquad v=\Delta q,\qquad z=W_pe.\]
+The true plant from \(u\) to \(y\) is \(G(I+\Delta W)\). Here \(G\) is nominal, \(W\) is a known uncertainty weight, and \(\Delta\) is the normalized unknown perturbation with \(\|\Delta\|_\infty&lt;1\). The performance output is \(z=W_pe\).</p>
+<ol class="walk">
+<li><b>Close the controller, leave uncertainty ports open.</b> Let \(S=(I+GK)^{-1}\). Eliminating \(e\) gives
+\[e=Sr-SGv,\qquad u=KSr-KSGv.\]
+Hence the stable open-port system is
+\[\begin{bmatrix}q\\z\end{bmatrix}=M_K\begin{bmatrix}v\\r\end{bmatrix},\qquad
+M_K=\begin{bmatrix}-WKSG &amp; WKS\\ -W_pSG &amp; W_pS\end{bmatrix},\qquad v=\Delta q.\]
+Nominal internal stability is a prerequisite; a small frequency plot cannot rescue an unstable \(M_K\).</li>
+<li><b>State the goal.</b> Every allowed plant must be internally stable <em>and</em> satisfy \(\|T_{zr}(\Delta)\|_\infty&lt;1\). The Main Loop Theorem packages both into an extended structured test with a fictitious full block \(\Delta_p\) from \(z\) back to \(r\):
+\[\Delta_e=\operatorname{diag}(\Delta,\Delta_p),\qquad
+\gamma_\mu(K):=\sup_\omega\mu_{\Delta_e}(M_K(i\omega))&lt;1.\]
+The appended block is a test device, not additional physical uncertainty. A performance channel with gain above one is exposed by a full block of norm below one.</li>
+<li><b>Separate exact criterion from convenient method.</b> \(\mu\) is the reciprocal smallest structured perturbation that makes \(I-M\Delta_e\) singular, not an optimization over scalings. Directly optimizing \(\gamma_\mu(K)\) is hard: the perturbation is structured, the worst frequency is unknown, and the closed-loop matrix is nonlinear in the controller. Instead design for the computable upper bound
+\[\mu_{\Delta_e}(M_K(i\omega))\le\inf_{D\in\mathcal D}\|D^{-1}M_K(i\omega)D\|_2.\]
+The subscript 2 is a single-frequency matrix singular value; the \(H_\infty\) norm is its supremum over frequency for a stable transfer matrix.</li>
+<li><b>Read the logic of the bound.</b> An upper bound below one certifies success. An upper bound above one means <em>this certificate did not succeed</em>; it is not a proof of robust-performance failure, and certainly not a proof that no controller can succeed.</li>
+</ol>
+<div class="takeaway"><b>First answer.</b> Robust performance synthesis asks for \(\sup_\omega\mu_{\Delta_e}(M_K(i\omega))&lt;1\). Since exact \(\mu\) is not a usable design objective in general, we optimize a scaling upper bound alternately: analyze with \(K\) fixed, then synthesize with \(D\) fixed.</div>
+</section>
+
+<section id="scaling">
+<div class="label">Question 2 · why a scaling is allowed</div>
+<h2>Changing rulers on internal signals does not change the plant</h2>
+<p>Suppose the uncertainty has two independent scalar channels and a full performance block. An admissible scaling is
+\[D=\operatorname{diag}(d_1,d_2,d_pI),\qquad d_1,d_2,d_p&gt;0.\]
+It commutes with every allowed \(\Delta_e\), so
+\[D^{-1}(I-M\Delta_e)D=I-(D^{-1}MD)\Delta_e.\]
+The scaled and original interconnections become singular for exactly the same uncertainties. Small gain on the scaled matrix gives the bound used above. In signal terms, let \(\tilde q=D^{-1}q\) and \(\tilde v=D^{-1}v\) on the extended ports; the uncertainty relation remains \(\tilde v=\Delta_e\tilde q\). We changed the rulers used to measure internal signals, not the plant, the uncertainty budget, or the physical weight \(W_p\).</p>
+
+<h3>A two-by-two calculation worth doing once</h3>
+<p>Take a fixed-frequency matrix and two independent complex scalar uncertainties:</p>
+\[M=\begin{bmatrix}0&amp;4\\0.05&amp;0\end{bmatrix},\qquad \Delta_e=\operatorname{diag}(\delta_1,\delta_2).\]
+<p>Its unscaled norm is 4. But \(\det(I-M\Delta_e)=1-0.2\delta_1\delta_2\). Destabilization requires \(\delta_1\delta_2=5\). The smallest possible \(\max(|\delta_1|,|\delta_2|)\) is \(\sqrt5\), so \(\mu(M)=1/\sqrt5\approx0.4472\). With \(D=\operatorname{diag}(d,1)\),
+\[D^{-1}MD=\begin{bmatrix}0&amp;4/d\\0.05d&amp;0\end{bmatrix},\]
+whose largest singular value is \(\max(4/d,\;0.05d)\). Balance: \(4/d=0.05d\), so \(d=\sqrt{80}\approx8.944\) and scaled norm \(\sqrt{0.2}=0.4472\). The scaling recovers the exact answer. Nothing physical improved: the matrix was already robust; the unscaled norm obscured that fact.</p>
+
+<div class="lab">
+<div class="row"><small>Experiment 1 · a scaling curve</small><button id="resetD" style="margin-left:auto">Reset</button></div>
+<p>Move \(\log_{10}d\) for the matrix above. The curve is the scaled spectral norm \(\max(4/d,0.05d)\); the dotted line is the exact structured value \(\mu=1/\sqrt5\).</p>
+<div class="row"><label for="logd8">Scaling \(\log_{10}d\)</label><input id="logd8" type="range" min="-2" max="3" step="0.02" value="0.96"><output id="logd8Val"></output></div>
+<svg viewBox="0 0 720 320" id="dscalePlot" role="img" aria-label="Scaled norm versus scaling choice for a 2x2 uncertainty matrix"></svg>
+<output id="dscaleOut"></output>
+<p class="figcap">The unscaled matrix has norm 4; the optimal scaling gives 0.4472 without changing the matrix.</p>
+<p><b>Predict.</b> If you set \(d=1\), what norm do you report? Can any coordinate change make the physical loop robust?</p>
+<details><summary>Worked check</summary>At \(d=1\) the largest singular value is \(\max(4,0.05)=4\). The optimal \(d=\sqrt{80}\approx8.944\) balances the two directions and gives \(\sqrt{0.2}=0.4472\), equal to the direct \(\mu\) calculation. Changing \(D\) changes only the certificate; the uncertainty set and closed loop are unchanged.</details>
+</div>
+
+<h3>Which scalings are allowed?</h3>
+<ul>
+<li>An independent <em>full</em> uncertainty block allows only a scalar multiple of the identity.</li>
+<li>A <em>repeated scalar</em> block \(\delta I\) allows a positive definite matrix scaling within that repeated block.</li>
+<li>Blocks retain their structure; arbitrary mixing of channels is not allowed.</li>
+<li>A common scalar multiplier on all of \(D\) cancels from \(D^{-1}MD\), so the performance-block scaling can be normalized to \(I\). For example, \(\operatorname{diag}(d_1,d_2,d_p,d_p)\) is equivalently \(\operatorname{diag}(d_1/d_p,d_2/d_p,1,1)\).</li>
+</ul>
+</section>
+
+<section id="iteration">
+<div class="label">Question 4 · the algorithm</div>
+<h2>One variable fixed at a time</h2>
+<p>Write the joint surrogate as</p>
+\[J(K,D)=\sup_\omega\|D(\omega)^{-1}M_K(i\omega)D(\omega)\|_2.\]
+<ol class="walk">
+<li><b>D-step: analyze the controller you already have.</b> Hold \(K=K_j\) fixed. At each frequency, search admissible scalings for a small largest singular value; record both the bound and an achieving scaling. This step changes <em>only the certificate</em>. A better D-step does not change a step response. At a fixed frequency, the bound can be tested with positive definite commuting matrices and an LMI; a grid search alone is not an exact optimizer.</li>
+<li><b>Fit: turn frequency data into a realizable weight.</b> Samples \(D(\omega_k)\) are not yet a transfer matrix. Construct a structured real-rational \(\hat D(s)\) that is proper and stable with a proper stable inverse. For independent scalar blocks, fit stable minimum-phase scalar weights to the required magnitude profiles. Their phase is not extra physical uncertainty: diagonal unit-modulus phases are unitary changes of coordinates and leave singular values unchanged. For example, \(\hat d(s)=c(s+a)/(s+b)\) with \(a,b,c&gt;0\) has a stable pole, a stable zero, finite nonzero limits at zero and infinity, and both it and its inverse are proper and stable. A constant positive \(d\) is the simplest fit, order zero. The important check is the scaled bound <em>after</em> fitting, not whether the curve looks smooth; a small absolute fitting error can matter if a scaling or its inverse is poorly conditioned.</li>
+<li><b>K-step: design a new physical controller.</b> Let \(\mathcal K\) be internally stabilizing controllers. Hold \(\hat D\) fixed and solve
+\[\inf_{K\in\mathcal K}\|\hat D^{-1}M_K\hat D\|_\infty.\]
+This is a standard weighted \(H_\infty\) problem: scale only the external uncertainty and performance ports of the generalized plant; keep measurement and control ports in their original units. The resulting controller acts on the <em>original</em> physical loop.</li>
+<li><b>Repeat.</b> Re-analyze the original uncertainty structure after each physical change; stop at a verified bound below one or at stagnation.</li>
+</ol>
+<h3>What decreases, and what does not follow?</h3>
+<p>Imagine exact alternating minimization in one common admissible class, with no fitting error. Since the old value remains feasible at each update,</p>
+\[J(K_j,D_{j+1})\le J(K_j,D_j),\qquad J(K_{j+1},D_{j+1})\le J(K_j,D_{j+1}).\]
+<p>These inequalities are <em>non-strict</em>. If the current controller and scaling are already best responses to each other, neither step improves. The nonnegative objective values converge, but that proves neither convergence of controllers or scalings nor local/global optimality. Solving two easier subproblems in turn does not make the joint problem convex. In practice, fitting changes the object between steps; approximate synthesis, finite frequency grids, and controller reduction introduce further discrepancies. Recompute the final bound rather than assuming ideal monotonicity survived.</p>
+<table>
+<thead><tr><th>Observation</th><th>What it licenses you to say</th></tr></thead>
+<tbody>
+<tr><td>Stable scaled loop with \(H_\infty\) bound \(&lt;1\)</td><td>Robust performance is certified for the stated uncertainty model.</td></tr>
+<tr><td>Sampled bound \(&lt;1\)</td><td>The sampled frequencies pass; intersample peaks still need checking.</td></tr>
+<tr><td>D-upper-bound \(&gt;1\)</td><td>No certificate from that bound. Failure remains unproved.</td></tr>
+<tr><td>Admissible uncertainty produces weighted gain \(&gt;1\)</td><td>A counterexample proves failure for that controller.</td></tr>
+<tr><td>Iteration stagnates</td><td>This run stopped improving; feasibility or optimality is not settled.</td></tr>
+</tbody>
+</table>
+<p><b>Why not fit a very high-order \(D\)?</b> A dynamic fit enlarges the weighted synthesis plant because both \(\hat D\) and \(\hat D^{-1}\) enter. Standard full-order synthesis can therefore produce a controller of order roughly \(\operatorname{order}(P)+2\operatorname{order}(\hat D)\) before cancellations and reduction. That is an order-cost warning, not a universal equality for a minimal controller. If the controller is reduced afterward, it must be checked again against the original uncertainty and performance requirements.</p>
+<p><b>Why chapter 9 will not make D–K iteration obsolete:</b> Youla coordinates can make \(M_K\) affine in a stable parameter \(Q\). For a fixed scaling, a norm objective is then convex in \(Q\). But optimizing the similarity \(D^{-1}M(Q)D\) jointly over \(Q\) and \(D\) still couples the variables nonlinearly. Chapter 9 removes the stabilization constraint from the design coordinates; it does not remove the structured-robustness difficulty.</p>
+</section>
+
+<section id="distillation">
+<div class="label">Question 3 · worked exercise</div>
+<h2>Why exact decoupling is fragile: the distillation column</h2>
+<p>This is the exercise on pp. 222–223 of Scherer. Times are in <em>minutes</em>, frequencies in radians per minute. The plant and weights are</p>
+\[G(s)=\frac{G_0}{75s+1},\qquad G_0=\begin{bmatrix}87.8&amp;-86.4\\108.2&amp;-109.6\end{bmatrix},\]
+\[W(s)=\frac{s+0.1}{0.5s+1}I,\qquad \Delta=\operatorname{diag}(\Delta_1,\Delta_2),\qquad \|\Delta\|_\infty&lt;1.\]
+<p>The two channels have independent stable real-rational dynamic perturbations. They are not required to be real-valued at each frequency; a constant real diagonal perturbation is one allowed special case.</p>
+<ol class="walk">
+<li><b>(a) Interpret the uncertainty.</b> \(|w(0)|=0.1\), \(|w(i)|\approx0.899\), \(|w(10i)|\approx1.961\), \(|w(\infty)|=2\). The input-channel relative error is small at low frequency and can be large at high frequency. A bound exceeding 100% does not mean zero model information; it means the allowed relative discrepancy exceeds the nominal magnitude. Diagonal uncertainty changes the two input channels independently, not arbitrary cross-channel coupling.</li>
+<li><b>(b) Start with the tempting controller.</b> The exercise proposes \(K_\beta=(\beta/s)G^{-1}\) for \(\beta\in\{0.1,0.3,0.5,0.7\}\). Since \(GK_\beta=K_\beta G=(\beta/s)I\),
+\[S=\frac{s}{s+\beta}I,\qquad T=I-S=\frac{\beta}{s+\beta}I.\]
+For a simultaneous unit step in both references, the nominal error in each output is \(e^{-\beta t}\). The 2% settling time is \(-\ln(0.02)/\beta\approx3.912/\beta\): about \(39.1,13.0,7.82,5.59\) minutes. Faster nominal response looks free. Choose the exercise's weight
+\[W_p(s)=\alpha\frac{s+\beta}{s+10^{-6}}I.\]
+Then \(W_pS=\alpha\,s/(s+10^{-6})I\), so the nominal performance norm is exactly \(\alpha\); at \(\alpha=1\) it sits on the non-strict boundary with no strict margin. The uncertainty-return matrix is \(-WK_\beta SG=-w\beta/(s+\beta)I\); it is diagonal, so robust stability reduces to the scalar norm \(\|w\beta/(s+\beta)\|_\infty\), giving \(0.100,0.263,0.402,0.520\) for the four gains. All four controllers are robustly stable. That says nothing yet about tracking quality.</li>
+<li><b>The mechanism: inversion amplifies unequal input errors.</b> \(G_0\) has condition number about \(141.7\). Its inverse creates large input combinations whose effects almost cancel; unequal gain errors disturb that cancellation. Take \(\Delta=\operatorname{diag}(-0.99,0)\), a constant real uncertainty with norm 0.99. At DC it reduces the first input-channel gain by \(0.99\times0.1=9.9\%\), <em>not</em> 1%. At other frequencies its physical effect includes the dynamics of \(w(s)\). Let \(h_j=1+\delta_jw(s)\) and \(f_j=s/(s+\beta h_j)\). Direct substitution gives
+\[S_\Delta=G_0\operatorname{diag}(f_1,f_2)G_0^{-1}.\]
+Nominally the two \(f_j\) are identical and the similarity cancels. With only the first input perturbed, \(f_1\ne f_2\), and the nearly singular \(G_0\) matters again. For a reference step in direction \([1;1]\), the first error component combines scalar step-error responses with coefficients about \(7.42\) and \(-6.42\): their sum is one, but a small difference is multiplied by a large number. For \(\beta=0.5\), simulation over \(0\le t\le60\) gives error at \(t=2\): nominal \((0.368,0.368)\), bad \((1.546,1.820)\); largest error: nominal \((1,1)\), bad \((3.230,3.825)\); smallest: nominal approximately \((0,0)\), bad \((-0.610,-0.775)\). The error should decay from one; instead it first grows dramatically and then changes sign. The poles remain stable: this is bad performance, not instability.</li>
+<li><b>Separate a picture from a proof of weighted-performance failure.</b> A step plot is not an \(H_\infty\) test: an infinite-duration step is not an \(L_2\) input. To disprove the specified weighted norm bound, inspect \(W_pS_\Delta(i\omega)\) for the <em>same admissible uncertainty</em>. The script reports a frequency with largest singular value above one at \(\alpha=1\) (the witness check uses \(\omega=0.1\)). That is an actual counterexample to the performance specification. Numerical frequency-by-frequency D-upper-bound analysis of the nominal cut at \(\alpha=1\) over 28 sampled frequencies gives approximately \(3.90,6.19,7.61,8.65\) for the four gains; those sampled upper bounds are inconclusive and can miss the between-grid peak, while the explicit uncertainty supplies the missing failure evidence.</li>
+</ol>
+
+<div class="lab">
+<div class="row"><small>Experiment 2 · an admissible uncertainty breaks weighted performance</small><button id="resetDist" style="margin-left:auto">Reset</button></div>
+<p>With \(\Delta=\operatorname{diag}(-0.99,0)\) and \(\alpha=1\), the weighted error transfer is \(W_pS_\Delta(i\omega)\). Robust stability is easy; the weighted performance gain is not. Move \(\beta\) and watch the peak.</p>
+<div class="row"><label for="beta">Gain \(\beta\)</label><input id="beta" type="range" min="0.1" max="0.7" step="0.05" value="0.5"><output id="betaVal"></output></div>
+<svg viewBox="0 0 720 320" id="distPlot" role="img" aria-label="Largest singular value of the weighted perturbed sensitivity versus frequency"></svg>
+<output id="distOut"></output>
+<p class="figcap">Largest singular value \(\sigma_{\max}(W_pS_\Delta(i\omega))\) for the same allowed \(\Delta=\operatorname{diag}(-0.99,0)\). The red dashed line is the unit budget; the shaded region is above one.</p>
+<p><b>Predict.</b> At \(\beta=0.5\), does the weighted gain exceed one? Which of the two tests—robust stability or robust performance—fails?</p>
+<details><summary>Worked check</summary>At \(\beta=0.5\), \(\|w\beta/(s+\beta)\|_\infty=0.402&lt;1\): robust stability passes for the whole unit ball. But \(\sigma_{\max}(W_pS_\Delta(i\omega))\) exceeds one at many frequencies: at the script's witness \(\omega=0.1\), the value is about \(11.1\), and the plotted grid peak is about \(46.6\) near \(0.94\) rad/min. That is an explicit performance failure for an admissible \(\Delta\), not an inference from an upper bound. The accepted bad uncertainty is \(\Delta=\operatorname{diag}(-0.99,0)\); its norm is \(0.99&lt;1\).</details>
+</div>
+</section>
+
+<section id="redesign">
+<div class="label">Question 4 · actually redesign the controller</div>
+<h2>One controller update does most of the work</h2>
+<p>To keep the computation transparent and reproducible, use the <em>restricted constant-\(D\)</em> version of the iteration. Constants are order-zero proper stable weights with proper stable inverses. This is a valid, more conservative subset of the dynamic-scaling method; it is not a frequency-dependent fit masquerading as one.</p>
+<ol class="walk">
+<li><b>Relax the specification deliberately.</b> Fix \(\beta=0.5\) in \(W_p\) and relax \(\alpha\) from 1 to \(0.1\). This makes the allowed weighted-error envelope ten times looser. We are not claiming the original \(\alpha=1\) specification is achieved.</li>
+<li><b>Assemble the synthesis plant from the signal equations.</b> With rows \((q,z,e)\) and columns \((v,r,u)\),
+\[P=\begin{bmatrix}0&amp;0&amp;W\\-W_pG&amp;W_p&amp;-W_pG\\-G&amp;I&amp;-G\end{bmatrix},\qquad u=Ke.\]
+Closing \(K\) gives exactly \(M_K\). No extra minus sign is added to \(K\); negative feedback is already in the last row of \(P\).</li>
+<li><b>Run two constant-\(D\) updates.</b> Start with \(K_0=K_{0.5}\). At each iteration: choose \(D=\operatorname{diag}(d_1,d_2,1,1)\) to reduce the worst scaled singular value on a frequency grid, searching over \(\log d_1,\log d_2\) to preserve positivity; form \(P_D=\operatorname{diag}(D^{-1},I)P\operatorname{diag}(D,I)\) and run `hinfsyn(P_D,2,2)`; independently evaluate the continuous-frequency \(H_\infty\) norm of \(D^{-1}M_KD\) and check nominal closed-loop poles. Do not turn a grid maximum into an all-frequency claim.</li>
+<li><b>Read the numbers honestly.</b> The first scaling is approximately \(\operatorname{diag}(1.655,1.652,1,1)\). Its initial bound is about \(32.60\): a constant scaling is a poor certificate for the inversion controller over the whole band. The controller update is the important improvement: it produces a sixth-order controller with continuous-frequency scaled norm about \(0.7911&lt;1\). The second update gives D with scaled bound \(0.7910335\); its controller candidate gives \(0.7910342\), slightly worse, so the incumbent is retained rather than claiming numerical improvement. This certifies robust performance for the relaxed \(\alpha=0.1\) specification and the entire stated diagonal uncertainty family, subject to numerical accuracy. Since the bound is below one even with constant \(D\), no dynamic fit is needed to certify this particular design.</li>
+<li><b>Compare what changed physically.</b> For the same bad uncertainty \(\Delta=\operatorname{diag}(-0.99,0)\), the nominal decoupler's step errors peak at about \((3.230,3.825)\); the redesign peaks at about \((1,1)\) and has minima about \((-0.017,-0.217)\) over \(0\le t\le60\) minutes. At two minutes the redesigned errors are about \((0.132,-0.086)\) instead of \((1.546,1.820)\). The dramatic initial growth is gone, although output 2 still changes sign. Robust performance is not a promise of monotone step responses. Directionally, the redesigned controller no longer insists on the exact inverse gain in every plant direction; it trades nominal decoupling for a worst-case weighted design. The selected step is an illustration; the scaled \(H_\infty\) bound is the family-wide evidence.</li>
+</ol>
+
+<h3>Keep these four statements distinct</h3>
+<ol>
+<li><b>\(K\) changes the loop; \(D\) changes the certificate.</b></li>
+<li><b>A successful upper bound proves success; an unsuccessful upper bound does not prove failure.</b></li>
+<li><b>Ideal alternating minimization is non-increasing; practical fitting and numerical synthesis must be checked, and stagnation is not optimality.</b></li>
+<li><b>Relaxing a weight changes the question being answered.</b> Always report the weight together with the final robustness number.</li>
+</ol>
+<div class="takeaway"><b>Answer.</b> \(D\)–\(K\) iteration alternates two different problems: analyze the fixed loop with a structured scaling certificate, then redesign the physical controller for a fixed weighted \(H_\infty\) problem. A verified scaled bound below one certifies robust performance for the declared uncertainty model; a failed bound or a stagnated iteration does not prove failure or optimality.</div>
+</section>
+
+<section id="check">
+<div class="label">Question 5 and 6 · state it and test it</div>
+<h2>What have we proved?</h2>
+<div class="result"><b>In plain words.</b> Robust performance for multiplicative uncertainty is certified when a scaled version of the open-port matrix has \(H_\infty\) norm below one. The scaling \(D\) must commute with the uncertainty structure and changes only the certificate, not the physical loop. Alternating a \(D\)-step (analyze) with a \(K\)-step (synthesize for fixed \(D\)) produces a sequence of non-increasing ideal surrogate values, but engineering fits and numerical synthesis break exact monotonicity and give no global optimality guarantee.
+<br><br><b>Precise statement.</b> Let \(M_K\) be the stable cut matrix with \(\Delta\) and fictitious full block \(\Delta_p\), and let \(\mathcal D\) be positive definite scalings commuting with \(\Delta_e\). Then \(\mu_{\Delta_e}(M_K(i\omega))\le\inf_{D\in\mathcal D}\|D^{-1}M_K(i\omega)D\|_2\). If \(\hat D\) is proper stable with proper stable inverse and \(\|\hat D^{-1}M_K\hat D\|_\infty&lt;1\), then robust performance is certified for the open structured uncertainty ball. The condition is sufficient; failure of a particular \(\hat D\) bound is inconclusive, while a valid \(\Delta\) producing \(\|W_pS_\Delta\|_\infty\ge1\) proves failure for that controller.</div>
+
+<h3>Check yourself 1 · what does a scaling number mean?</h3>
+<p>The unscaled norm of \(M=\begin{bmatrix}0&amp;4\\0.05&amp;0\end{bmatrix}\) is 4. Does that prove the two-channel structured loop is not robust? After balancing with \(D=\operatorname{diag}(\sqrt{80},1)\), the norm is \(0.4472\). Did the plant change?</p>
+<details><summary>Answer</summary>No, the unscaled norm only says the <em>full-block</em> small-gain test fails. For two independent scalar blocks, \(\det(I-M\Delta)=1-0.2\delta_1\delta_2\), so the structured radius is \(1/\sqrt5=0.4472\), the same number the optimal scaling gives. The plant and uncertainty set never changed; the scaling measured the structured interconnection in better coordinates.</details>
+
+<h3>Check yourself 2 · an upper bound above one</h3>
+<p>After a D-step, the computed scaled bound is \(1.05\). Can you conclude that the controller fails robust performance?</p>
+<details><summary>Answer</summary>No. \(\mu\) is at most the scaling bound, so \(\mu\le1.05\) is compatible with \(\mu\le1\) or with \(\mu\) somewhere between 1 and 1.05. The scaling step did not find a certificate below one; that is inconclusive. To prove failure for that controller, exhibit an admissible structured \(\Delta\) whose closed-loop weighted gain exceeds one or whose physical loop is unstable/marginal, and verify the residual.</details>
+
+<h3>Check yourself 3 · why the first controller still seemed fine</h3>
+<p>The decoupling controller \(K_{0.5}\) has \(\|w\beta/(s+\beta)\|_\infty=0.402&lt;1\), and nominal performance norm exactly one at \(\alpha=1\). Why does an admissible \(\Delta\) still violate performance?</p>
+<details><summary>Answer</summary>Robust stability only checks that no allowed perturbation makes the return difference singular. Performance requires the weighted error map to stay below one for every allowed perturbation. The uncertainty can rotate phase and unbalance the two input channels; because \(G_0\) is ill-conditioned, even a 9.9% DC input-gain change creates a large error in the weak plant direction. Stable poles coexist with weighted gain above one.</details>
+
+<h3>What we used, and why</h3>
+<ul>
+<li><b>The cut matrix \(M_K\)</b> turned the physical tracking loop into the uncertainty–performance interconnection.</li>
+<li><b>Scaling invariance</b> explained why \(D\) changes only the certificate, with a hand-computable 2×2 example.</li>
+<li><b>Alternating D-step and K-step</b> showed exactly what each iteration optimizes and what its monotonicity does and does not prove.</li>
+<li><b>The distillation exercise</b> exhibited a genuine bad uncertainty, separated robust stability from robust performance, and showed why a nearly singular plant inverse is fragile.</li>
+<li><b>The constant-\(D\) redesign</b> produced a checked bound below one for the relaxed specification, reported the second iteration's stagnation honestly, and compared the physical step responses.</li>
+</ul>
+<p class="route"><b>Next stop:</b> <a href="../robust-control-09-youla/robust-control-09-youla.html">Youla parametrization — make the closed loop affine in a stable parameter and recover controllers without tearing stability by hand.</a></p>
+</section>
+</main>
+<footer>Source: C. Scherer, <em>Theory of Robust Control</em>, chapter 8; rewritten visual-first from the project note <a href="robust-control-08-robust-performance-synthesis.pdf">PDF</a>.</footer>
+
+<script>
+window.addEventListener("DOMContentLoaded", function () {
+  const $ = L.el, fmt = L.fmt;
+
+  const logd = $("logd8");
+  if (logd) {
+    const qd = L.q("logd8");
+    if (qd !== null) logd.value = qd;
+    function drawD() {
+      const ld = Number(logd.value), d = Math.pow(10, ld);
+      $("logd8Val").textContent = ld.toFixed(2);
+      const val = Math.max(4 / d, 0.05 * d);
+      const xmin = -2, xmax = 3, ymin = 0, ymax = 5;
+      const X = v => 60 + (v - xmin) / (xmax - xmin) * 630;
+      const Y = v => 250 - L.clamp(v, ymin, ymax) / (ymax - ymin) * 215;
+      let s = '<rect x="60" y="35" width="630" height="215" fill="#fff" stroke="#d7ded9"/>';
+      for (let v = 0; v <= 5; v += 1) {
+        s += '<line x1="60" x2="690" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="#e7ece8"/>';
+        s += '<text x="52" y="' + (Y(v) + 4) + '" text-anchor="end">' + v + "</text>";
+      }
+      for (let v = -2; v <= 3; v++) {
+        s += '<text x="' + X(v) + '" y="' + (Y(0) + 18) + '" text-anchor="middle">10^' + v + "</text>";
+      }
+      s += '<text x="375" y="290" text-anchor="middle">log10 d</text>';
+      const pts = [];
+      for (let i = 0; i <= 300; i++) {
+        const t = -2 + 5 * i / 300, dd = Math.pow(10, t);
+        pts.push([X(t), Y(Math.max(4 / dd, 0.05 * dd))]);
+      }
+      s += '<path d="' + L.poly(pts) + '" fill="none" stroke="#1f6fb2" stroke-width="2.4"/>';
+      const mu = 1 / Math.sqrt(5);
+      s += '<line x1="60" x2="690" y1="' + Y(mu) + '" y2="' + Y(mu) + '" stroke="#0f766e" stroke-dasharray="6 4"/>';
+      s += '<text x="684" y="' + (Y(mu) - 6) + '" text-anchor="end" fill="#0f766e">mu = 0.4472</text>';
+      s += '<circle cx="' + X(ld) + '" cy="' + Y(val) + '" r="5.5" fill="#d97706" stroke="#fff" stroke-width="2"/>';
+      $("dscalePlot").innerHTML = s;
+      $("dscaleOut").textContent =
+        "d=" + fmt(d, 3) + ",  ||D^-1 M D||_2 = max(4/d, 0.05 d) = " + fmt(val, 4) +
+        "\noptimal d = sqrt(80) ~ 8.944 gives 0.4472; unscaled norm = 4";
+    }
+    logd.addEventListener("input", drawD);
+    $("resetD").addEventListener("click", function () { logd.value = 0.96; drawD(); });
+    drawD();
+  }
+
+  /* distillation bad-uncertainty frequency response */
+  const betaEl = $("beta");
+  function C0(x) { return { re: x, im: 0 }; }
+  function cadd(a, b) { return { re: a.re + b.re, im: a.im + b.im }; }
+  function csub(a, b) { return { re: a.re - b.re, im: a.im - b.im }; }
+  function cmul(a, b) { return { re: a.re * b.re - a.im * b.im, im: a.re * b.im + a.im * b.re }; }
+  function cdiv(a, b) {
+    const d = b.re * b.re + b.im * b.im;
+    return { re: (a.re * b.re + a.im * b.im) / d, im: (a.im * b.re - a.re * b.im) / d };
+  }
+  function cscale(a, k) { return { re: a.re * k, im: a.im * k }; }
+  function mm(A, B) {
+    const Z = [[{ re: 0, im: 0 }, { re: 0, im: 0 }], [{ re: 0, im: 0 }, { re: 0, im: 0 }]];
+    for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) for (let k = 0; k < 2; k++)
+      Z[i][j] = cadd(Z[i][j], cmul(A[i][k], B[k][j]));
+    return Z;
+  }
+  function smax2(T) {
+    const a00 = cadd(cmul({ re: T[0][0].re, im: -T[0][0].im }, T[0][0]), cmul({ re: T[1][0].re, im: -T[1][0].im }, T[1][0]));
+    const a11 = cadd(cmul({ re: T[0][1].re, im: -T[0][1].im }, T[0][1]), cmul({ re: T[1][1].re, im: -T[1][1].im }, T[1][1]));
+    const a01 = cadd(cmul({ re: T[0][0].re, im: -T[0][0].im }, T[0][1]), cmul({ re: T[1][0].re, im: -T[1][0].im }, T[1][1]));
+    const tr = a00.re + a11.re;
+    const detH = a00.re * a11.re - a00.im * a11.im - (a01.re * a01.re + a01.im * a01.im);
+    const disc = tr * tr - 4 * detH;
+    return Math.sqrt(Math.max(0, (tr + Math.sqrt(Math.max(0, disc))) / 2));
+  }
+  const G0 = [[C0(87.8), C0(-86.4)], [C0(108.2), C0(-109.6)]];
+  const detG0 = 87.8 * (-109.6) - (-86.4) * 108.2;
+  const G0i = [
+    [C0(-109.6 / detG0), C0(86.4 / detG0)],
+    [C0(-108.2 / detG0), C0(87.8 / detG0)]
+  ];
+  function distAt(w, beta, alpha) {
+    const s = { re: 0, im: w };
+    const ws = cdiv({ re: s.re + 0.1, im: s.im }, { re: 1 + 0.5 * s.re, im: 0.5 * s.im });
+    const h1 = csub({ re: 1, im: 0 }, cscale(ws, 0.99));
+    const h2 = { re: 1, im: 0 };
+    const f1 = cdiv(s, cadd(s, cscale(h1, beta)));
+    const f2 = cdiv(s, cadd(s, cscale(h2, beta)));
+    const D = [[f1, { re: 0, im: 0 }], [{ re: 0, im: 0 }, f2]];
+    const S = mm(mm(G0, D), G0i);
+    const Wp = cscale(cdiv({ re: s.re + beta, im: s.im }, { re: 1e-6, im: s.im }), alpha);
+    const M = [[Wp, { re: 0, im: 0 }], [{ re: 0, im: 0 }, Wp]];
+    return { wpS: smax2(mm(M, S)), ws: Math.hypot(ws.re, ws.im) };
+  }
+  if (betaEl) {
+    const qb = L.q("beta");
+    if (qb !== null) betaEl.value = qb;
+    function drawDist() {
+      const beta = Number(betaEl.value);
+      $("betaVal").textContent = fmt(beta, 2);
+      const ws = L.logspace(0.01, 100, 500);
+      const xmin = -2, xmax = 2, ymax = 80;
+      const X = u => 58 + (Math.log10(u) - xmin) / (xmax - xmin) * 640;
+      const Y = v => 250 - L.clamp(v, 0, ymax) / ymax * 225;
+      let s = '<rect x="58" y="25" width="640" height="225" fill="#fff" stroke="#d7ded9"/>';
+      const oneY = Y(1);
+      s += '<rect x="58" y="' + oneY.toFixed(1) + '" width="640" height="' + (250 - oneY).toFixed(1) + '" fill="rgba(192,57,43,.07)"/>';
+      for (let v = 0; v <= 80; v += 10) {
+        s += '<line x1="58" x2="698" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="#e7ece8"/>';
+        s += '<text x="50" y="' + (Y(v) + 4) + '" text-anchor="end">' + v + "</text>";
+      }
+      [0.01, 0.1, 1, 10, 100].forEach(u => {
+        s += '<line x1="' + X(u) + '" x2="' + X(u) + '" y1="25" y2="250" stroke="#e7ece8"/>';
+        s += '<text x="' + X(u) + '" y="268" text-anchor="middle">' + u + "</text>";
+      });
+      s += '<line x1="58" x2="698" y1="' + Y(1) + '" y2="' + Y(1) + '" stroke="#c0392b" stroke-dasharray="6 4"/>';
+      s += '<text x="692" y="' + (Y(1) - 6) + '" text-anchor="end" fill="#c0392b">budget 1</text>';
+      s += '<text x="378" y="290" text-anchor="middle">frequency (rad/min)</text>';
+      let maxS = 0, wMax = 0, rs = 0, ws10 = 0;
+      const data = ws.map(u => {
+        const d = distAt(u, beta, 1);
+        if (d.wpS > maxS) { maxS = d.wpS; wMax = u; }
+        rs = Math.max(rs, d.ws * beta / Math.hypot(u, beta));
+        if (Math.abs(u - 0.1) < 0.02) ws10 = d.wpS;
+        return [X(u), Y(d.wpS)];
+      });
+      s += '<path d="' + L.poly(data) + '" fill="none" stroke="#1f6fb2" stroke-width="2.5"/>';
+      const d10 = distAt(0.1, beta, 1);
+      s += '<circle cx="' + X(0.1) + '" cy="' + Y(d10.wpS) + '" r="5" fill="#d97706" stroke="#fff" stroke-width="2"/>';
+      s += '<text x="' + (X(0.1) + 8) + '" y="' + (Y(d10.wpS) - 8) + '" fill="#d97706">w = 0.1: ' + fmt(d10.wpS, 3) + "</text>";
+      $("distPlot").innerHTML = s;
+      $("distOut").textContent =
+        "beta=" + fmt(beta, 2) + ":  robust stability ||w beta/(s+beta)||inf = " + fmt(rs, 4) +
+        " (PASS),  max sigma_max(Wp S_Delta) ~ " + fmt(maxS, 3) + " at w ~ " + fmt(wMax, 3) +
+        "\nvalue at witness w=0.1: " + fmt(d10.wpS, 4) + "  -> robust performance FAILS for the admissible Delta=diag(-0.99,0)";
+    }
+    betaEl.addEventListener("input", drawDist);
+    $("resetDist").addEventListener("click", function () { betaEl.value = 0.5; drawDist(); });
+    drawDist();
+  }
+});
+</script>
+</body>
+</html>

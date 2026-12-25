@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Robust Performance Analysis: close the loops, then add a full block</title>
+<link rel="stylesheet" href="../riccati-lab/katex-0.16.22/katex.min.css">
+<link rel="stylesheet" href="../robust-control-shared/lesson.css">
+<script defer src="../riccati-lab/katex-0.16.22/katex.min.js"></script>
+<script defer src="../riccati-lab/katex-0.16.22/auto-render.min.js"></script>
+<script defer src="../robust-control-shared/lesson.js"></script>
+</head>
+<body>
+<nav><a href="../../index.html">← Study notes</a><a href="#three">Three tests</a><a href="#cut">Cut matrix</a><a href="#mainloop">Main loop</a><a href="#scaling">Scaling</a><a href="#exercises">Exercises</a><a href="#check">Check</a><span class="spacer"></span><a href="../robust-control-05-nominal-performance/robust-control-05-nominal-performance.html">← Prev</a><a href="../robust-control-07-hinf-synthesis/robust-control-07-hinf-synthesis.html">Next →</a></nav>
+<main>
+<section id="three">
+<div class="label">Robust control · Chapter 6 · Visual-first lesson</div>
+<h1>Stable is not the same as useful</h1>
+<p class="lead">Here is a loop where nominal performance passes, every allowed plant stays stable, and yet an allowed plant destroys the performance target. One constant uncertainty is enough to see it.</p>
+
+<h3>What do we already know?</h3>
+<p>Use negative-feedback tracking with input-multiplicative uncertainty:
+\[e=r-y,\qquad u=Ke,\qquad y=G(u+v),\qquad q=Wu,\qquad v=\Delta q,\qquad z=Ve.\]
+The actual plant is \(G(I+\Delta W)\), not \(G(I+W\Delta)\) in general. The known stable weights \(W,V\) normalize model error and desired performance; the unknown stable proper \(\Delta\) has \(\|\Delta\|_\infty&lt;1\).</p>
+<ol class="walk">
+<li><b>Name the three questions.</b> <em>Nominal performance:</em> at \(\Delta=0\), is \(\|T_{zr}(0)\|_\infty&lt;1\)? <em>Robust stability:</em> is every allowed loop well posed and internally stable? <em>Robust performance:</em> are all those loops stable <em>and</em> is every weighted gain below one? All are conditional on nominal internal stability.</li>
+<li><b>Take the smallest separating example.</b> Let
+\[G=\frac{1}{s+1},\quad K=1,\quad W=1.2,\quad V=\frac{1.2}{s+1}.\]
+Nominally \(S=(1+GK)^{-1}=(s+1)/(s+2)\) and \(T=GKS=1/(s+2)\). Then
+\[\|VS\|_\infty=0.6,\qquad \|WT\|_\infty=0.6.\]
+Two separate tests have ample margin. What about one allowed constant \(\Delta=-0.9\)?</li>
+<li><b>Close the perturbed loop.</b> With \(K=1\), \(1+\Delta W=1-0.9\times1.2=-0.08\). Thus
+\[1+GK(1+\Delta W)=1-\frac{0.08}{s+1}=\frac{s+0.92}{s+1},\qquad S_\Delta=\frac{s+1}{s+0.92}.\]
+The physical pole is \(-0.92\): the perturbed loop is internally stable. The weighted error transfer is
+\[T_{zr}(\Delta)=V S_\Delta=\frac{1.2}{s+0.92},\qquad \|T_{zr}(\Delta)\|_\infty=\frac{1.2}{0.92}=1.304348&gt;1.\]
+</li>
+<li><b>Read the lesson.</b> Good nominal performance and robust stability do not imply robust performance. The uncertain model weakened feedback enough that a stable error channel became too large. Performance failure does not require instability.</li>
+</ol>
+
+<div class="lab">
+<div class="row"><small>Experiment 1 · move one allowed uncertainty</small><button id="resetDelta" style="margin-left:auto">Reset</button></div>
+<p>Use the same \(G,K,W,V\), with \(\Delta\) a constant real number. The plant is \(G(1+\Delta W)\). The closed-loop pole is \(-(2+1.2\Delta)\) and the weighted error gain is \(1.2/(2+1.2\Delta)\) while the pole is negative.</p>
+<div class="row"><label for="delta">Uncertainty \(\Delta\)</label><input id="delta" type="range" min="-1" max="1" step="0.01" value="-0.9"><output id="deltaVal"></output></div>
+<svg viewBox="0 0 720 320" id="deltaPlot" role="img" aria-label="Weighted error gain and physical pole versus the uncertain parameter"></svg>
+<div class="legend"><span><i style="background:#1f6fb2"></i>actual weighted error gain</span><span><i style="background:#d97706"></i>nominal / robust-stability value 0.6</span><span><i style="background:#c0392b"></i>performance boundary 1</span></div>
+<output id="deltaOut"></output>
+<p class="figcap">Left: gain versus \(\Delta\). Right: the physical pole on the real axis. The vertical line marks the boundary between performance failure and success at \(\Delta=-2/3\).</p>
+<p><b>Predict.</b> At \(\Delta=0\), what is the gain? At \(\Delta=-0.9\)? At \(\Delta=-1\)? Is the loop ever unstable on this interval?</p>
+<details><summary>Worked check</summary>At \(\Delta=0\): gain \(1.2/2=0.6\), pole \(-2\). At \(\Delta=-0.9\): gain \(1.2/0.92=1.3043\), pole \(-0.92\). Pass/fail boundary \(1.2/(2+1.2\Delta)=1\) gives \(2+1.2\Delta=1.2\), so \(\Delta=-2/3\). For all \(\Delta\in[-1,1]\), the pole \(-(2+1.2\Delta)\in[-3.2,-0.8]\) remains strictly negative: no instability, only performance loss.</details>
+</div>
+</section>
+
+<section id="cut">
+<div class="label">Question 2 · do the elimination in the right order</div>
+<h2>Close the controller first, then cut the uncertainty</h2>
+<p>Leave \(v\) independent and close the known controller. With \(S=(I+GK)^{-1}\), the error equation \(e=r-GKe-Gv\) gives
+\[e=Sr-SGv,\qquad u=KSr-KSGv.\]
+Therefore the cut matrix is
+\[\begin{bmatrix}q\\z\end{bmatrix}=N\begin{bmatrix}v\\r\end{bmatrix},\qquad
+N=\begin{bmatrix}-WKSG &amp; WKS\\ -VSG &amp; VS\end{bmatrix}.\]
+Both minus signs come from subtracting the plant output at the error junction.</p>
+<ol class="walk">
+<li><b>Keep dimensions visible.</b> Let \(G\) be \(p\times m\), \(K\) be \(m\times p\), \(W\) be \(\ell\times m\), and \(V\) be \(k\times p\). Then \(v\in\mathbb C^m\), \(q\in\mathbb C^\ell\), \(r\in\mathbb C^p\), \(z\in\mathbb C^k\), and \(\Delta\) is \(m\times\ell\). The four blocks of \(N\) have sizes \(\ell\times m\), \(\ell\times p\), \(k\times m\), and \(k\times p\). This covers rectangular ports.</li>
+<li><b>Close \(\Delta\) generally.</b> Write
+\[\begin{bmatrix}q\\z\end{bmatrix}=\begin{bmatrix}A&amp;B\\C&amp;F\end{bmatrix}\begin{bmatrix}v\\w\end{bmatrix},\qquad v=\Delta q.\]
+Here \(A\) is the uncertainty return matrix \(M\), not a state matrix. Eliminating \(q\) gives
+\[q=(I-A\Delta)^{-1}Bw,\qquad T_{zw}(\Delta)=F+C\Delta(I-A\Delta)^{-1}B.\]
+The inverse must exist as a stable proper transfer, not merely at sampled frequencies.</li>
+<li><b>See what each test uses.</b> Nominal performance sees only \(F\). Robust stability sees \(A\). Robust performance also depends on \(B\) and \(C\), which carry uncertainty into the performance channel. That is why two separate tests cannot see the cross-term that made the scalar example fail.</li>
+<li><b>Keep the book's plant order.</b> For the generalized plant, partition outputs as \((q,z,y)\) and inputs as \((v,w,u)\), with positive interconnection \(u=Ky\). Closing \(K\) first gives
+\[N=P_{aa}+P_{a3}K(I-P_{33}K)^{-1}P_{3a},\qquad a=(1,2).\]
+In tracking, the measurement \(y\) is the measured error; the physical minus sign is already in the plant. Closing \(\Delta\) first and then \(K\) gives the same external transfer provided both interconnections are well posed; it is still elimination of the same equations, not permission to ignore internal modes.</li>
+</ol>
+<div class="takeaway"><b>Answer.</b> The cut matrix \(N\) is the physical signal map after closing the known controller and exposing the uncertainty ports. Every robustness question becomes a statement about \(I-N\Delta_e\) (or \(I-M\Delta\)) with the correct signals and signs, not about a rearranged transfer matrix.</div>
+</section>
+
+<section id="mainloop">
+<div class="label">Question 4 · why a fictitious block detects performance</div>
+<h2>The Main Loop Theorem, proved by a Schur complement</h2>
+<p>Freeze one frequency. Let \(A,B,C,F\) be finite complex matrices with \(F\) of size \(k\times p\). Fix a physical \(\Delta\) for which \(I-A\Delta\) is nonsingular, and call \(H=F+C\Delta(I-A\Delta)^{-1}B\). Append a <em>full complex</em> block \(\Delta_p\in\mathbb C^{p\times k}\) with \(w=\Delta_p z\).</p>
+<ol class="walk">
+<li><b>Why full?</b> If \(Hv=\sigma u\) for unit singular vectors \(u,v\), then
+\[\Delta_p=\sigma^{-1}vu^*\quad\Longrightarrow\quad H\Delta_pu=u.\]
+A gain \(\sigma&gt;1\) is exposed by a rank-one block of norm \(1/\sigma&lt;1\). Conversely, \(\|H\|\le1\) and \(\|\Delta_p\|&lt;1\) imply \(\|H\Delta_p\|&lt;1\), so \(I-H\Delta_p\) is nonsingular. Hence
+\[\|H\|\le1\quad\Longleftrightarrow\quad \det(I-H\Delta_p)\ne0\ \ \text{for every full }\Delta_p\text{ with }\|\Delta_p\|&lt;1.\]
+The appended block is not an actuator, disturbance model, or physical parameter. It is a test device that selects both direction and phase of an excessive performance transfer.</li>
+<li><b>State the finite-matrix theorem.</b> Let \(\mathcal U\) be the input uncertainty space and \(\mathcal U_e=\operatorname{diag}(\mathcal U,\mathbb C^{p\times k})\). With open unit balls, the following are equivalent:
+<ul>
+<li>For every \(\Delta\in\mathcal U\) with \(\|\Delta\|&lt;1\), \(I-A\Delta\) exists and \(\|F+C\Delta(I-A\Delta)^{-1}B\|\le1\).</li>
+<li>For every \(\Delta_e=\operatorname{diag}(\Delta,\Delta_p)\) with \(\|\Delta_e\|&lt;1\), \(I-N\Delta_e\) is nonsingular.</li>
+</ul>
+</li>
+<li><b>Prove it with the missing factor visible.</b> The Schur determinant identity gives
+\[\det(I-N\Delta_e)=\det(I-A\Delta)\det(I-H\Delta_p).\]
+For the reverse direction set \(\Delta_p=0\), recovering nonsingularity of \(I-A\Delta\); then factor the determinant and use the singular-vector argument for the norm bound. No approximation enters this matrix theorem.</li>
+<li><b>Get the boundary conventions right.</b> An open perturbation ball corresponds to a non-strict bound \(\|H\|\le1\). For a closed ball \(\|\Delta_p\|\le1\), nonsingularity corresponds to \(\|H\|&lt;1\): at \(\sigma=1\) the singular-vector block sits on the boundary. Robust design usually asks for a uniform strict margin, \(\sup_\omega\mu(N(i\omega))&lt;1\), which is stronger than pointwise strict inequalities on an open physical ball.</li>
+<li><b>Translate to μ.</b> For a structured matrix space \(\mathcal U\), define
+\[\mu_{\mathcal U}(X)=\left(\inf\{\|E\|:E\in\mathcal U,\;\det(I-XE)=0\}\right)^{-1},\]
+with value zero when no singularizing block exists. The extended space appends the full performance block while keeping every repeated/full block separate. The matrix theorem says
+\[\mu_{\mathcal U_e}(N)\le1\ \Longleftrightarrow\ \mu_{\mathcal U}(A)\le1\ \text{and}\ \|T_{zw}(\Delta)\|\le1\text{ for all }\|\Delta\|&lt;1.\]
+The left-hand \(\mu\) is not the \(\mu\) of \(A\) and not the ordinary norm of \(N\).</li>
+</ol>
+</section>
+
+<section id="scaling">
+<div class="label">Question 4 · dynamic conclusion and certificates</div>
+<h2>From matrix μ to a frequency test, then to a scaling certificate</h2>
+<ol class="walk">
+<li><b>Hypotheses for the dynamic conclusion.</b> Use a finite-dimensional proper internally stable cut realization \(N\); stable proper LTI uncertainty with the stated complex block structure; nominal stability; and well-posed feedback at infinity. The book's family is all \(\Delta\in\mathcal{RH}_\infty\) whose values belong to the structured open unit ball at every \(\omega\in\mathbb R\cup\{\infty\}\). Continuity on the compactified axis gives \(\|\Delta\|_\infty&lt;1\) for each member, though not one common gap for the whole family. Under the standard complex-block hypotheses, the robust stability theorem plus the Main Loop Theorem yields the book's non-strict frequency test. A uniform strict test
+\[\sup_{\omega\in\mathbb R\cup\{\infty\}}\mu_{\mathcal U_e}(N(i\omega))&lt;1\]
+also certifies a uniform performance gap for the closed unit family and well-posedness at infinity. The dynamic step invokes a homotopy and complex-block frequency interpolation; that interpolation theorem is a proof outline here, not reproved. Real constant parameters form a smaller, different family; replacing them by complex dynamic blocks is sufficient, not exact necessity.</li>
+<li><b>Know what numerical outputs mean.</b> An upper bound \(u(\omega)\ge\mu(N(i\omega))\) uniformly below one certifies success. An upper bound above one proves only that this certificate failed. A verified lower bound above one proves there is a singularizing extended block of norm below one; it may indicate physical instability <em>or</em> excessive performance gain. A separate robust-stability certificate excludes the first alternative. Validate a computed witness by its block norms and the residual \(\sigma_{\min}(I-N\Delta_e)\). A frequency grid cannot prove a universal bound; one verified violating frequency disproves it.</li>
+<li><b>Scaling is a certificate, not a plant change.</b> For square blocks choose positive definite \(D\) commuting with every \(\Delta_e\). Since \(I-N\Delta_e\) is similar to \(I-D^{-1}ND\Delta_e\),
+\[\mu_{\mathcal U_e}(N)\le\inf_{D\in\mathcal D}\|D^{-1}ND\|_2.\]
+A full square uncertainty block admits only scalar multiples of identity in its positive commutant; a repeated scalar block admits richer scalings. For rectangular full blocks use matching input/output metrics, not an impossible similarity.</li>
+<li><b>Work the asymmetric scalar example.</b> For two scalar complex blocks, let
+\[N=\begin{bmatrix}0.2&amp;4\\0.08&amp;0.3\end{bmatrix},\qquad D=\operatorname{diag}(\sqrt{50},1).\]
+The scaled off-diagonal entries both equal \(\sqrt{0.32}\). Thus
+\[\lambda:=\|D^{-1}ND\|_2=\frac{0.5+\sqrt{1.29}}2\approx0.817891.\]
+This is also exact \(\mu\): \(\Delta_e=I/\lambda\) singularizes \(I-N\Delta_e\), since \(\lambda\) is \(N\)'s Perron eigenvalue. The unscaled norm is \(4.01649\). A failed unscaled upper bound can coexist with a successful exact test.</li>
+<li><b>Keep radius and performance level separate.</b> To certify physical uncertainty radius \(\alpha\) and performance level \(\beta\), test
+\[\mu_{\mathcal U_e}\bigl(N\operatorname{diag}(\alpha I,\beta^{-1}I)\bigr)\le1.\]
+An unscaled bound \(\mu(N)\le\gamma\) guarantees performance at most \(\gamma\) only for physical radius \(1/\gamma\); it does <em>not</em> guarantee gain \(\gamma\) on the original unit family. The book's §6.6 numbers 2.72/2.71 concern radii \(1/2.72\) and \(1/2.71\), respectively; they are quoted book bounds, not recomputed here.</li>
+</ol>
+
+<div class="lab">
+<div class="row"><small>Experiment 2 · separate tests pass, their sum fails</small><button id="resetSum" style="margin-left:auto">Reset</button></div>
+<p>Use the same loop \(G=1/(s+1)\), \(K=1\). Now let \(W\) and the gain of \(V(s)=v/(s+1)\) be constants you choose. In SISO the exact extended \(\mu\) is the sum</p>
+\[\mu(N(i\omega))=|W(i\omega)T(i\omega)|+|V(i\omega)S(i\omega)|.\]
+<div class="controls">
+<div class="row"><label for="wW">Constant \(W\)</label><input id="wW" type="range" min="0" max="2" step="0.05" value="1.2"><output id="wWVal"></output></div>
+<div class="row"><label for="vV">Gain of \(V=v/(s+1)\)</label><input id="vV" type="range" min="0" max="2" step="0.05" value="1.2"><output id="vVVal"></output></div>
+</div>
+<svg viewBox="0 0 720 320" id="sumPlot" role="img" aria-label="Separate robust-stability and nominal-performance terms and their sum"></svg>
+<div class="legend"><span><i style="background:#1f6fb2"></i>|W T|</span><span><i style="background:#d97706"></i>|V S|</span><span><i style="background:#8a4fd0"></i>sum = μ</span></div>
+<output id="sumOut"></output>
+<p class="figcap">Both individual maxima are at DC and equal \(W/2\) and \(v/2\); the sum maximum is \((W+v)/2\).</p>
+<p><b>Predict.</b> With \(W=v=1.2\), each individual norm is \(0.6\). What is the maximum of the sum? Is the extended μ bound at most one?</p>
+<details><summary>Worked check</summary>\(T=1/(s+2)\), \(V S=v/(s+2)\), so \(|WT|+|VS|=(W+v)/\sqrt{\omega^2+4}\), maximized at \(\omega=0\) with value \((W+v)/2\). For \(W=v=1.2\), this is \(1.2&gt;1\). The two separate tests are \(W/2=0.6\le1\) and \(v/2=0.6\le1\), but their sum is exactly 1.2. The coefficient condition is the sum, not two separate bounds below one. With \(W=0.4\), sum \(=0.8\le1\) certifies robust performance; with \(W=3\), nominal performance is still \(0.6\), but robust stability fails: the loop gain is \(G(1+\Delta W)\), and at \(\Delta=-0.9\) the pole is \(-(2+\Delta W)=-(2-2.7)=+0.7\).</details>
+</div>
+</section>
+
+<section id="exercises">
+<div class="label">Question 4 · worked consequences</div>
+<h2>The two book exercises without hand-waving</h2>
+<h3>Exercise 1 · derive the tracking test, then break MIMO optimism</h3>
+<ol class="walk">
+<li><b>(a) Generalized plant and three tests.</b> With outputs \((q,z,e)\) and inputs \((v,r,u)\),
+\[P=\begin{bmatrix}0&amp;0&amp;W\\-VG&amp;V&amp;-VG\\-G&amp;I&amp;-G\end{bmatrix},\qquad u=Ke.\]
+Closing \(K\) gives the cut matrix \(N=\begin{bmatrix}-M_1G&amp;M_1\\-M_2G&amp;M_2\end{bmatrix}\) with \(M_1=WK(I+GK)^{-1}\) and \(M_2=V(I+GK)^{-1}\). The three open-ball tests are
+\[\mu(-M_1G)\le1,\qquad \|M_2\|\le1,\qquad \mu_e(N)\le1.\]
+</li>
+<li><b>(b) Rank-one SISO reduction.</b> In SISO, \(N=\begin{bmatrix}M_1\\M_2\end{bmatrix}[-G\;\;1]\) has rank one. For two scalar blocks, the determinant lemma gives
+\[\det(I-N\operatorname{diag}(\delta,\eta))=1+GM_1\delta-M_2\eta.\]
+The largest magnitude of the last two terms for \(|\delta|,|\eta|\le r\) is \(r(|GM_1|+|M_2|)\), so exactly
+\[\mu_e(N)=|WT|+|VS|.\]
+The book's condition is the <em>sum</em>, not two separate bounds below one. At DC in the example \(\mu_e(N(0))=1.2\), so the structured radius is \(1/1.2=0.8333\); the worst phases take \(\delta=-r\) and \(\eta=+r\). This two-block witness is a test of the extended structured model; the physical multiplicative perturbation \(\Delta=-0.9\) of Experiment 1 is a different route to a performance failure.</li>
+<li><b>How ordinary H∞ design helps.</b> A sufficient target is
+\[\left\|\begin{bmatrix}\sqrt2\,WT\\\sqrt2\,VS\end{bmatrix}\right\|_\infty&lt;1\]
+because \(a+b\le\sqrt2\sqrt{a^2+b^2}\). A less restrictive search introduces \(0&lt;\theta&lt;1\) and tests the stack \((WT/\sqrt\theta,\;VS/\sqrt{1-\theta})\). Its squared norm dominates \((|WT|+|VS|)^2\) by Cauchy–Schwarz. A fixed \(\theta\) is generally conservative across frequency; one such H∞ problem is not an exact μ-synthesis algorithm.</li>
+<li><b>(c) MIMO condition-number bound.</b> For square \(G\) with proper inverse, write \(N=LR\) with \(L=\begin{bmatrix}M_1\\M_2\end{bmatrix}\), \(R=[-G\;\;I]\). Sylvester's identity gives
+\[\det(I-N\operatorname{diag}(D_1,D_2))=\det(I+GD_1M_1-D_2M_2).\]
+If both full blocks have norm at most \(r\), the perturbing term has norm at most
+\[r(\|G\|\|M_1\|+\|M_2\|)\le r\bigl(\|G\|\|G^{-1}\|\,\|M_1G\|+\|M_2\|\bigr).\]
+A Neumann series below one gives
+\[\mu(N)\le\kappa_2(G)\|M_1G\|+\|M_2\|,\qquad \kappa_2(G)=\|G\|\|G^{-1}\|.\]
+This is sufficient, not a claim that a large condition number forces failure in every orientation.</li>
+<li><b>(d) Explicit arbitrarily bad family.</b> For \(h\ge1\), take
+\[G=\operatorname{diag}(h,h^{-1}),\quad M_1=G^{-1},\quad M_2=I,\quad J=\begin{bmatrix}0&amp;1\\1&amp;0\end{bmatrix}.\]
+Then \(\|M_1G\|=\|M_2\|=1\) while \(\kappa_2(G)=h^2\). With unit-norm blocks \(D_1=-J,\;D_2=J\), the nonzero eigenvalues of \(N\operatorname{diag}(D_1,D_2)\) equal those of
+\[-GD_1M_1+D_2M_2=GJG^{-1}+J=\begin{bmatrix}0&amp;h^2+1\\h^{-2}+1&amp;0\end{bmatrix},\]
+namely \(\pm(h+h^{-1})\). Scaling both blocks by \(1/(h+h^{-1})\) singularizes \(I-N\Delta_e\), proving
+\[\mu(N)\ge h+h^{-1}.\]
+For any \(\gamma&gt;0\), choosing \(h\ge\max(1,\gamma)\) makes the lower bound exceed \(\gamma\). At \(h=10\) and \(100\), the verified lower bounds are \(10.1\) and \(100.01\), with witness norms \(0.0990099\) and \(0.00999900\). This is a family of <em>two full blocks</em>, not of repeated real parameters; setting \(M_2=0\) would destroy the coupling and reduce \(\mu\) to one.</li>
+</ol>
+
+<h3>Exercise 2 · model the uncertainty family before designing</h3>
+<ol class="walk">
+<li><b>Set up the physical plant.</b> \(G=1/(0.05s+1)^2\), \(H=200/(10s+1)\), and a disturbance added <em>between</em> \(G\) and \(H\) with gain 0.5. Define \(P_0=HG\) and \(D_0=0.5H\). The equations are
+\[e=r-P_0(u+v)-D_0d,\qquad u=Ke,\qquad q=Wu,\qquad v=\Delta q.\]
+The disturbance path is \(D_0\), not \(0.5P_0\). In this scalar case \(\Delta\) and \(W\) commute; do not generalize that accident to matrices.</li>
+<li><b>(a) Proper uncertainty envelope.</b> The stated 1% low-frequency allowance rising 40 dB/decade is not realizable by a proper weight. Use the declared regularization
+\[W=0.01\frac{(1+s/\omega_1)^2}{(1+s/1000)^2},\qquad \omega_1=\frac{30}{\sqrt{99}}\approx3.0151.\]
+It has \(W(0)=0.01\), \(|W(30i)|=0.9991\), a 39.17 dB/decade rise from 30 to 300 rad/s, and levels toward 1100 above 1000 rad/s. All margins below refer to this proper weight, not to an impossible unbounded asymptotic rise. The unweighted generalized plant with outputs \((q,e)\) and inputs \((v,r,d,u)\) is \(\begin{bmatrix}0&amp;0&amp;0&amp;W\\-P_0&amp;1&amp;-D_0&amp;-P_0\end{bmatrix}\).</li>
+<li><b>(b) Static gains and a Routh threshold.</b> For \(K=k\), the nominal characteristic polynomial is
+\[0.025s^3+1.0025s^2+10.1s+1+200k.\]
+Routh–Hurwitz gives \(1.0025\times10.1&gt;0.025(1+200k)\), so within \([1,3]\) exactly \(1\le k&lt;2.02005\) is stable; equality has imaginary-axis poles. For \(k=1,1.5,2\), max real parts are \(-2.4924,-1.1334,-0.0400\); sampled \(\max|WT|\) values are \(0.7320,2.557,100.6\). Higher gain improves low-frequency rejection but moves a resonance toward instability; the last two gains already violate the full-complex test at explicit frequencies.</li>
+<li><b>(c) Nominal design with a missed target.</b> The book asks for disturbance attenuation 100 up to 0.1 rad/s, step error below \(10^{-4}\), error bandwidth \(10\)–\(20\) rad/s, and step overshoot below 7%. Choose \(W_r=3\times10^5(s/8+1)/(s/0.001+1)\), \(W_d=8000(s/3+1)/(s/0.1+1)\), \(\rho=10^{-4}\), with \(r=W_r\hat r\), \(d=W_d\hat d\). The resulting transfer from \((\hat r,\hat d)\) to \((e,\rho u)\) is
+\[T_c=\begin{bmatrix}SW_r&amp;-SD_0W_d\\\rho KSW_r&amp;-\rho KSD_0W_d\end{bmatrix}.\]
+Octave's `hinfsyn` gives a six-state controller and synthesis objective about \(42.71\). That number is not below one and is not a certificate. Direct checks give: \(\max_{0\le\omega\le0.1}|D_0S|=0.00756\le0.01\), \(|S(0)|\approx5\times10^{-5}&lt;10^{-4}\), first error crossing \(56.8\) rad/s (misses 10–20), and output overshoot/error undershoot \(3.35\%&lt;7\%\). For a unit reference \(e=1-y\): output overshoot corresponds to error undershoot near \(-0.0335\). Error starts at one because the plant is strictly proper, so its peak above the nearly zero final value is not a conventional overshoot percentage. No infeasibility claim is made; this fixed-weight design simply misses bandwidth.</li>
+<li><b>(d) Stability margin and a real-rational destabilizer.</b> The full-block margin is \(\gamma^*=1/\|WT\|_\infty\). A continuous-frequency norm gives \(\|WT\|_\infty\approx30.45\) near \(581.7\) rad/s, so \(\gamma^*\approx0.03284\) in normalized uncertainty, not a 3.28% relative plant error at all frequencies. Choose a real stable all-pass
+\[\Delta(s)=c\frac{\alpha-s}{\alpha+s},\qquad \alpha\approx171.1.\]
+Its norm is exactly \(c\); match its phase to \(-1/(WT)\). At \(c=\gamma^*\) it puts a boundary root near the imaginary axis. For \(c=1.2\gamma^*,1.5\gamma^*,2\gamma^*\), the full physical-loop rightmost poles are approximately \(+39.08,+89.89,+160.7\). The script retains all plant, weight, perturbation, and controller states in this check.</li>
+<li><b>(e) Add the uncertainty channel with the same weights.</b> Minimize the three penalty outputs \((e,q,\rho u)\) using the same \(W_r,W_d,\rho\). The unscaled surrogate gives an eight-state controller and objective about \(322.7\), which proves neither robust performance nor its failure. A separate continuous-frequency check gives \(\|WT\|_\infty\approx0.6457&lt;1\), certifying robust stability for the normalized unit ball with margin \(1.549\). But DC error is about \(3.74\times10^{-4}\), disturbance gain \(0.0567\), error bandwidth \(6.50\) rad/s, and overshoot \(34.9\%\): the robust design misses the original nominal targets. This is a trade-off for these two designs, not a theorem that every robust controller must pay it.</li>
+</ol>
+<div class="takeaway"><b>A reliable workflow.</b> Name every signal and unit. Absorb bounds into stable weights and declare the normalized uncertainty family. Close the controller first and check the <em>realization</em>, including controller modes. Derive the cut matrix from signal equations, then choose the μ structure. Certify nominal performance by a continuous norm, robust stability by a structured μ upper bound (or a validated physical counterexample), and robust performance by an extended-structure μ upper bound. A failed upper bound or a grid sample is inconclusive; a validated singularizing block or a physical loop with violating gain/poles is a counterexample.</div>
+</section>
+
+<section id="check">
+<div class="label">Question 5 and 6 · state it and test it</div>
+<h2>What have we proved?</h2>
+<div class="result"><b>In plain words.</b> Close the known controller and expose the uncertainty ports. Robust stability asks that no allowed physical uncertainty makes the cut loop singular or unstable. Robust performance asks the same for an augmented loop where a fictitious full block can turn an excessive performance gain into a singularity. The Main Loop Theorem makes that equivalence exact at the matrix level. In SISO the extended structured value is the sum of the weighted robustness and performance terms, so two separate tests below one are not enough.
+<br><br><b>Precise statement.</b> Let \(I-A\Delta\) be nonsingular and \(H=F+C\Delta(I-A\Delta)^{-1}B\). For open unit \(\Delta\), \(\|H\|\le1\) for all allowed \(\Delta\) iff \(I-N\operatorname{diag}(\Delta,\Delta_p)\) is nonsingular for all allowed \(\Delta\) and all full \(\Delta_p\) with \(\|\Delta_p\|&lt;1\), where \(N=\begin{bmatrix}A&amp;B\\C&amp;F\end{bmatrix}\). Equivalently \(\mu_{\mathcal U_e}(N)\le1\). For complex dynamic LTI uncertainty and a stable cut realization, the frequency test is \(\sup_\omega\mu_{\mathcal U_e}(N(i\omega))\le1\) in the book's open-ball convention, with \(&lt;1\) giving a uniform strict gap on the closed unit family. D-scaling D^{-1}ND gives a certificate, not a change of plant.</div>
+
+<h3>Check yourself 1 · why separate tests miss the failure</h3>
+<p>A loop has \(\|WT\|_\infty=0.6\) and \(\|VS\|_\infty=0.6\). Can robust performance still fail? Give the exact SISO test and the threshold on a constant \(W\) in the example.</p>
+<details><summary>Answer</summary>Yes. In SISO the extended structured value is \(\mu_e(N(i\omega))=|WT|+|VS|\); at a frequency where both equal 0.6 the sum is 1.2, so it fails even though each term is below one. In the example \(G=1/(s+1),K=1,V=1.2/(s+1)\), with constant \(W\) the maximum sum occurs at DC and equals \((W+1.2)/2\); it is \(>1\) whenever \(W>0.8\). At \(W=0.4\) the sum is \(0.8\le1\), certifying robust performance; at \(W=3\), robust stability already fails with a real destabilizing perturbation.</details>
+
+<h3>Check yourself 2 · boundary convention</h3>
+<p>Suppose \(\mu_{\mathcal U_e}(N(i\omega))=1\) exactly at some frequency, and the physical uncertainty is the closed unit ball \(\|\Delta\|\le1\). Is this a uniform robust-performance certificate? What if the ball is open?</p>
+<details><summary>Answer</summary>The open-ball convention with non-strict \(\mu\le1\) matches the book's matrix theorem: every strict perturbation is safe. For the closed unit ball, equality can place a singularizing block on the boundary, so a uniform strict certificate needs \(\sup_\omega\mu_e&lt;1\). In either case an upper bound above one is inconclusive about the true μ, not a proof of failure.</details>
+
+<h3>Check yourself 3 · condition number is not necessity</h3>
+<p>In the MIMO exercise, a large \(\kappa_2(G)\) inflates the upper bound \(\kappa_2(G)\|M_1G\|+\|M_2\|\). Does a large condition number alone prove robust performance fails?</p>
+<details><summary>Answer</summary>No. The bound is sufficient, not necessary. The explicit family with \(G=\operatorname{diag}(h,h^{-1})\), \(M_1=G^{-1}\), \(M_2=I\) shows the bound can grow without limit and can be tight via the witness \(\mu\ge h+h^{-1}\), but that is a particular orientation and choice of \(M_1,M_2\). Other orientations with the same condition number may behave better.</details>
+
+<h3>What we used, and why</h3>
+<ul>
+<li><b>The physical signals</b> produced the cut matrix \(N\) and kept uncertainty and performance paths distinct.</li>
+<li><b>The scalar separating example</b> showed stable performance failure with one allowed uncertainty.</li>
+<li><b>The fictitious performance block</b> and its singular-vector witness turned an excessive gain into a singularity.</li>
+<li><b>The Schur complement identity</b> proved the finite-matrix Main Loop Theorem without approximation.</li>
+<li><b>Extended μ and D-scaling</b> connected the theorem to computable frequency certificates and separated certificates from failure proofs.</li>
+<li><b>The two exercises</b> supplied the exact SISO sum test, the MIMO condition-number bound with an unbounded family, and two designs that report their missed targets honestly.</li>
+</ul>
+<p class="route"><b>Next stop:</b> <a href="../robust-control-07-hinf-synthesis/robust-control-07-hinf-synthesis.html">H∞ synthesis — turn the frequency bound into an energy certificate, two Riccati equations, and an implementable controller.</a></p>
+</section>
+</main>
+<footer>Source: C. Scherer, <em>Theory of Robust Control</em>, chapter 6; rewritten visual-first from the project note <a href="robust-control-06-robust-performance-analysis.pdf">PDF</a>.</footer>
+
+<script>
+window.addEventListener("DOMContentLoaded", function () {
+  const $ = L.el, fmt = L.fmt;
+
+  const delta = $("delta");
+  if (delta) {
+    const qd = L.q("delta");
+    if (qd !== null) delta.value = qd;
+    function drawDelta() {
+      const d = Number(delta.value);
+      $("deltaVal").textContent = fmt(d, 2);
+      const pole = -(2 + 1.2 * d);
+      const gain = 1.2 / (2 + 1.2 * d);
+      /* left gain panel */
+      const xmin = -1, xmax = 1, ymin = 0, ymax = 2;
+      const X = v => 60 + (v - xmin) / (xmax - xmin) * 315;
+      const Y = v => 230 - L.clamp(v, ymin, ymax) / (ymax - ymin) * 190;
+      let s = '<rect x="60" y="40" width="315" height="190" fill="#fff" stroke="#d7ded9"/>';
+      for (let v = 0; v <= 2; v += 0.5) {
+        s += '<line x1="60" x2="375" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="#e7ece8"/>';
+        s += '<text x="52" y="' + (Y(v) + 4) + '" text-anchor="end">' + fmt(v, 1) + "</text>";
+      }
+      [-1, -0.5, 0, 0.5, 1].forEach(v => {
+        s += '<text x="' + X(v) + '" y="252" text-anchor="middle">' + fmt(v, 1) + "</text>";
+      });
+      s += '<line x1="60" x2="375" y1="' + Y(0.6) + '" y2="' + Y(0.6) + '" stroke="#d97706" stroke-dasharray="4 4"/>';
+      s += '<line x1="60" x2="375" y1="' + Y(1) + '" y2="' + Y(1) + '" stroke="#c0392b" stroke-dasharray="6 4"/>';
+      s += '<line x1="' + X(-2 / 3) + '" x2="' + X(-2 / 3) + '" y1="40" y2="230" stroke="#c0392b" stroke-dasharray="3 3"/>';
+      const pts = [];
+      for (let i = 0; i <= 300; i++) {
+        const dd = -1 + 2 * i / 300;
+        pts.push([X(dd), Y(1.2 / (2 + 1.2 * dd))]);
+      }
+      s += '<path d="' + L.poly(pts) + '" fill="none" stroke="#1f6fb2" stroke-width="2.4"/>';
+      s += '<circle cx="' + X(d) + '" cy="' + Y(gain) + '" r="5" fill="#1f6fb2" stroke="#fff" stroke-width="2"/>';
+      s += '<text x="217" y="268" text-anchor="middle">uncertainty delta</text>';
+      s += '<text x="75" y="30" font-weight="700">gain</text>';
+      /* right pole panel */
+      const X2 = v => 415 + (v + 4) / 5 * 285;
+      let s2 = '<rect x="415" y="40" width="285" height="190" fill="#fff" stroke="#d7ded9"/>';
+      s2 += '<rect x="415" y="40" width="' + (X2(0) - 415).toFixed(1) + '" height="190" fill="#eef7f3"/>';
+      s2 += '<rect x="' + X2(0).toFixed(1) + '" y="40" width="' + (700 - X2(0)).toFixed(1) + '" height="190" fill="#fdf0ec"/>';
+      s2 += '<line x1="415" x2="700" y1="155" y2="155" stroke="#b9c6bf"/>';
+      s2 += '<line x1="' + X2(0) + '" x2="' + X2(0) + '" y1="40" y2="230" stroke="#c0392b" stroke-width="1.4"/>';
+      [-4, -3, -2, -1, 0, 1].forEach(v => {
+        s2 += '<text x="' + X2(v) + '" y="245" text-anchor="middle">' + v + "</text>";
+      });
+      s2 += '<circle cx="' + X2(pole) + '" cy="155" r="6" fill="' + (pole < 0 ? "#0f766e" : "#c0392b") + '" stroke="#fff" stroke-width="2"/>';
+      s2 += '<text x="430" y="30" font-weight="700">physical pole</text>';
+      $("deltaPlot").innerHTML = s + s2;
+      const pass = pole < 0 && gain <= 1;
+      $("deltaOut").textContent =
+        "delta=" + fmt(d, 2) + ":  pole = " + fmt(pole, 3) + " (" + (pole < 0 ? "stable" : "UNSTABLE") +
+        "),  |V S_delta| = " + fmt(gain, 4) + "  -> performance " + (gain <= 1 ? "PASS" : "FAIL") +
+        "\nnominal |V S| = 0.6,  robust stability |W T| = 0.6;  constant uncertainty stays stable for delta in [-1,1]";
+    }
+    delta.addEventListener("input", drawDelta);
+    $("resetDelta").addEventListener("click", function () { delta.value = -0.9; drawDelta(); });
+    drawDelta();
+  }
+
+  const wW = $("wW"), vV = $("vV");
+  if (wW) {
+    const qw = L.q("wW"), qv = L.q("vV");
+    if (qw !== null) wW.value = qw;
+    if (qv !== null) vV.value = qv;
+    function drawSum() {
+      const Wv = Number(wW.value), Vv = Number(vV.value);
+      $("wWVal").textContent = fmt(Wv, 2);
+      $("vVVal").textContent = fmt(Vv, 2);
+      const ws = L.logspace(0.01, 100, 400);
+      const xmin = -2, xmax = 2, ymin = 0, ymax = 2;
+      const X = u => 58 + (Math.log10(u) - xmin) / (xmax - xmin) * 640;
+      const Y = v => 250 - L.clamp(v, ymin, ymax) / (ymax - ymin) * 225;
+      function at(w) {
+        const den = Math.hypot(w, 2);
+        const wt = Wv / den, vs = Vv / den;
+        return { wt: wt, vs: vs, sum: wt + vs };
+      }
+      let s = '<rect x="58" y="25" width="640" height="225" fill="#fff" stroke="#d7ded9"/>';
+      for (let v = 0; v <= 2; v += 0.5) {
+        s += '<line x1="58" x2="698" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="#e7ece8"/>';
+        s += '<text x="50" y="' + (Y(v) + 4) + '" text-anchor="end">' + fmt(v, 1) + "</text>";
+      }
+      [0.01, 0.1, 1, 10, 100].forEach(u => {
+        s += '<line x1="' + X(u) + '" x2="' + X(u) + '" y1="25" y2="250" stroke="#e7ece8"/>';
+        s += '<text x="' + X(u) + '" y="268" text-anchor="middle">' + u + "</text>";
+      });
+      s += '<line x1="58" x2="698" y1="' + Y(1) + '" y2="' + Y(1) + '" stroke="#c0392b" stroke-dasharray="6 4"/>';
+      s += '<text x="692" y="' + (Y(1) - 6) + '" text-anchor="end" fill="#c0392b">budget 1</text>';
+      s += '<text x="378" y="290" text-anchor="middle">frequency (rad/s)</text>';
+      const sets = [
+        { key: "wt", color: "#1f6fb2" }, { key: "vs", color: "#d97706" }, { key: "sum", color: "#8a4fd0" }
+      ];
+      sets.forEach(se => {
+        const pts = ws.map(u => [X(u), Y(at(u)[se.key])]);
+        s += '<path d="' + L.poly(pts) + '" fill="none" stroke="' + se.color + '" stroke-width="' + (se.key === "sum" ? 2.6 : 1.9) + '"/>';
+      });
+      $("sumPlot").innerHTML = s;
+      let maxSum = 0;
+      ws.forEach(u => { maxSum = Math.max(maxSum, at(u).sum); });
+      const rs = Wv / 2, np = Vv / 2;
+      $("sumOut").textContent =
+        "W=" + fmt(Wv, 2) + ", v=" + fmt(Vv, 2) + ":  ||W T||inf = " + fmt(rs, 3) +
+        ",  ||V S||inf = " + fmt(np, 3) + ",  max sum = " + fmt(maxSum, 4) +
+        "   -> " + (maxSum <= 1 ? "robust performance certified" :
+          (rs <= 1 ? "both separate tests pass but robust performance FAILS" : "robust stability itself fails"));
+    }
+    wW.addEventListener("input", drawSum);
+    vV.addEventListener("input", drawSum);
+    $("resetSum").addEventListener("click", function () { wW.value = 1.2; vV.value = 1.2; drawSum(); });
+    drawSum();
+  }
+});
+</script>
+</body>
+</html>

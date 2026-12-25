@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nominal Performance: requirements become weighted H∞ bounds</title>
+<link rel="stylesheet" href="../riccati-lab/katex-0.16.22/katex.min.css">
+<link rel="stylesheet" href="../robust-control-shared/lesson.css">
+<script defer src="../riccati-lab/katex-0.16.22/katex.min.js"></script>
+<script defer src="../riccati-lab/katex-0.16.22/auto-render.min.js"></script>
+<script defer src="../robust-control-shared/lesson.js"></script>
+</head>
+<body>
+<nav><a href="../../index.html">← Study notes</a><a href="#norm">H∞ norm</a><a href="#direction">Direction</a><a href="#weights">Weights</a><a href="#loop">Loop</a><a href="#budgets">Budgets</a><a href="#matching">Matching</a><a href="#plant">Generalized plant</a><a href="#check">Check</a><span class="spacer"></span><a href="../robust-control-04-robust-stability/robust-control-04-robust-stability.html">← Prev</a><a href="../robust-control-06-robust-performance-analysis/robust-control-06-robust-performance-analysis.html">Next →</a></nav>
+<main>
+<section id="norm">
+<div class="label">Robust control · Chapter 5 · Visual-first lesson</div>
+<h1>Turn an engineering sentence into one inequality</h1>
+<p class="lead">“Track slowly, reject load disturbances, ignore sensor noise, and do not overwork the actuator.” None of that specifies a controller. Each phrase must become a statement about <em>which inputs are allowed</em> and <em>which outputs are acceptable</em>. Weights are that translation, not a tuning trick added later.</p>
+
+<h3>What do we already know?</h3>
+<p>For a stable proper transfer matrix \(G\), the \(H_\infty\) norm is the worst energy gain and the worst persistent-sinusoid RMS gain:
+\[\|G\|_\infty=\sup_{w\in L_2,\;w\ne0}\frac{\|Gw\|_2}{\|w\|_2}=\sup_{\omega\in\mathbb R\cup\{\infty\}}\sigma_{\max}(G(i\omega)).\]
+The two experiments use different signal classes but give the same number.</p>
+<ol class="walk">
+<li><b>Energy experiment.</b> With zero initial state, integrating \(\dot V+z^Tz-\gamma^2w^Tw&lt;0\) over time bounds total output energy by \(\gamma^2\) times input energy. It does not bound a step-response peak.</li>
+<li><b>Persistent-sinusoid experiment.</b> For \(w(t)=\operatorname{Re}(a e^{i\omega t})\), stability gives \(z_s(t)=G(i\omega)a e^{i\omega t}\). The RMS gain is \(\|G(i\omega)a\|/\|a\|\). Maximizing over \(a\) gives \(\sigma_{\max}(G(i\omega))\); maximizing over frequency gives the same norm. This is a steady-state statement, not an instantaneous peak bound.</li>
+<li><b>Include the endpoints.</b> At \(\omega=0\), \(G(0)\) is real and a real maximizing singular vector exists. The input is a constant, with RMS \(\|a\|\), not \(\|a\|/\sqrt2\). At \(\omega\to\infty\), properness gives \(G(i\omega)\to D\); infinity is a limit, not a realizable sinusoid. For \(G(s)=s/(s+1)\), \(|G(i\omega)|&lt;1\) at every finite \(\omega\) but \(\|G\|_\infty=1\).</li>
+<li><b>Adding frequencies cannot make things worse.</b> For \(w=\sum_j a_j e^{i\omega_jt}\) with distinct frequencies,
+\[\|w\|_{\rm RMS}^2=\sum_j\|a_j\|^2,\qquad \|z_s\|_{\rm RMS}^2=\sum_j\|G(i\omega_j)a_j\|^2\le\|G\|_\infty^2\sum_j\|a_j\|^2.\]
+One sinusoid already attains or approaches the supremum. Do not count a conjugate pair twice when using real sums.</li>
+<li><b>Translate a bound into weighted input/output sets.</b> Write the physical closed-loop map as \(z=Fw\). Choose stable proper real-rational filters \(w=W_w\tilde w\) and \(\tilde z=W_zz\). Then
+\[\|\tilde w\|_{\rm RMS}\le1\ \Longrightarrow\ \|\tilde z_s\|_{\rm RMS}\le1
+\quad\Longleftrightarrow\quad \|W_zFW_w\|_\infty\le1.\]
+Equivalently, for scalar weights and nonzero product, \(|F(i\omega)|\le1/|W_z(i\omega)W_w(i\omega)|\).</li>
+</ol>
+<div class="takeaway"><b>First answer.</b> A weight normalizes a tolerance. An input shaper \(W_w\) says how large a physical input is allowed for a unit normalized input; an output weight \(W_z\) says how little physical output is tolerated. The tolerated error envelope is the <em>inverse</em> of the output weight, not the weight itself.</div>
+
+<div class="lab">
+<div class="row"><small>Experiment 1 · why real sinusoids miss the worst direction</small><button id="resetDir" style="margin-left:auto">Reset</button></div>
+<p>Take the stable row \(G(s)=[\,1,\ (1-s)/(1+s)\,]\). At each frequency its two entries have equal magnitude one but relative phase \(\phi=-2\arctan\omega\). Complex input directions can coordinate that phase; real input directions cannot.</p>
+<div class="row"><label for="om">Frequency \(\omega\)</label><input id="om" type="range" min="-1" max="1" step="0.01" value="0"><output id="omVal"></output></div>
+<svg viewBox="0 0 720 320" id="dirPlot" role="img" aria-label="Polar reachable output radius for real directions versus complex singular value"></svg>
+<div class="legend"><span><i style="background:#d97706"></i>best real-direction gain</span><span><i style="background:#0f766e"></i>complex singular value √2</span></div>
+<output id="dirOut"></output>
+<p class="figcap">The polar curve is the output magnitude for real unit inputs \((\cos\theta,\sin\theta)\). The dashed circle is the complex-direction reach.</p>
+<p><b>Predict.</b> At \(\omega=1\), what is the best gain using a real unit vector? What is the complex singular value?</p>
+<details><summary>Worked check</summary>At \(\omega=1\), \(G(i)=[1,-i]\). The complex unit vector \(v=(1,i)^T/\sqrt2\) gives \(\|G(i)v\|=\sqrt2\). For any real unit vector \(a=(c,s)^T\), \(\|Ga\|^2=c^2+s^2+2cs\operatorname{Re}(-i)=1\), since \(\operatorname{Re}(-i)=0\). So every real direction has gain 1 while a complex phase-coordinated direction has gain \(\sqrt2\). In general the best real gain is \(\sqrt{1+|\cos\phi|}\), with \(\phi=-2\arctan\omega\); at the endpoints \(\omega\to0,\infty\) it approaches \(\sqrt2\) from below.</details>
+</div>
+</section>
+
+<section id="direction">
+<div class="label">Question 3 · the small example that hides nothing</div>
+<h2>One frequency, two real coordinates, one complex phase</h2>
+<p>The polar experiment is the whole endpoint story. At \(\omega=0\), \(\phi=0\), so the row is \([1,1]\); real directions already achieve \(\sqrt2\). At \(\omega=\infty\), \(\phi=-\pi\), so the row is \([1,-1]\); real directions again achieve \(\sqrt2\). At \(\omega=1\), the entries are \(90^\circ\) apart, and no real vector can line both up in phase. The complex singular value stays \(\sqrt2\) at every frequency. Restricting to real vectors at nonzero frequency is not a harmless convenience: it forbids relative phase shifts in the input.</p>
+<p>For a real physical input at nonzero frequency, take \(w(t)=\operatorname{Re}(v e^{i\omega t})\). Its real RMS is \(\|v\|/\sqrt2\), and the output RMS is \(\|G(i\omega)v\|/\sqrt2\), so the factor cancels in the gain. Equivalently multiply the real sinusoid by \(\sqrt2\) to get unit RMS.</p>
+</section>
+
+<section id="weights">
+<div class="label">Question 4 · translation, not tuning</div>
+<h2>Weights have two opposite jobs</h2>
+<table>
+<thead><tr><th>Object</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td>Input shaper \(W_w\)</td><td>Large magnitude means <em>more physical input</em> is allowed for a unit normalized input. A low-pass shaper models predominantly slow disturbances.</td></tr>
+<tr><td>Output weight \(W_z\)</td><td>Large magnitude means <em>less physical output</em> is tolerated. It measures output relative to an error allowance.</td></tr>
+</tbody>
+</table>
+<p>A constant error tolerance \(\epsilon\) requires \(W_z=1/\epsilon\). A desired envelope need not have a stable proper rational inverse; practical weights approximate it while keeping a valid realization.</p>
+<h3>A factor-of-ten error in interpretation</h3>
+<p>Suppose \(F=0.2\), the disturbance amplitude allowance is \(A=0.1\), and the output tolerance is \(E=0.05\). The right choice is \(W_w=A\), \(W_z=1/E=20\):
+\[\|W_zFW_w\|_\infty=20\times0.2\times0.1=0.4\le1,\]
+and the largest physical output is \(0.02&lt;0.05\). If instead \(A=1\), the same tolerance requires \(|F|\le0.05\), so the actual map fails with weighted gain \(4\). Using \(W_z=E\) would report \(0.01\), and replacing the small shaper \(A=0.1\) by its inverse \(1/A=10\) would report \(40\) and reject the feasible first requirement. These are different physical problems.</p>
+<p>For matrix weights the order matters: at each frequency the input set is \(\{W_wa:\|a\|\le1\}\) and the acceptable output set is \(\{z:\|W_zz\|\le1\}\). These are complex amplitude ellipsoids; no invertibility of \(W_z\) is needed for the weighted map to be defined.</p>
+</section>
+
+<section id="loop">
+<div class="label">Question 2 · make every sign explicit</div>
+<h2>Tracking, disturbance rejection, noise, and effort in one loop</h2>
+<p>Use the SISO negative-feedback loop with output disturbance \(d\) and sensor noise \(n\):
+\[y_p=Gu+d,\qquad y_m=y_p+n,\qquad u=C(r-y_m),\qquad e=r-y_p.\]
+Let \(S=1/(1+GC)\), \(T=GC/(1+GC)\), so \(S+T=1\). Eliminating the loop gives
+\[e=Sr-Sd+Tn,\qquad y_p=Tr+Sd-Tn,\qquad u=CS(r-d-n).\]
+If \(d\) entered at the plant input, its output channel would be \(GS\); if error meant \(r-y_m\), its noise channel would be \(-S\), not \(T\). Signal location is part of the specification.</p>
+<ol class="walk">
+<li><b>State the frequency demands.</b> Slow tracking and output-load rejection ask for small \(S\) at low frequency; sensor-noise rejection asks for small \(T\) at high frequency. Because \(S+T=1\), making \(S\) small at low frequency forces \(T\approx1\) there. An upper bound on one channel enforces approximate transmission in the complement; it is not an independent lower singular-value constraint.</li>
+<li><b>Build the weighted normalized map.</b> With \(w=(d,n,r)^T\) and \(W_w=\operatorname{diag}(W_d,W_n,W_r)\),
+\[M=\begin{bmatrix}
+-W_eSW_d &amp; W_eTW_n &amp; W_eSW_r\\
+-W_uCSW_d &amp; -W_uCSW_n &amp; W_uCSW_r
+\end{bmatrix}.\]
+The first output row penalizes error; the second penalizes actuator command. A constant \(W_u=1/u_{\rm allow}\) puts effort in units of its allowance; a dynamic \(W_u\) penalizes fast actuator activity more strongly. The bound \(\|M\|_\infty\le1\) is an RMS/energy effort budget, not the pointwise saturation constraint \(|u(t)|\le u_{\max}\) for arbitrary inputs.</li>
+<li><b>Work a concrete loop.</b> Take \(G=1/(s+1)\), \(C=9\). Then
+\[S=\frac{s+1}{s+10},\qquad T=\frac{9}{s+10},\qquad CS=\frac{9(s+1)}{s+10}.\]
+Choose \(W_S=2/(s+0.2)\), \(W_T=(s+1)/(2(s+10))\), \(W_u=0.1\). Each individual weighted channel stays at or below one, yet the stacked map can exceed one because the channels add in quadrature.</li>
+</ol>
+
+<div class="lab">
+<div class="row"><small>Experiment 2 · individual channels pass, their stack fails</small><button id="resetStack" style="margin-left:auto">Reset</button></div>
+<p>Move the controller gain \(k\) in the loop above. The display plots the three weighted channels and their Euclidean stack \(\sqrt{|W_SS|^2+|W_TT|^2+|W_uCS|^2}\).</p>
+<div class="row"><label for="kg">Controller gain \(k\)</label><input id="kg" type="range" min="1" max="15" step="0.1" value="9"><output id="kgVal"></output></div>
+<svg viewBox="0 0 720 320" id="stackPlot" role="img" aria-label="Weighted sensitivity, complementary sensitivity, effort, and their stack"></svg>
+<div class="legend"><span><i style="background:#1f6fb2"></i>|WS S|</span><span><i style="background:#d97706"></i>|WT T|</span><span><i style="background:#0f766e"></i>|Wu CS|</span><span><i style="background:#8a4fd0"></i>stack</span></div>
+<output id="stackOut"></output>
+<p class="figcap">Red dashed line is the unit budget. At \(k=9\), the stack peaks at DC while every individual channel stays at or below one.</p>
+<p><b>Predict.</b> At \(k=9\), what are the three squared values at DC, and what is their sum?</p>
+<details><summary>Worked check</summary>At DC, \(S(0)=0.1\), \(T(0)=0.9\), \(CS(0)=0.9\). Weights: \(W_S(0)=10\), \(W_T(0)=0.05\), \(W_u=0.1\). So the three magnitudes are \(1\), \(0.045\), \(0.09\), and the squared stack is \(1^2+0.045^2+0.09^2=1.010125\). The exact stacked norm is \(\sqrt{1.010125}=1.005050\), attained at zero. The source script proves the squared magnitude never exceeds this by a nonnegative polynomial certificate in \(\omega^2\).</details>
+</div>
+</section>
+
+<section id="budgets">
+<div class="label">Question 4 · what a joint budget means</div>
+<h2>One joint ball is smaller than several separate balls</h2>
+<p>For normalized inputs \(w_1,w_2,w_3\), the unit joint ball \(\sum_j\|w_j\|_{\rm RMS}^2\le1\) implies each individual norm is at most one, but the converse fails. Three separate bounds \(\|w_j\|^2\le1/3\) imply the joint bound, not conversely. Protecting the bigger set (independent unit inputs) is the stronger requirement.</p>
+<ol class="walk">
+<li><b>A static row shows the difference.</b> Let \(z=0.6w_1+0.6w_2\). For a stacked unit input, the gain is \(\sqrt{0.6^2+0.6^2}=0.8485\), so a unit output tolerance passes. With independent unit inputs, \(w_1=w_2=1\) gives \(z=1.2\), so it fails. Testing each channel alone gives 0.6 and misses their cooperation.</li>
+<li><b>Stacked outputs behave similarly.</b> For a scalar input and two outputs \(z_1=z_2=0.8w\), each separate gain is \(0.8\), but the stack gain is \(\sqrt2\cdot0.8=1.1314\). In general
+\[\max_j\|M_j\|_\infty\le\left\|\begin{bmatrix}M_1\\\vdots\\M_m\end{bmatrix}\right\|_\infty\le\sqrt{\sum_j\|M_j\|_\infty^2}.\]
+The upper bound need not be attained; different channels can peak at different frequencies or directions. A unit stack bound guarantees every individual bound, but is usually more demanding.</li>
+<li><b>Matrix weights are geometry, not scalar ceilings.</b> Matrix weights do not commute with \(F\). At one frequency take
+\[F=\begin{bmatrix}0&amp;1\\1&amp;0\end{bmatrix},\qquad W_z=\begin{bmatrix}2&amp;0\\0&amp;1\end{bmatrix},\qquad W_w=\begin{bmatrix}1&amp;0\\0&amp;1/2\end{bmatrix}.\]
+The correct map is \(W_zFW_w=\begin{bmatrix}0&amp;1\\1&amp;0\end{bmatrix}\) with norm 1. Reordering gives \(W_zW_wF=\begin{bmatrix}0&amp;2\\1/2&amp;0\end{bmatrix}\) with norm 2. The first direction is allowed amplitude 1 and lands in a direction with tolerance 1; the second is allowed amplitude \(1/2\) and lands in a direction with tolerance \(1/2\). Both are acceptable. Reordering destroys that directional correspondence and declares a feasible requirement infeasible. Likewise \(\|W_z\|\|F\|\|W_w\|=2\) is only a conservative bound.</li>
+</ol>
+<div class="takeaway"><b>Answer.</b> A weighted stack is a vector objective. Individual channel bounds do not certify their joint norm, and only the correctly ordered product \(W_zFW_w\) tests the actual input–output directions. A norm bound protects all stacked directions; it does not promise a particular time-domain peak.</div>
+</section>
+
+<section id="matching">
+<div class="label">Matching a desired response</div>
+<h2>Phase is part of the target</h2>
+<p>Sometimes “small output” is the wrong goal: the output should resemble a stable proper model \(W_m\). Require
+\[\|W_1(F-W_m)W_2\|_\infty\le\gamma,\qquad \gamma&gt;0.\]
+Replace \(W_1\) by \(W_1/\gamma\) to normalize the threshold to one. Subtract the model <em>before</em> taking magnitudes: \(|F|-|W_m|\) is not \(|F-W_m|\). For example, \(F=-1\) and \(W_m=1\) have identical Bode magnitudes but discrepancy 2.</p>
+<ol class="walk">
+<li><b>Do a dynamic exact check.</b> Let \(F=1/(s+1)\) and \(W_m=2/(s+2)\). Then
+\[F-W_m=-\frac{s}{(s+1)(s+2)},\qquad |F(i\omega)-W_m(i\omega)|^2=\frac{\omega^2}{(\omega^2+1)(\omega^2+4)}.\]
+Put \(x=\omega^2\). Differentiating \(x/((x+1)(x+4))\) gives numerator \(4-x^2\), so the peak is at \(\omega=\sqrt2\) with gain \(1/3\). A tolerance \(0.4\) passes; \(0.3\) fails.</li>
+<li><b>Look at the endpoints too.</b> Here both endpoints have zero discrepancy. Looking only at DC and high frequency would miss the violation entirely. Phase matching cares about the interior of the frequency band.</li>
+</ol>
+</section>
+
+<section id="plant">
+<div class="label">Question 4 · keep the feedback topology fixed</div>
+<h2>Build the generalized plant without changing the controller class</h2>
+<p>Use the book's positive interconnection \(u=Ky\), with \(y\) already containing the corrective sign. Partition the physical open loop:
+\[\begin{bmatrix}z\\y\end{bmatrix}=\begin{bmatrix}P_{11}&amp;P_{12}\\P_{21}&amp;P_{22}\end{bmatrix}\begin{bmatrix}w\\u\end{bmatrix},\qquad F=P_{11}+P_{12}K(I-P_{22}K)^{-1}P_{21}.\]
+Let \(w=W_2\tilde w\) and \(\tilde z=W_1(z-W_mw)\). Direct substitution gives
+\[\tilde P=\begin{bmatrix}W_1(P_{11}-W_m)W_2 &amp; W_1P_{12}\\ P_{21}W_2 &amp; P_{22}\end{bmatrix}.\]
+Closing the same controller yields
+\[\tilde P\star K=W_1(F-W_m)W_2.\]
+Thus weighted gain bounds (\(W_m=0\)) and model matching share one synthesis format, with no inverse weights implemented and the reference-model branch driven by the same physical exogenous input \(w\).</p>
+<h3>When does this preserve the stabilizer class?</h3>
+<p>The unchanged \(P_{22}\) preserves the measurement-to-actuation feedback equations and algebraic well-posedness. That alone is not a theorem for arbitrary state-space realizations: internal stability also tests states invisible in every transfer block. A safe construction retains the original plant states and appends Hurwitz realizations of the proper stable input shapers, output filters, and model, with no appended state feeding back from a performance output to \(y\) or \(u\). After eliminating a well-posed algebraic loop and ordering states as input shapers → physical closed loop → model/output filters, the joint state matrix is block triangular with the original closed-loop matrix and Hurwitz diagonal blocks. Hence the augmented matrix is Hurwitz iff the original one is.</p>
+<p>In the book's language, Hypothesis 5.3 requires both interconnections to be generalized plants and Lemma 5.4 identifies their stabilizers via the common \(P_{22}\). Do not extend that to arbitrary nonminimal realizations. Counterexample: append an unconnected state \(\dot q=q\) to an otherwise stable weighted plant. Every transfer block, including \(P_{22}\), is unchanged, yet no controller stabilizes that state. Likewise a “stable” weight implemented by unstable pole–zero cancellation is not a Hurwitz realization, and an ideal integrator weight is not stable; use a leaky approximation or analyze the augmented stabilization problem explicitly.</p>
+</section>
+
+<section id="check">
+<div class="label">Question 5 and 6 · theorems and self-checks</div>
+<h2>What have we proved, and what can you verify?</h2>
+<div class="result"><b>In plain words.</b> A nominal performance requirement is a frequency-weighted bound on the closed-loop map. Stable proper input and output weights translate physical amplitude and tolerance statements into a unit \(H_\infty\) inequality. The weighted map is directional: matrix weights cannot be reordered, a stack is smaller than independent full-size inputs, and matching a model includes its phase. Adding stable input/output weights around a fixed physical loop preserves the original stabilizing controllers when the appended realizations are Hurwitz and the loop remains well posed.
+<br><br><b>Precise statement.</b> For an internally stable proper closed loop \(F\) and stable proper \(W_w,W_z\), \(\|W_zFW_w\|_\infty\le1\) iff every finite-energy/sinusoidal normalized input \(\tilde w=W_w^{-1}w\) with norm at most one produces normalized output \(W_zz\) with norm at most one. For model matching, \(\|W_1(F-W_m)W_2\|_\infty\le\gamma\) iff \(\|(W_1/\gamma)(F-W_m)W_2\|_\infty\le1\). The augmented plant \(\tilde P\) above has \(\tilde P\star K=W_1(F-W_m)W_2\), and under the stable-cascade/fixed-\(P_{22}\) hypotheses its stabilizing controllers are exactly those of the original loop.</div>
+
+<h3>Self-check 1 · infeasible before synthesis</h3>
+<p>Ask for \(|S(0)|\le0.1\) and \(|T(0)|\le0.2\) in the tracking loop. Can any weighting make both feasible?</p>
+<details><summary>Answer</summary>No. Since \(S+T=1\), the triangle inequality would give \(1\le|S(0)|+|T(0)|\le0.3\), a contradiction independent of controller order. Asking for small \(S\) at low frequency and small \(T\) at high frequency avoids this immediate algebraic conflict, though it does not guarantee a feasible design for the plant.</details>
+
+<h3>Self-check 2 · individual bounds do not certify a stack</h3>
+<p>Two output channels each have gain at most 0.8. Does that certify their unit stack requirement? How can individual bounds certify it?</p>
+<details><summary>Answer</summary>No: the constant map \((0.8,0.8)^T\) has stack gain \(0.8\sqrt2=1.1314&gt;1\). Individual bounds \(b_1,b_2\) suffice if \(b_1^2+b_2^2\le1\); equal allocation requires \(b_1=b_2=1/\sqrt2\). This is sufficient, not necessary for dynamic maps whose peaks do not coincide.</details>
+
+<h3>Self-check 3 · scaling a weight</h3>
+<p>A fixed controller achieves \(\|W_1(F-W_m)W_2\|_\infty=0.6\). Replace \(W_1\) by \(2W_1\). Does stability change? Does the unit test pass?</p>
+<details><summary>Answer</summary>With the stable realizations and topology above, internal stability is unchanged. The new norm is exactly 1.2, so performance fails: the allowable physical discrepancy was halved. Scaling a requirement changes the ruler, not the physical loop.</details>
+
+<h3>What we used, and why</h3>
+<ul>
+<li><b>The \(H_\infty\) norm</b> unified energy gain and persistent-sinusoid RMS gain, with DC and infinity handled separately.</li>
+<li><b>Singular vectors and phase</b> showed why the worst input picks both a frequency and a complex spatial direction.</li>
+<li><b>Input shapers and output weights</b> separated allowed input magnitude from tolerated output magnitude.</li>
+<li><b>The explicit tracking loop</b> carried signal location into \(S,T,CS\) and exposed the mixed-sensitivity stack.</li>
+<li><b>Stack and matrix-order examples</b> showed why individual bounds and scalar ceilings are insufficient.</li>
+<li><b>Model matching and generalized-plant augmentation</b> put reference models and gain objectives in one stabilizing-controller class, with the realization hypotheses stated.</li>
+</ul>
+<p class="route"><b>Next stop:</b> <a href="../robust-control-06-robust-performance-analysis/robust-control-06-robust-performance-analysis.html">Robust performance analysis — keep the uncertainty and performance loops separate, then test both at once with a fictitious full block.</a></p>
+</section>
+</main>
+<footer>Source: C. Scherer, <em>Theory of Robust Control</em>, chapter 5; rewritten visual-first from the project note <a href="robust-control-05-nominal-performance.pdf">PDF</a>.</footer>
+
+<script>
+window.addEventListener("DOMContentLoaded", function () {
+  const $ = L.el, fmt = L.fmt;
+
+  /* direction polar lab */
+  const omEl = $("om");
+  if (omEl) {
+    const qo = L.q("om");
+    if (qo !== null) omEl.value = qo;
+    function drawDir() {
+      const ld = Number(omEl.value), w = Math.pow(10, ld);
+      $("omVal").textContent = fmt(w, 3) + " rad/s";
+      const phi = -2 * Math.atan(w);
+      const cphi = Math.cos(phi);
+      const cx = 375, cy = 145, R = 82;
+      const P = (r, th) => [cx + r * R * Math.cos(th), cy - r * R * Math.sin(th)];
+      let s = '<rect x="60" y="20" width="630" height="250" fill="#fff" stroke="#d7ded9"/>';
+      s += '<line x1="' + (cx - 320) + '" x2="' + (cx + 160) + '" y1="' + cy + '" y2="' + cy + '" stroke="#e2e8e4"/>';
+      s += '<line x1="' + cx + '" x2="' + cx + '" y1="' + (cy - 115) + '" y2="' + (cy + 115) + '" stroke="#e2e8e4"/>';
+      s += '<circle cx="' + cx + '" cy="' + cy + '" r="' + R + '" fill="none" stroke="#c9d6cf"/>';
+      s += '<circle cx="' + cx + '" cy="' + cy + '" r="' + (R * Math.SQRT2) + '" fill="none" stroke="#0f766e" stroke-width="2" stroke-dasharray="6 4"/>';
+      const pts = [];
+      for (let i = 0; i <= 360; i++) {
+        const th = 2 * Math.PI * i / 360;
+        const r = Math.sqrt(Math.max(0, 1 + Math.sin(2 * th) * cphi));
+        pts.push(P(r, th));
+      }
+      s += '<path d="' + L.poly(pts) + '" fill="rgba(217,119,6,.10)" stroke="#d97706" stroke-width="2.5"/>';
+      const realmax = Math.sqrt(1 + Math.abs(cphi));
+      s += '<text x="70" y="40" font-weight="700">complex worst = sqrt(2) = 1.414</text>';
+      s += '<text x="70" y="62" font-weight="700">best real = ' + fmt(realmax, 4) + "</text>";
+      s += '<text x="70" y="84">relative phase = ' + fmt(phi * 180 / Math.PI, 1) + " deg</text>";
+      $("dirPlot").innerHTML = s;
+      $("dirOut").textContent =
+        "w=" + fmt(w, 3) + ":  best real-direction gain = " + fmt(realmax, 4) +
+        "   (formula sqrt(1+|cos(phi)|), phi=-2 atan(w)=" + fmt(phi * 180 / Math.PI, 1) + " deg)" +
+        "\ncomplex singular value = sqrt(2) = " + fmt(Math.SQRT2, 6) +
+        (Math.abs(realmax - Math.SQRT2) < 1e-6 ? "  -> real directions already achieve the complex optimum here" :
+          "  -> complex input phase beats every real direction");
+    }
+    omEl.addEventListener("input", drawDir);
+    $("resetDir").addEventListener("click", function () { omEl.value = 0; drawDir(); });
+    drawDir();
+  }
+
+  /* stack lab */
+  const kg = $("kg");
+  if (kg) {
+    const qk = L.q("kg");
+    if (qk !== null) kg.value = qk;
+    function cdiv(a, b) {
+      const d = b.re * b.re + b.im * b.im;
+      return { re: (a.re * b.re + a.im * b.im) / d, im: (a.im * b.re - a.re * b.im) / d };
+    }
+    function cmul(a, b) { return { re: a.re * b.re - a.im * b.im, im: a.re * b.im + a.im * b.re }; }
+    function at(w, k) {
+      const s = { re: 0, im: w };
+      const G = cdiv({ re: 1, im: 0 }, { re: 1, im: w });
+      const Lp = { re: k * G.re, im: k * G.im };
+      const one = { re: 1, im: 0 };
+      const den = { re: 1 + Lp.re, im: Lp.im };
+      const S = cdiv(one, den);
+      const T = cdiv(Lp, den);
+      const CS = { re: k * S.re, im: k * S.im };
+      const WS = cdiv({ re: 2, im: 0 }, { re: 0.2, im: w });
+      const WT = cdiv({ re: 1, im: w }, { re: 20, im: 2 * w });
+      const a = Math.hypot(cmul(WS, S).re, cmul(WS, S).im);
+      const b = Math.hypot(cmul(WT, T).re, cmul(WT, T).im);
+      const c = 0.1 * Math.hypot(CS.re, CS.im);
+      return { a: a, b: b, c: c, stack: Math.sqrt(a * a + b * b + c * c) };
+    }
+    function drawStack() {
+      const k = Number(kg.value);
+      $("kgVal").textContent = fmt(k, 2);
+      const ws = L.logspace(0.01, 1000, 600);
+      const vals = ws.map(u => at(u, k));
+      const dc = at(1e-6, k);
+      let peak = dc.stack, wp = 0, ma = 0, mb = 0, mc = 0;
+      vals.forEach((a, i) => {
+        if (a.stack > peak) { peak = a.stack; wp = ws[i]; }
+        ma = Math.max(ma, a.a); mb = Math.max(mb, a.b); mc = Math.max(mc, a.c);
+      });
+      const xmin = -2, xmax = 3, ymin = 0;
+      const ymax = Math.max(1.4, Math.ceil(peak * 1.15 * 4) / 4);
+      const tick = ymax <= 2 ? 0.25 : (ymax <= 4 ? 0.5 : 1);
+      const X = u => 58 + (Math.log10(u) - xmin) / (xmax - xmin) * 640;
+      const Y = v => 250 - L.clamp(v, ymin, ymax) / (ymax - ymin) * 225;
+      let s = '<rect x="58" y="25" width="640" height="225" fill="#fff" stroke="#d7ded9"/>';
+      for (let v = 0; v <= ymax + 1e-9; v += tick) {
+        s += '<line x1="58" x2="698" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="#e7ece8"/>';
+        s += '<text x="50" y="' + (Y(v) + 4) + '" text-anchor="end">' + fmt(v, 2) + "</text>";
+      }
+      [0.01, 0.1, 1, 10, 100].forEach(u => {
+        s += '<line x1="' + X(u) + '" x2="' + X(u) + '" y1="25" y2="250" stroke="#e7ece8"/>';
+        s += '<text x="' + X(u) + '" y="268" text-anchor="middle">' + u + "</text>";
+      });
+      s += '<line x1="58" x2="698" y1="' + Y(1) + '" y2="' + Y(1) + '" stroke="#c0392b" stroke-dasharray="6 4"/>';
+      s += '<text x="692" y="' + (Y(1) - 6) + '" text-anchor="end" fill="#c0392b">budget 1</text>';
+      s += '<text x="378" y="290" text-anchor="middle">frequency (rad/s)</text>';
+      const sets = [
+        { key: "a", color: "#1f6fb2" }, { key: "b", color: "#d97706" },
+        { key: "c", color: "#0f766e" }, { key: "stack", color: "#8a4fd0" }
+      ];
+      sets.forEach(se => {
+        const pts = ws.map((u, i) => [X(u), Y(vals[i][se.key])]);
+        s += '<path d="' + L.poly(pts) + '" fill="none" stroke="' + se.color + '" stroke-width="' + (se.key === "stack" ? 2.7 : 1.8) + '"/>';
+      });
+      $("stackPlot").innerHTML = s;
+      const indivPass = ma <= 1 && mb <= 1 && mc <= 1;
+      $("stackOut").textContent =
+        "k=" + fmt(k, 2) + ": stack peak ~ " + fmt(peak, 5) + " at w ~ " + fmt(wp, 3) +
+        "   peak channels: |WS S|=" + fmt(ma, 4) + ", |WT T|=" + fmt(mb, 4) + ", |Wu CS|=" + fmt(mc, 4) +
+        "\nDC stack = " + fmt(dc.stack, 5) + "  (sum of squares = " + fmt(dc.stack * dc.stack, 6) + ")  " +
+        (peak <= 1 ? "unit stack passes" :
+          (indivPass ? "unit stack FAILS although individual channels <= 1" : "unit stack FAILS (an individual channel also exceeds 1)"));
+    }
+    kg.addEventListener("input", drawStack);
+    $("resetStack").addEventListener("click", function () { kg.value = 9; drawStack(); });
+    drawStack();
+  }
+});
+</script>
+</body>
+</html>
